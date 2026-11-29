@@ -174,6 +174,7 @@ mod tests {
                 partial_hash: None,
                 full_blake3: None,
                 dhash: None,
+                phash: None,
                 recycle_support: RecycleSupport::Supported,
             },
             similarity_pct: 100,
