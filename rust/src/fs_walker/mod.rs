@@ -1,10 +1,12 @@
 use crate::domain::{FileIdentity, ImageEntry, RecycleSupport, ScanConfig, ScanDiagnostics};
-use std::collections::HashSet;
+use jwalk::WalkDir;
+use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::UNIX_EPOCH;
-use walkdir::WalkDir;
 
 const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "gif"];
 
@@ -47,7 +49,12 @@ pub fn collect_image_entries(
     let mut entries = Vec::new();
     let mut diagnostics = ScanDiagnostics::default();
     let mut seen_paths: HashSet<PathBuf> = HashSet::new();
+    let mut drive_recycle_cache: HashMap<OsString, bool> = HashMap::new();
     let mut next_id: u64 = 1;
+
+    let skipped_system = Arc::new(AtomicUsize::new(0));
+    let skipped_reparse = Arc::new(AtomicUsize::new(0));
+    let skipped_cloud = Arc::new(AtomicUsize::new(0));
 
     let clean_roots = normalize_scan_roots(&config.roots);
 
@@ -55,7 +62,86 @@ pub fn collect_image_entries(
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        let walker = WalkDir::new(root).follow_links(false).into_iter();
+        if config.exclude_system_paths && is_protected_path(root) {
+            diagnostics.skipped_system_paths += 1;
+            continue;
+        }
+
+        match fs::symlink_metadata(root) {
+            Ok(root_meta) => {
+                let attrs = windows_attributes(&root_meta);
+                if config.skip_reparse_points
+                    && (root_meta.file_type().is_symlink() || attrs.is_reparse)
+                {
+                    diagnostics.skipped_reparse_points += 1;
+                    continue;
+                }
+                if config.skip_cloud_placeholders && attrs.is_cloud_placeholder {
+                    diagnostics.skipped_cloud_placeholders += 1;
+                    continue;
+                }
+            }
+            Err(err) => {
+                diagnostics
+                    .permission_or_io_errors
+                    .push(format!("{}: {err}", root.display()));
+                continue;
+            }
+        }
+
+        let skip_sys_flag = config.exclude_system_paths;
+        let skip_rep_flag = config.skip_reparse_points;
+        let skip_cloud_flag = config.skip_cloud_placeholders;
+        let sys_ctr = Arc::clone(&skipped_system);
+        let rep_ctr = Arc::clone(&skipped_reparse);
+        let cld_ctr = Arc::clone(&skipped_cloud);
+
+        let walker = WalkDir::new(root)
+            .follow_links(false)
+            .process_read_dir(move |_depth, _parent_path, _read_dir_state, children| {
+                children.retain_mut(|res| {
+                    let Ok(dir_entry) = res else {
+                        return true;
+                    };
+
+                    if dir_entry.file_type.is_symlink() {
+                        if skip_rep_flag {
+                            dir_entry.read_children = None;
+                            rep_ctr.fetch_add(1, Ordering::Relaxed);
+                            return false;
+                        }
+                        return true;
+                    }
+
+                    if dir_entry.file_type.is_dir() {
+                        if skip_sys_flag && is_protected_dir_name(&dir_entry.file_name) {
+                            dir_entry.read_children = None;
+                            sys_ctr.fetch_add(1, Ordering::Relaxed);
+                            return false;
+                        }
+                        if skip_rep_flag || skip_cloud_flag {
+                            let full_path = dir_entry.path();
+                            if let Ok(meta) = fs::symlink_metadata(&full_path) {
+                                let attrs = windows_attributes(&meta);
+                                if skip_rep_flag && attrs.is_reparse {
+                                    dir_entry.read_children = None;
+                                    rep_ctr.fetch_add(1, Ordering::Relaxed);
+                                    return false;
+                                }
+                                if skip_cloud_flag && attrs.is_cloud_placeholder {
+                                    dir_entry.read_children = None;
+                                    cld_ctr.fetch_add(1, Ordering::Relaxed);
+                                    return false;
+                                }
+                            }
+                        }
+                        return true;
+                    }
+
+                    is_supported_image_os(&dir_entry.file_name)
+                });
+            });
+
         for item in walker {
             if cancel.load(Ordering::Relaxed) {
                 break;
@@ -68,13 +154,17 @@ pub fn collect_image_entries(
                 }
             };
 
+            if !dir_entry.file_type.is_file() {
+                continue;
+            }
+
             let path = dir_entry.path();
-            if config.exclude_system_paths && is_protected_path(path) {
+            if config.exclude_system_paths && is_protected_path(&path) {
                 diagnostics.skipped_system_paths += 1;
                 continue;
             }
 
-            let meta = match fs::symlink_metadata(path) {
+            let meta = match fs::symlink_metadata(&path) {
                 Ok(m) => m,
                 Err(err) => {
                     diagnostics
@@ -95,12 +185,16 @@ pub fn collect_image_entries(
                 continue;
             }
 
-            if !meta.is_file() || !is_supported_image(path) {
+            if !meta.is_file() {
                 continue;
             }
 
-            let canonical_path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-            if !seen_paths.insert(canonical_path) {
+            let dedup_key = if config.skip_reparse_points {
+                path.clone()
+            } else {
+                fs::canonicalize(&path).unwrap_or_else(|_| path.clone())
+            };
+            if !seen_paths.insert(dedup_key) {
                 continue;
             }
 
@@ -127,32 +221,38 @@ pub fn collect_image_entries(
                 .map(|e| e.to_string_lossy().to_ascii_uppercase())
                 .unwrap_or_else(|| "IMG".to_string());
 
-            let identity = read_file_identity(path);
-            let recycle_support = detect_recycle_support(path, size_bytes);
+            let recycle_support =
+                detect_recycle_support_cached(&path, size_bytes, &mut drive_recycle_cache);
 
             entries.push(ImageEntry {
                 id: next_id,
-                path: PathBuf::from(path),
+                path,
                 file_name,
                 size_bytes,
                 modified_epoch_secs,
                 width: 0,
                 height: 0,
                 format_label,
-                identity,
+                identity: None,
                 partial_hash: None,
                 full_blake3: None,
                 dhash: None,
+                v_dhash: None,
                 phash: None,
+                vision: None,
                 recycle_support,
             });
             next_id += 1;
 
-            if entries.len() % 64 == 0 {
+            if entries.len() % 128 == 0 {
                 on_batch(entries.len());
             }
         }
     }
+
+    diagnostics.skipped_system_paths += skipped_system.load(Ordering::Relaxed);
+    diagnostics.skipped_reparse_points += skipped_reparse.load(Ordering::Relaxed);
+    diagnostics.skipped_cloud_placeholders += skipped_cloud.load(Ordering::Relaxed);
 
     on_batch(entries.len());
     WalkOutput {
@@ -161,29 +261,40 @@ pub fn collect_image_entries(
     }
 }
 
-fn is_supported_image(path: &Path) -> bool {
-    path.extension()
+fn is_supported_image_os(file_name: &OsStr) -> bool {
+    Path::new(file_name)
+        .extension()
         .and_then(|e| e.to_str())
-        .map(|ext| {
-            let lower = ext.to_ascii_lowercase();
-            IMAGE_EXTENSIONS.contains(&lower.as_str())
+        .is_some_and(|ext| {
+            IMAGE_EXTENSIONS
+                .iter()
+                .any(|&allowed| ext.eq_ignore_ascii_case(allowed))
         })
-        .unwrap_or(false)
 }
 
-fn is_protected_path(path: &Path) -> bool {
-    path.components().any(|comp| {
-        let s = comp.as_os_str().to_string_lossy().to_ascii_lowercase();
-        PROTECTED_SEGMENTS.contains(&s.as_str())
+fn is_protected_dir_name(dir_name: &OsStr) -> bool {
+    dir_name.to_str().is_some_and(|name| {
+        PROTECTED_SEGMENTS
+            .iter()
+            .any(|&seg| name.eq_ignore_ascii_case(seg))
     })
 }
 
-pub fn detect_recycle_support(path: &Path, size_bytes: u64) -> RecycleSupport {
+fn is_protected_path(path: &Path) -> bool {
+    path.components()
+        .any(|comp| is_protected_dir_name(comp.as_os_str()))
+}
+
+fn detect_recycle_support_cached(
+    path: &Path,
+    size_bytes: u64,
+    drive_cache: &mut HashMap<OsString, bool>,
+) -> RecycleSupport {
     let raw = path.to_string_lossy();
     if raw.starts_with(r"\\") {
         return RecycleSupport::NetworkSharePermanent;
     }
-    if is_remote_or_removable_drive(path) {
+    if is_remote_or_removable_drive_cached(path, drive_cache) {
         return RecycleSupport::RemovableOrUnsupported;
     }
     if size_bytes > 4 * 1024 * 1024 * 1024 {
@@ -193,7 +304,10 @@ pub fn detect_recycle_support(path: &Path, size_bytes: u64) -> RecycleSupport {
 }
 
 #[cfg(windows)]
-fn is_remote_or_removable_drive(path: &Path) -> bool {
+fn is_remote_or_removable_drive_cached(
+    path: &Path,
+    drive_cache: &mut HashMap<OsString, bool>,
+) -> bool {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
@@ -203,15 +317,25 @@ fn is_remote_or_removable_drive(path: &Path) -> bool {
     let Some(std::path::Component::Prefix(prefix)) = path.components().next() else {
         return false;
     };
-    let mut root = prefix.as_os_str().to_os_string();
+    let key = prefix.as_os_str().to_os_string();
+    if let Some(&cached) = drive_cache.get(&key) {
+        return cached;
+    }
+
+    let mut root = key.clone();
     root.push("\\");
     let wide: Vec<u16> = root.encode_wide().chain(Some(0)).collect();
     let kind = unsafe { GetDriveTypeW(wide.as_ptr()) };
-    kind == DRIVE_REMOVABLE || kind == DRIVE_REMOTE
+    let unsupported = kind == DRIVE_REMOVABLE || kind == DRIVE_REMOTE;
+    drive_cache.insert(key, unsupported);
+    unsupported
 }
 
 #[cfg(not(windows))]
-fn is_remote_or_removable_drive(_path: &Path) -> bool {
+fn is_remote_or_removable_drive_cached(
+    _path: &Path,
+    _drive_cache: &mut HashMap<OsString, bool>,
+) -> bool {
     false
 }
 

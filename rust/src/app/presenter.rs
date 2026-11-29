@@ -1,15 +1,14 @@
 use crate::app::controller::{group_has_warning, AppState};
-use crate::domain::{GroupMember, MatchKind, RecycleSupport};
+use crate::domain::{DuplicateGroup, GroupMember, MatchKind, RecycleSupport};
 use crate::{
     AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
 };
-use slint::{Image, ModelRc, SharedString, VecModel};
-use std::path::Path;
+use slint::{ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
-    let guard = match state.lock() {
+    let mut guard = match state.lock() {
         Ok(g) => g,
         Err(_) => return,
     };
@@ -39,6 +38,7 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
         detect_exact: guard.config.detect_exact,
         detect_similar: guard.config.detect_similar,
         similarity_threshold: guard.config.similarity_threshold as i32,
+        use_offline_ai: guard.config.use_offline_ai,
         skip_cloud_placeholders: guard.config.skip_cloud_placeholders,
         skip_reparse_points: guard.config.skip_reparse_points,
         dedupe_hardlinks: guard.config.dedupe_hardlinks,
@@ -58,42 +58,50 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
         .collect();
     window.set_folder_items(ModelRc::from(Rc::new(VecModel::from(folder_rows))));
 
-    let visible = guard.filtered_groups();
-    let model_rows: Vec<GroupSummaryItem> = visible
-        .iter()
-        .map(|g| {
-            let primary_name = g
-                .members
-                .first()
-                .map(|m| m.entry.file_name.clone())
-                .unwrap_or_default();
-            GroupSummaryItem {
-                group_id: g.group_id as i32,
-                title: SharedString::from(primary_name),
-                kind_label: SharedString::from(match g.kind {
-                    MatchKind::Exact => "Exact BLAKE3",
-                    MatchKind::Similar => "Similar pHash+dHash",
-                }),
-                similarity_pct: g.similarity_pct as i32,
-                member_count: g.members.len() as i32,
-                reclaimable_label: SharedString::from(format_bytes(g.reclaimable_bytes)),
-                has_warning: group_has_warning(g),
-            }
-        })
-        .collect();
+    let (model_rows, active_selection) = {
+        let visible = guard.filtered_groups();
+        let rows: Vec<GroupSummaryItem> = visible
+            .iter()
+            .map(|g| {
+                let primary_name = g
+                    .members
+                    .first()
+                    .map(|m| m.entry.file_name.clone())
+                    .unwrap_or_default();
+                GroupSummaryItem {
+                    group_id: g.group_id as i32,
+                    title: SharedString::from(primary_name),
+                    kind_label: SharedString::from(match g.kind {
+                        MatchKind::Exact => "Exact BLAKE3",
+                        MatchKind::Similar if guard.config.use_offline_ai => {
+                            "Similar · Offline AI"
+                        }
+                        MatchKind::Similar => "Similar · pHash+dHash",
+                    }),
+                    similarity_pct: g.similarity_pct as i32,
+                    member_count: g.members.len() as i32,
+                    reclaimable_label: SharedString::from(format_bytes(g.reclaimable_bytes)),
+                    has_warning: group_has_warning(g),
+                }
+            })
+            .collect();
+
+        let active_group = guard
+            .selected_group_id
+            .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
+            .or_else(|| visible.first().copied());
+
+        let owned_selection: Option<(usize, DuplicateGroup)> = active_group.and_then(|ag| {
+            visible
+                .iter()
+                .position(|g| g.group_id == ag.group_id)
+                .map(|i| (i, ag.clone()))
+        });
+        (rows, owned_selection)
+    };
     window.set_group_items(ModelRc::from(Rc::new(VecModel::from(model_rows))));
 
-    let active_group = guard
-        .selected_group_id
-        .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
-        .or_else(|| visible.first().copied());
-
-    if let Some((idx, group)) = active_group.and_then(|ag| {
-        visible
-            .iter()
-            .position(|g| g.group_id == ag.group_id)
-            .map(|i| (i, ag))
-    }) {
+    if let Some((idx, group)) = active_selection {
         window.set_active_group_index(idx as i32);
         let group_title = group
             .members
@@ -125,7 +133,7 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                 selected_for_removal: m.selected_for_removal,
                 is_hardlink_sibling: m.is_hardlink_sibling,
                 recycle_supported: m.entry.recycle_support == RecycleSupport::Supported,
-                thumbnail: load_slint_image(&m.entry.path),
+                thumbnail: guard.image_cache.load_thumbnail(&m.entry.path),
             })
             .collect();
         window.set_active_group_members(ModelRc::from(Rc::new(VecModel::from(member_rows))));
@@ -146,8 +154,8 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
 
         if let (Some(k), Some(c)) = (keep, cand) {
             window.set_focused_entry_id(c.entry.id as i32);
-            window.set_keep_preview(load_slint_image(&k.entry.path));
-            window.set_candidate_preview(load_slint_image(&c.entry.path));
+            window.set_keep_preview(guard.image_cache.load_preview(&k.entry.path));
+            window.set_candidate_preview(guard.image_cache.load_preview(&c.entry.path));
             window.set_comparison_meta(build_comparison_meta(k, c));
         }
     } else {
@@ -177,10 +185,6 @@ fn build_comparison_meta(keep: &GroupMember, cand: &GroupMember) -> ComparisonMe
         )),
         cand_recycle: SharedString::from(recycle_label(cand.entry.recycle_support)),
     }
-}
-
-fn load_slint_image(path: &Path) -> Image {
-    Image::load_from_path(path).unwrap_or_default()
 }
 
 pub fn format_hash_prefix(hash: Option<[u8; 32]>) -> String {

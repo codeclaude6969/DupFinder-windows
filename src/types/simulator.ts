@@ -27,7 +27,7 @@ export interface ScanFolder {
 export interface ScanConfig {
   detectExact: boolean;
   detectSimilar: boolean;
-  similarityThreshold: number; // 75..99
+  similarityThreshold: number; // 1..100
   skipCloudPlaceholders: boolean;
   skipReparsePoints: boolean;
   dedupeHardLinks: boolean;

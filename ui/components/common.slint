@@ -76,8 +76,8 @@ export component AlertBanner inherits Rectangle {
 
 export component LabeledRangeSlider inherits SubtleBox {
     in property <string> label;
-    in property <int> minimum: 75;
-    in property <int> maximum: 99;
+    in property <int> minimum: 1;
+    in property <int> maximum: 100;
     in property <bool> enabled: true;
     in-out property <int> value: 88;
     callback value-changed(int);

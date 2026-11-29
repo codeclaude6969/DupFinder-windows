@@ -126,7 +126,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
   },
   {
     path: 'rust/src/hashing/perceptual.rs',
-    role: 'EXIF-aware 64-bit dHash + 64-bit 2D-DCT pHash + BK-Tree spatial index for O(N log N) similarity clustering',
+    role: 'EXIF-aware single-pass 32×32 luma h/v dHash + OnceLock DCT pHash + BK-Tree clustering',
     language: 'rust',
     code: `pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
     let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
@@ -134,11 +134,11 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
     let orientation = read_jpeg_exif_orientation(path);
     let normalized = apply_exif_orientation(decoded, orientation);
 
-    let dhash = compute_dhash(&normalized);
-    let phash = compute_phash(&normalized);
+    let grid = downsample_to_32x32_luma(&normalized);
     Some(PerceptualSignature {
-        dhash,
-        phash,
+        dhash: compute_dhash_from_grid(&grid),
+        v_dhash: compute_v_dhash_from_grid(&grid),
+        phash: compute_phash_from_grid(&grid),
         width: normalized.width(),
         height: normalized.height(),
     })

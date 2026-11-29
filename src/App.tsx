@@ -4,6 +4,7 @@ import { CodeInspectorView } from './components/CodeInspectorView';
 import { ComparisonInspector } from './components/ComparisonInspector';
 import { GroupListPane } from './components/GroupListPane';
 import { RecycleModal } from './components/RecycleModal';
+import { SettingsModal } from './components/SettingsModal';
 import { SidebarControls } from './components/SidebarControls';
 import { TopBar } from './components/TopBar';
 import {
@@ -57,6 +58,7 @@ export default function App() {
     INITIAL_GROUPS[0]?.members[1]?.id ?? null
   );
   const [showRecycleModal, setShowRecycleModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const [scanState, setScanState] = useState<ScanProgressState>({
     phase: 'complete',
@@ -373,6 +375,7 @@ export default function App() {
         isScanning={isScanning}
         onStartScan={handleStartScan}
         onCancelScan={handleCancelScan}
+        onOpenSettings={() => setShowSettingsModal(true)}
       />
 
       {activeView === 'slint' ? (
@@ -451,7 +454,7 @@ export default function App() {
               onToggleFolder={handleToggleFolder}
               onAddPresetFolder={handleAddPresetFolder}
               config={config}
-              onUpdateConfig={handleUpdateConfig}
+              onOpenSettings={() => setShowSettingsModal(true)}
               onResetSimulator={handleResetSimulator}
             />
 
@@ -498,6 +501,24 @@ export default function App() {
         groups={visibleGroups}
         onClose={() => setShowRecycleModal(false)}
         onConfirmRecycle={handleConfirmRecycle}
+      />
+
+      <SettingsModal
+        isOpen={showSettingsModal}
+        config={config}
+        onUpdateConfig={handleUpdateConfig}
+        onResetDefaults={() =>
+          setConfig({
+            detectExact: true,
+            detectSimilar: true,
+            similarityThreshold: 88,
+            skipCloudPlaceholders: true,
+            skipReparsePoints: true,
+            dedupeHardLinks: true,
+            excludeSystemPaths: true,
+          })
+        }
+        onClose={() => setShowSettingsModal(false)}
       />
     </div>
   );

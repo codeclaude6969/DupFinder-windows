@@ -36,6 +36,7 @@ export component CustomTitleBar inherits Rectangle {
 
     callback start-scan();
     callback cancel-scan();
+    callback open-settings();
     callback minimize-window();
     callback toggle-maximize();
     callback close-window();
@@ -81,7 +82,15 @@ export component CustomTitleBar inherits Rectangle {
                 }
 
                 HorizontalLayout {
-                    spacing: Theme.space-lg;
+                    spacing: Theme.space-md;
+
+                    Image {
+                        source: @image-url("../../assets/clearframe_icon.png");
+                        width: 20px;
+                        height: 20px;
+                        y: (parent.height - self.height) / 2;
+                        image-fit: contain;
+                    }
 
                     Text {
                         text: root.app-title;
@@ -99,6 +108,30 @@ export component CustomTitleBar inherits Rectangle {
                         horizontal-stretch: 1;
                         overflow: elide;
                     }
+                }
+            }
+
+            // Unified Settings Icon Button
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                y: (parent.height - self.height) / 2;
+                border-radius: Theme.radius-sm;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
+                background: settings-touch.has-hover ? Theme.bg-hover : Theme.bg-surface;
+
+                Text {
+                    text: "⚙";
+                    font-size: 16px;
+                    color: Theme.text-primary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                settings-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-settings(); }
                 }
             }
 

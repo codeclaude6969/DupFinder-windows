@@ -42,13 +42,22 @@ pub struct ScanFolderEntry {
     pub is_cloud: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisionDescriptor {
+    pub luma_structure: [i8; 16],
+    pub spatial_chroma: [i8; 32],
+    pub color_palette: [i8; 16],
+    pub edge_structure: [i8; 32],
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanConfig {
     pub roots: Vec<PathBuf>,
     pub detect_exact: bool,
     pub detect_similar: bool,
-    /// Similarity percentage threshold in range 75..=99
+    /// Similarity percentage threshold in range 1..=100
     pub similarity_threshold: u8,
+    pub use_offline_ai: bool,
     pub skip_cloud_placeholders: bool,
     pub skip_reparse_points: bool,
     pub dedupe_hardlinks: bool,
@@ -64,6 +73,7 @@ impl Default for ScanConfig {
             detect_exact: true,
             detect_similar: true,
             similarity_threshold: 88,
+            use_offline_ai: true,
             skip_cloud_placeholders: true,
             skip_reparse_points: true,
             dedupe_hardlinks: true,
@@ -88,7 +98,9 @@ pub struct ImageEntry {
     pub partial_hash: Option<[u8; 32]>,
     pub full_blake3: Option<[u8; 32]>,
     pub dhash: Option<u64>,
+    pub v_dhash: Option<u64>,
     pub phash: Option<u64>,
+    pub vision: Option<VisionDescriptor>,
     pub recycle_support: RecycleSupport,
 }
 

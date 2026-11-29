@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 mod app;
 mod domain;
 mod fs_walker;
@@ -146,15 +148,17 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let state_ref = Arc::clone(state);
         window.on_settings_changed(move |s| {
             with_state_and_sync(&weak, &state_ref, |guard| {
-                let threshold_u8 = s.similarity_threshold.clamp(75, 99) as u8;
+                let threshold_u8 = s.similarity_threshold.clamp(1, 100) as u8;
                 let cluster_changed = guard.config.detect_exact != s.detect_exact
                     || guard.config.detect_similar != s.detect_similar
                     || guard.config.similarity_threshold != threshold_u8
+                    || guard.config.use_offline_ai != s.use_offline_ai
                     || guard.config.dedupe_hardlinks != s.dedupe_hardlinks;
 
                 guard.config.detect_exact = s.detect_exact;
                 guard.config.detect_similar = s.detect_similar;
                 guard.config.similarity_threshold = threshold_u8;
+                guard.config.use_offline_ai = s.use_offline_ai;
                 guard.config.skip_cloud_placeholders = s.skip_cloud_placeholders;
                 guard.config.skip_reparse_points = s.skip_reparse_points;
                 guard.config.dedupe_hardlinks = s.dedupe_hardlinks;

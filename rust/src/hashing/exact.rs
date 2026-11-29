@@ -1,4 +1,5 @@
 use crate::domain::{DuplicateGroup, FileIdentity, GroupMember, ImageEntry, MatchKind};
+use crate::fs_walker::read_file_identity;
 use crate::hashing::compute_reclaimable_bytes;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -8,6 +9,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const PARTIAL_SLICE_BYTES: usize = 16 * 1024;
+const FULL_HASH_BUF_BYTES: usize = 128 * 1024;
 
 pub fn find_exact_groups(
     entries: &mut [ImageEntry],
@@ -28,20 +30,26 @@ pub fn find_exact_groups(
         .flatten()
         .collect();
 
-    // Stage 2: Partial BLAKE3 over head (16 KiB) + tail (16 KiB)
-    let partials: Vec<(usize, Option<[u8; 32]>)> = size_candidates
+    // Stage 2: Partial BLAKE3 over head (16 KiB) + tail (16 KiB).
+    // Files <= 32 KiB are hashed completely in one pass so Stage 3 skips re-reading them.
+    let partials: Vec<(usize, Option<[u8; 32]>, Option<[u8; 32]>)> = size_candidates
         .par_iter()
         .filter(|_| !cancel.load(Ordering::Relaxed))
         .map(|&idx| {
-            (
-                idx,
-                hash_head_and_tail(&entries[idx].path, entries[idx].size_bytes),
-            )
+            let entry = &entries[idx];
+            if let (Some(p), f) = (entry.partial_hash, entry.full_blake3) {
+                return (idx, Some(p), f);
+            }
+            let (partial, full) = hash_partial_or_small(&entry.path, entry.size_bytes);
+            (idx, partial, full)
         })
         .collect();
 
     let mut by_partial: HashMap<(u64, [u8; 32]), Vec<usize>> = HashMap::new();
-    for (idx, partial) in partials {
+    for (idx, partial, full) in partials {
+        if let Some(f) = full {
+            entries[idx].full_blake3 = Some(f);
+        }
         if let Some(h) = partial {
             entries[idx].partial_hash = Some(h);
             by_partial
@@ -57,7 +65,7 @@ pub fn find_exact_groups(
         .flatten()
         .collect();
 
-    // Stage 3: Full-content streaming BLAKE3 + image dimension read
+    // Stage 3: Full-content streaming BLAKE3 (128 KiB buffer) + image dimension read
     let fulls: Vec<(usize, Option<[u8; 32]>, Option<(u32, u32)>)> = full_candidates
         .par_iter()
         .filter(|_| !cancel.load(Ordering::Relaxed))
@@ -109,6 +117,13 @@ pub fn find_exact_groups(
             continue;
         }
 
+        // Lazy NTFS FileIdentity lookup ONLY on confirmed exact-duplicate candidates
+        for &idx in &verified_idxs {
+            if entries[idx].identity.is_none() {
+                entries[idx].identity = read_file_identity(&entries[idx].path);
+            }
+        }
+
         let mut seen_identities: HashSet<(u32, u64)> = HashSet::new();
         let mut physical_copies = 0usize;
         let mut members = Vec::with_capacity(verified_idxs.len());
@@ -155,32 +170,52 @@ pub fn find_exact_groups(
     groups
 }
 
-fn hash_head_and_tail(path: &Path, size_bytes: u64) -> Option<[u8; 32]> {
-    let mut file = File::open(path).ok()?;
+fn read_up_to(file: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
+    let mut total = 0usize;
+    while total < buf.len() {
+        let n = file.read(&mut buf[total..])?;
+        if n == 0 {
+            break;
+        }
+        total += n;
+    }
+    Ok(total)
+}
+
+fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Option<[u8; 32]>) {
+    if size_bytes <= (PARTIAL_SLICE_BYTES as u64) * 2 {
+        let full = hash_full(path);
+        return (full, full);
+    }
+
+    let Ok(mut file) = File::open(path) else {
+        return (None, None);
+    };
     let mut hasher = blake3::Hasher::new();
     let mut buf = vec![0u8; PARTIAL_SLICE_BYTES];
 
-    let head_read = file.read(&mut buf).ok()?;
+    let Ok(head_read) = read_up_to(&mut file, &mut buf) else {
+        return (None, None);
+    };
     hasher.update(&buf[..head_read]);
 
-    if size_bytes > (PARTIAL_SLICE_BYTES as u64) * 2 {
-        let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
-        if file.seek(SeekFrom::Start(tail_offset)).is_ok() {
-            let tail_read = file.read(&mut buf).ok()?;
-            hasher.update(&buf[..tail_read]);
-        }
+    let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
+    if file.seek(SeekFrom::Start(tail_offset)).is_ok() {
+        let Ok(tail_read) = read_up_to(&mut file, &mut buf) else {
+            return (None, None);
+        };
+        hasher.update(&buf[..tail_read]);
     }
 
-    Some(*hasher.finalize().as_bytes())
+    (Some(*hasher.finalize().as_bytes()), None)
 }
 
 fn hash_full(path: &Path) -> Option<[u8; 32]> {
-    let file = File::open(path).ok()?;
-    let mut reader = BufReader::with_capacity(64 * 1024, file);
+    let mut file = File::open(path).ok()?;
     let mut hasher = blake3::Hasher::new();
-    let mut buf = [0u8; 64 * 1024];
+    let mut buf = vec![0u8; FULL_HASH_BUF_BYTES];
     loop {
-        let n = reader.read(&mut buf).ok()?;
+        let n = file.read(&mut buf).ok()?;
         if n == 0 {
             break;
         }
@@ -193,10 +228,10 @@ fn files_byte_identical(a: &Path, b: &Path) -> bool {
     let (Ok(fa), Ok(fb)) = (File::open(a), File::open(b)) else {
         return false;
     };
-    let mut ra = BufReader::with_capacity(64 * 1024, fa);
-    let mut rb = BufReader::with_capacity(64 * 1024, fb);
-    let mut ba = [0u8; 64 * 1024];
-    let mut bb = [0u8; 64 * 1024];
+    let mut ra = BufReader::with_capacity(FULL_HASH_BUF_BYTES, fa);
+    let mut rb = BufReader::with_capacity(FULL_HASH_BUF_BYTES, fb);
+    let mut ba = vec![0u8; FULL_HASH_BUF_BYTES];
+    let mut bb = vec![0u8; FULL_HASH_BUF_BYTES];
     loop {
         let (Ok(na), Ok(nb)) = (ra.read(&mut ba), rb.read(&mut bb)) else {
             return false;
@@ -231,7 +266,9 @@ mod tests {
             partial_hash: None,
             full_blake3: None,
             dhash: None,
+            v_dhash: None,
             phash: None,
+            vision: None,
             recycle_support: RecycleSupport::Supported,
         }
     }

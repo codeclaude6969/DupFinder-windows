@@ -1,0 +1,188 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+import { AppCheckBox } from "./checkbox.slint";
+import {
+    HairlineDivider,
+    LabeledRangeSlider,
+    SectionHeading,
+    SubtleBox,
+    SurfaceCard,
+} from "./common.slint";
+import { ScanSettingsState } from "./sidebar_settings.slint";
+
+export component SettingsModal inherits Rectangle {
+    in property <bool> visible-dialog: false;
+    in-out property <ScanSettingsState> settings: {
+        detect_exact: true,
+        detect_similar: true,
+        similarity_threshold: 88,
+        use_offline_ai: true,
+        skip_cloud_placeholders: true,
+        skip_reparse_points: true,
+        dedupe_hardlinks: true,
+        exclude_system_paths: true,
+    };
+
+    callback settings-changed(ScanSettingsState);
+    callback close();
+
+    if root.visible-dialog : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #11182766;
+
+        TouchArea {
+            clicked => { root.close(); }
+        }
+
+        SurfaceCard {
+            width: 520px;
+            height: 560px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            // Block click-through to backdrop
+            TouchArea {}
+
+            VerticalLayout {
+                padding: Theme.space-xl;
+                spacing: Theme.space-md;
+
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        SectionHeading {
+                            text: "Scan & Safety Settings";
+                            font-size: 16px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Configure detection thresholds, Offline Vision AI, and Windows protections";
+                            font-size: Theme.font-caption;
+                            color: Theme.text-muted;
+                        }
+                    }
+
+                    AppButton {
+                        label: "✕";
+                        variant: ButtonVariant.Subtle;
+                        compact: true;
+                        y: (parent.height - self.height) / 2;
+                        clicked => { root.close(); }
+                    }
+                }
+
+                HairlineDivider {}
+
+                ScrollView {
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        spacing: Theme.space-md;
+
+                        SubtleBox {
+                            VerticalLayout {
+                                padding: Theme.space-md;
+                                spacing: Theme.space-sm;
+
+                                SectionHeading { text: "Detection Engine"; }
+
+                                AppCheckBox {
+                                    label: "Exact duplicates (BLAKE3 cryptographic match)";
+                                    checked <=> root.settings.detect_exact;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+
+                                AppCheckBox {
+                                    label: "Similar images (Perceptual + AI matching)";
+                                    checked <=> root.settings.detect_similar;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+
+                                AppCheckBox {
+                                    label: "Offline Vision AI (HOG edges + spatial color)";
+                                    checked <=> root.settings.use_offline_ai;
+                                    enabled: root.settings.detect_similar;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+
+                                LabeledRangeSlider {
+                                    label: "Similarity threshold (1–100%)";
+                                    minimum: 1;
+                                    maximum: 100;
+                                    enabled: root.settings.detect_similar;
+                                    value <=> root.settings.similarity_threshold;
+                                    value-changed => { root.settings-changed(root.settings); }
+                                }
+                            }
+                        }
+
+                        SubtleBox {
+                            VerticalLayout {
+                                padding: Theme.space-md;
+                                spacing: Theme.space-sm;
+
+                                SectionHeading { text: "Windows Safety Guards"; }
+
+                                AppCheckBox {
+                                    label: "Skip OneDrive / cloud offline placeholders";
+                                    checked <=> root.settings.skip_cloud_placeholders;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+
+                                AppCheckBox {
+                                    label: "Skip NTFS junctions & symlinks";
+                                    checked <=> root.settings.skip_reparse_points;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+
+                                AppCheckBox {
+                                    label: "Group NTFS hard links as one physical file";
+                                    checked <=> root.settings.dedupe_hardlinks;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+
+                                AppCheckBox {
+                                    label: "Exclude Windows, Program Files & Recycle Bin";
+                                    checked <=> root.settings.exclude_system_paths;
+                                    toggled => { root.settings-changed(root.settings); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    AppButton {
+                        label: "Reset Defaults";
+                        variant: ButtonVariant.Secondary;
+                        clicked => {
+                            root.settings = {
+                                detect_exact: true,
+                                detect_similar: true,
+                                similarity_threshold: 88,
+                                use_offline_ai: true,
+                                skip_cloud_placeholders: true,
+                                skip_reparse_points: true,
+                                dedupe_hardlinks: true,
+                                exclude_system_paths: true,
+                            };
+                            root.settings-changed(root.settings);
+                        }
+                    }
+
+                    AppButton {
+                        label: "Done";
+                        variant: ButtonVariant.Primary;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+    }
+}

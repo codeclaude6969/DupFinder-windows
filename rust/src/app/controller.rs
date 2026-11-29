@@ -1,3 +1,4 @@
+use crate::app::image_cache::ImageCache;
 use crate::domain::{
     AutoSelectRule, DuplicateGroup, ImageEntry, MatchKind, RecycleSupport, ScanConfig,
     ScanDiagnostics, ScanFolderEntry, ScanProgress,
@@ -35,6 +36,7 @@ pub struct AppState {
     pub search_query: String,
     pub selected_group_id: Option<u64>,
     pub focused_entry_id: Option<u64>,
+    pub image_cache: ImageCache,
 }
 
 impl AppState {
@@ -79,6 +81,7 @@ impl AppState {
             search_query: String::new(),
             selected_group_id: None,
             focused_entry_id: None,
+            image_cache: ImageCache::default(),
         }
     }
 
@@ -205,6 +208,7 @@ impl AppState {
     ) -> String {
         let outcome =
             execute_safe_recycle(&mut self.groups, override_last_copy, skip_non_recyclable);
+        self.image_cache.clear();
         // Prune deleted paths from cached_entries so slider adjustments stay consistent
         self.cached_entries.retain(|e| e.path.exists());
         if self
@@ -239,6 +243,7 @@ pub fn spawn_background_scan(shared: Arc<Mutex<AppState>>, on_ui_tick: impl Fn()
         let mut guard = shared.lock().expect("AppState mutex poisoned");
         guard.sync_roots_from_folders();
         guard.is_scanning = true;
+        guard.image_cache.clear();
         guard.cancel_flag = Arc::new(AtomicBool::new(false));
         guard.progress = ScanProgress {
             stage_label: "Walking folders...".to_string(),

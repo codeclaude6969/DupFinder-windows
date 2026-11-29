@@ -1,11 +1,10 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, ButtonVariant } from "./button.slint";
-import { AppCheckBox } from "./checkbox.slint";
 import {
     HairlineDivider,
-    LabeledRangeSlider,
     SectionHeading,
+    SubtleBox,
     SurfaceCard,
 } from "./common.slint";
 import { FolderItem, FolderPanel } from "./folder_panel.slint";
@@ -14,6 +13,7 @@ export struct ScanSettingsState {
     detect_exact: bool,
     detect_similar: bool,
     similarity_threshold: int,
+    use_offline_ai: bool,
     skip_cloud_placeholders: bool,
     skip_reparse_points: bool,
     dedupe_hardlinks: bool,
@@ -24,10 +24,11 @@ export component SidebarSettingsPane inherits SurfaceCard {
     in property <[FolderItem]> folders: [];
     in property <int> selected-file-count: 0;
     in property <string> reclaimable-label: "0.0 MB";
-    in-out property <ScanSettingsState> settings: {
+    in property <ScanSettingsState> settings: {
         detect_exact: true,
         detect_similar: true,
         similarity_threshold: 88,
+        use_offline_ai: true,
         skip_cloud_placeholders: true,
         skip_reparse_points: true,
         dedupe_hardlinks: true,
@@ -37,7 +38,7 @@ export component SidebarSettingsPane inherits SurfaceCard {
     callback add-folder();
     callback toggle-folder(int);
     callback remove-folder(int);
-    callback settings-changed(ScanSettingsState);
+    callback open-settings();
     callback request-recycle();
 
     width: Theme.sidebar-width;
@@ -58,58 +59,42 @@ export component SidebarSettingsPane inherits SurfaceCard {
                     toggle-folder(fid) => { root.toggle-folder(fid); }
                     remove-folder(fid) => { root.remove-folder(fid); }
                 }
+            }
+        }
 
-                HairlineDivider {}
+        HairlineDivider {}
 
-                SectionHeading { text: "Detection Engine"; }
+        SubtleBox {
+            VerticalLayout {
+                padding: Theme.space-sm;
+                spacing: Theme.space-xs;
 
-                AppCheckBox {
-                    label: "Exact duplicates (BLAKE3)";
-                    checked <=> root.settings.detect_exact;
-                    toggled => { root.settings-changed(root.settings); }
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    SectionHeading {
+                        text: "Active Settings";
+                        font-size: Theme.font-body;
+                        vertical-alignment: center;
+                    }
+
+                    AppButton {
+                        label: "⚙ Configure";
+                        variant: ButtonVariant.Secondary;
+                        compact: true;
+                        clicked => { root.open-settings(); }
+                    }
                 }
 
-                AppCheckBox {
-                    label: "Similar images (64-bit dHash)";
-                    checked <=> root.settings.detect_similar;
-                    toggled => { root.settings-changed(root.settings); }
-                }
-
-                LabeledRangeSlider {
-                    label: "Similarity threshold";
-                    minimum: 75;
-                    maximum: 99;
-                    enabled: root.settings.detect_similar;
-                    value <=> root.settings.similarity_threshold;
-                    value-changed => { root.settings-changed(root.settings); }
-                }
-
-                HairlineDivider {}
-
-                SectionHeading { text: "Windows Safety Guards"; }
-
-                AppCheckBox {
-                    label: "Skip cloud placeholders";
-                    checked <=> root.settings.skip_cloud_placeholders;
-                    toggled => { root.settings-changed(root.settings); }
-                }
-
-                AppCheckBox {
-                    label: "Skip junctions & symlinks";
-                    checked <=> root.settings.skip_reparse_points;
-                    toggled => { root.settings-changed(root.settings); }
-                }
-
-                AppCheckBox {
-                    label: "Group NTFS hard links";
-                    checked <=> root.settings.dedupe_hardlinks;
-                    toggled => { root.settings-changed(root.settings); }
-                }
-
-                AppCheckBox {
-                    label: "Exclude Windows & Recycle Bin";
-                    checked <=> root.settings.exclude_system_paths;
-                    toggled => { root.settings-changed(root.settings); }
+                Text {
+                    text: (root.settings.detect_exact ? "Exact" : "No Exact")
+                        + " · "
+                        + (root.settings.detect_similar
+                            ? ((root.settings.use_offline_ai ? "Offline AI" : "pHash") + " ≥" + root.settings.similarity_threshold + "%")
+                            : "Similar Off");
+                    font-size: Theme.font-caption;
+                    color: Theme.text-secondary;
+                    overflow: elide;
                 }
             }
         }

@@ -1,3 +1,4 @@
+import { Settings } from 'lucide-react';
 import { WorkspaceView } from '../types/simulator';
 
 interface TopBarProps {
@@ -6,6 +7,7 @@ interface TopBarProps {
   isScanning: boolean;
   onStartScan: () => void;
   onCancelScan: () => void;
+  onOpenSettings: () => void;
 }
 
 export function TopBar({
@@ -14,6 +16,7 @@ export function TopBar({
   isScanning,
   onStartScan,
   onCancelScan,
+  onOpenSettings,
 }: TopBarProps) {
   const navItems: { id: WorkspaceView; label: string }[] = [
     { id: 'simulator', label: 'Workspace' },
@@ -49,8 +52,17 @@ export function TopBar({
         })}
       </nav>
 
-      {/* Zone 3: Single primary action CTA */}
-      <div className="shrink-0">
+      {/* Zone 3: Settings icon + primary action CTA */}
+      <div className="shrink-0 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="Open scan and safety settings"
+          title="Scan & Safety Settings"
+          className="p-2 rounded-md border border-[#CBD5E1] bg-white text-[#4B5563] hover:text-[#111827] hover:bg-[#F0F2F5] transition-colors cursor-pointer"
+        >
+          <Settings className="w-4 h-4" aria-hidden="true" />
+        </button>
         {isScanning ? (
           <button
             type="button"

@@ -4,6 +4,7 @@ import { GroupBrowserPane } from "./components/group_browser.slint";
 import { GroupMemberItem, GroupSummaryItem } from "./components/group_row.slint";
 import { ComparisonMetadata, InspectorPane } from "./components/inspector_pane.slint";
 import { RecycleConfirmDialog } from "./components/dialogs.slint";
+import { SettingsModal } from "./components/settings_modal.slint";
 import { ScanSettingsState, SidebarSettingsPane } from "./components/sidebar_settings.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
 
@@ -17,6 +18,7 @@ export {
 
 export component AppWindow inherits Window {
     title: "ClearFrame — Duplicate & Similar Image Finder";
+    icon: @image-url("../assets/clearframe_icon.png");
     no-frame: true;
     resize-border-width: 6px;
     preferred-width: 1400px;
@@ -53,6 +55,7 @@ export component AppWindow inherits Window {
         detect_exact: true,
         detect_similar: true,
         similarity_threshold: 88,
+        use_offline_ai: true,
         skip_cloud_placeholders: true,
         skip_reparse_points: true,
         dedupe_hardlinks: true,
@@ -60,6 +63,7 @@ export component AppWindow inherits Window {
     };
 
     // Dialog State
+    in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
     in property <bool> has-last-copy-warning: false;
     in property <int> non-recyclable-count: 0;
@@ -102,6 +106,7 @@ export component AppWindow inherits Window {
                 is-maximized: root.is-maximized;
                 start-scan => { root.start-scan(); }
                 cancel-scan => { root.cancel-scan(); }
+                open-settings => { root.show-settings-dialog = true; }
                 minimize-window => { root.minimize-window(); }
                 toggle-maximize => { root.toggle-maximize(); }
                 close-window => { root.close-window(); }
@@ -128,11 +133,11 @@ export component AppWindow inherits Window {
                     folders: root.folder-items;
                     selected-file-count: root.selected-file-count;
                     reclaimable-label: root.reclaimable-label;
-                    settings <=> root.scan-settings;
+                    settings: root.scan-settings;
                     add-folder => { root.add-folder(); }
                     toggle-folder(fid) => { root.toggle-folder(fid); }
                     remove-folder(fid) => { root.remove-folder(fid); }
-                    settings-changed(s) => { root.settings-changed(s); }
+                    open-settings => { root.show-settings-dialog = true; }
                     request-recycle => {
                         root.prepare-recycle-dialog();
                         root.show-confirm-dialog = true;
@@ -176,5 +181,12 @@ export component AppWindow inherits Window {
             root.show-confirm-dialog = false;
             root.confirm-recycle(override_last, skip_unc);
         }
+    }
+
+    SettingsModal {
+        visible-dialog: root.show-settings-dialog;
+        settings <=> root.scan-settings;
+        settings-changed(s) => { root.settings-changed(s); }
+        close => { root.show-settings-dialog = false; }
     }
 }

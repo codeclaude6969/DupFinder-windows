@@ -1,12 +1,15 @@
 pub mod exact;
 pub mod exif_orient;
 pub mod perceptual;
+pub mod vision_ai;
 
 use crate::domain::{
     AutoSelectRule, DuplicateGroup, GroupMember, ImageEntry, MatchKind, ScanConfig,
 };
+use crate::fs_walker::read_file_identity;
 use perceptual::BkTree;
 use rayon::prelude::*;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub struct HashRunOutput {
@@ -39,7 +42,12 @@ pub fn hash_and_group_images(
     }
 
     if config.detect_similar && !cancel.load(Ordering::Relaxed) {
-        on_progress("Computing perceptual dHash + DCT pHash...", entries.len());
+        let label = if config.use_offline_ai {
+            "Extracting Offline Vision AI + perceptual hashes..."
+        } else {
+            "Computing perceptual dHash + DCT pHash..."
+        };
+        on_progress(label, entries.len());
         compute_missing_perceptual_signatures(&mut entries, cancel);
     }
 
@@ -48,7 +56,7 @@ pub fn hash_and_group_images(
 }
 
 /// Fast re-grouping over already-hashed entries when the user changes the similarity threshold
-/// slider or toggles Exact/Similar detection without rescanning disk.
+/// slider (1%-100%), toggles Exact/Similar detection, or toggles Offline Vision AI.
 pub fn regroup_cached_entries(
     entries: &mut [ImageEntry],
     config: &ScanConfig,
@@ -73,6 +81,7 @@ pub fn regroup_cached_entries(
         let similar_groups = cluster_similar_with_bktree(
             entries,
             config.similarity_threshold,
+            config.use_offline_ai,
             cancel,
             &mut next_group_id,
         );
@@ -84,45 +93,100 @@ pub fn regroup_cached_entries(
     groups
 }
 
+/// Computes perceptual + offline Vision AI signatures once per unique `full_blake3` hash and
+/// propagates results to exact-duplicate siblings so identical files are never decoded twice.
 fn compute_missing_perceptual_signatures(entries: &mut [ImageEntry], cancel: &AtomicBool) {
-    let computed: Vec<(usize, Option<perceptual::PerceptualSignature>)> = entries
+    let mut decode_indices: Vec<usize> = Vec::new();
+    let mut by_full_hash: HashMap<[u8; 32], Vec<usize>> = HashMap::new();
+
+    for (idx, entry) in entries.iter().enumerate() {
+        let missing = entry.dhash.is_none()
+            || entry.v_dhash.is_none()
+            || entry.phash.is_none()
+            || entry.vision.is_none();
+        if !missing {
+            continue;
+        }
+        if let Some(full) = entry.full_blake3 {
+            let group = by_full_hash.entry(full).or_default();
+            if group.is_empty() {
+                decode_indices.push(idx);
+            }
+            group.push(idx);
+        } else {
+            decode_indices.push(idx);
+        }
+    }
+
+    let computed: Vec<(usize, Option<perceptual::PerceptualSignature>)> = decode_indices
         .par_iter()
-        .enumerate()
-        .filter(|(_, e)| {
-            (e.dhash.is_none() || e.phash.is_none()) && !cancel.load(Ordering::Relaxed)
-        })
-        .map(|(idx, e)| (idx, perceptual::compute_perceptual_signature(&e.path)))
+        .filter(|_| !cancel.load(Ordering::Relaxed))
+        .map(|&idx| (idx, perceptual::compute_perceptual_signature(&entries[idx].path)))
         .collect();
 
     for (idx, res) in computed {
-        if let Some(sig) = res {
-            entries[idx].dhash = Some(sig.dhash);
-            entries[idx].phash = Some(sig.phash);
-            entries[idx].width = sig.width;
-            entries[idx].height = sig.height;
+        let Some(sig) = res else {
+            continue;
+        };
+        if let Some(full) = entries[idx].full_blake3 {
+            if let Some(siblings) = by_full_hash.get(&full) {
+                for &sib_idx in siblings {
+                    entries[sib_idx].dhash = Some(sig.dhash);
+                    entries[sib_idx].v_dhash = Some(sig.v_dhash);
+                    entries[sib_idx].phash = Some(sig.phash);
+                    entries[sib_idx].vision = Some(sig.vision);
+                    entries[sib_idx].width = sig.width;
+                    entries[sib_idx].height = sig.height;
+                }
+                continue;
+            }
         }
+        entries[idx].dhash = Some(sig.dhash);
+        entries[idx].v_dhash = Some(sig.v_dhash);
+        entries[idx].phash = Some(sig.phash);
+        entries[idx].vision = Some(sig.vision);
+        entries[idx].width = sig.width;
+        entries[idx].height = sig.height;
     }
 }
 
 fn cluster_similar_with_bktree(
-    entries: &[ImageEntry],
+    entries: &mut [ImageEntry],
     threshold_pct: u8,
+    use_offline_ai: bool,
     cancel: &AtomicBool,
     next_group_id: &mut u64,
 ) -> Vec<DuplicateGroup> {
-    let hashed_indices: Vec<usize> = entries
+    let threshold_pct = threshold_pct.clamp(1, 100);
+    let mut hashed_indices: Vec<usize> = entries
         .iter()
         .enumerate()
-        .filter_map(|(idx, e)| (e.dhash.is_some() && e.phash.is_some()).then_some(idx))
+        .filter_map(|(idx, e)| {
+            (e.dhash.is_some() && e.v_dhash.is_some() && e.phash.is_some()).then_some(idx)
+        })
         .collect();
 
     if hashed_indices.len() < 2 {
         return Vec::new();
     }
 
-    // Build BK-Tree on 64-bit pHash with generous candidate radius so combined score filters accurately
+    // Anchor clusters on the highest-resolution master image first.
+    hashed_indices.sort_by(|&a, &b| {
+        let area_a = (entries[a].width as u64) * (entries[a].height as u64);
+        let area_b = (entries[b].width as u64) * (entries[b].height as u64);
+        area_b
+            .cmp(&area_a)
+            .then_with(|| entries[b].size_bytes.cmp(&entries[a].size_bytes))
+            .then_with(|| entries[a].id.cmp(&entries[b].id))
+    });
+
+    // Cover full 1%-100% range without prematurely pruning valid Vision AI matches.
     let max_pct_loss = 100u8.saturating_sub(threshold_pct) as u32;
-    let max_candidate_dist = (((max_pct_loss * 64) / 100) + 12).min(28) as u8;
+    let max_candidate_dist = if threshold_pct <= 40 {
+        64
+    } else {
+        (((max_pct_loss * 64) / 100) + 18).min(64) as u8
+    };
 
     let mut tree = BkTree::new();
     for (pos, &entry_idx) in hashed_indices.iter().enumerate() {
@@ -140,7 +204,9 @@ fn cluster_similar_with_bktree(
         }
         visited[i] = true;
         let anchor = &entries[hashed_indices[i]];
-        let (d_a, p_a) = (anchor.dhash.unwrap_or(0), anchor.phash.unwrap_or(0));
+        let d_a = anchor.dhash.unwrap_or(0);
+        let v_a = anchor.v_dhash.unwrap_or(0);
+        let p_a = anchor.phash.unwrap_or(0);
 
         let candidates = tree.query(p_a, max_candidate_dist);
         let mut cluster = vec![(hashed_indices[i], 100u8, 0u8)];
@@ -153,8 +219,36 @@ fn cluster_similar_with_bktree(
             if anchor.full_blake3.is_some() && anchor.full_blake3 == cand.full_blake3 {
                 continue;
             }
-            let (d_b, p_b) = (cand.dhash.unwrap_or(0), cand.phash.unwrap_or(0));
-            let (sim, avg_dist) = perceptual::combined_similarity_percent(d_a, p_a, d_b, p_b);
+            if threshold_pct >= 65
+                && !perceptual::aspect_ratio_compatible(
+                    anchor.width,
+                    anchor.height,
+                    cand.width,
+                    cand.height,
+                )
+            {
+                continue;
+            }
+            let d_b = cand.dhash.unwrap_or(0);
+            let v_b = cand.v_dhash.unwrap_or(0);
+            let p_b = cand.phash.unwrap_or(0);
+            let (percep_sim, avg_dist) =
+                perceptual::combined_similarity_percent(d_a, v_a, p_a, d_b, v_b, p_b);
+
+            let sim = if use_offline_ai {
+                match (anchor.vision, cand.vision) {
+                    (Some(va), Some(vb)) => {
+                        let ai_pct = vision_ai::vision_similarity_ratio(&va, &vb) * 100.0;
+                        (0.55 * ai_pct + 0.45 * (percep_sim as f32))
+                            .round()
+                            .clamp(1.0, 100.0) as u8
+                    }
+                    _ => percep_sim,
+                }
+            } else {
+                percep_sim
+            };
+
             if sim >= threshold_pct {
                 visited[cand_pos] = true;
                 cluster.push((hashed_indices[cand_pos], sim, avg_dist));
@@ -163,16 +257,19 @@ fn cluster_similar_with_bktree(
 
         if cluster.len() > 1 {
             let min_sim = cluster.iter().map(|c| c.1).min().unwrap_or(threshold_pct);
-            let members: Vec<GroupMember> = cluster
-                .into_iter()
-                .map(|(idx, sim, dist)| GroupMember {
+            let mut members = Vec::with_capacity(cluster.len());
+            for (idx, sim, dist) in cluster {
+                if entries[idx].identity.is_none() {
+                    entries[idx].identity = read_file_identity(&entries[idx].path);
+                }
+                members.push(GroupMember {
                     entry: entries[idx].clone(),
                     similarity_pct: sim,
                     hamming_distance: dist,
                     selected_for_removal: false,
                     is_hardlink_sibling: false,
-                })
-                .collect();
+                });
+            }
 
             let reclaimable = compute_reclaimable_bytes(&members);
             groups.push(DuplicateGroup {
