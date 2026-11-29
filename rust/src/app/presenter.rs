@@ -73,10 +73,8 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                     title: SharedString::from(primary_name),
                     kind_label: SharedString::from(match g.kind {
                         MatchKind::Exact => "Exact BLAKE3",
-                        MatchKind::Similar if guard.config.use_offline_ai => {
-                            "Similar · Offline AI"
-                        }
-                        MatchKind::Similar => "Similar · pHash+dHash",
+                        MatchKind::Similar if guard.config.use_offline_ai => "Similar · Hybrid AI",
+                        MatchKind::Similar => "Similar · Perceptual",
                     }),
                     similarity_pct: g.similarity_pct as i32,
                     member_count: g.members.len() as i32,
@@ -152,11 +150,13 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
             })
             .or(keep);
 
+        let hybrid_active = guard.config.use_offline_ai;
+        let group_kind = group.kind;
         if let (Some(k), Some(c)) = (keep, cand) {
             window.set_focused_entry_id(c.entry.id as i32);
             window.set_keep_preview(guard.image_cache.load_preview(&k.entry.path));
             window.set_candidate_preview(guard.image_cache.load_preview(&c.entry.path));
-            window.set_comparison_meta(build_comparison_meta(k, c));
+            window.set_comparison_meta(build_comparison_meta(k, c, group_kind, hybrid_active));
         }
     } else {
         window.set_active_group_index(-1);
@@ -166,7 +166,23 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     }
 }
 
-fn build_comparison_meta(keep: &GroupMember, cand: &GroupMember) -> ComparisonMetadata {
+fn build_comparison_meta(
+    keep: &GroupMember,
+    cand: &GroupMember,
+    kind: MatchKind,
+    hybrid_active: bool,
+) -> ComparisonMetadata {
+    let sim_label = match kind {
+        MatchKind::Exact => "100% · Exact BLAKE3".to_string(),
+        MatchKind::Similar if hybrid_active => format!(
+            "{}% · Hybrid AI ({}/64 bits)",
+            cand.similarity_pct, cand.hamming_distance
+        ),
+        MatchKind::Similar => format!(
+            "{}% · Perceptual ({}/64 bits)",
+            cand.similarity_pct, cand.hamming_distance
+        ),
+    };
     ComparisonMetadata {
         keep_name: SharedString::from(&keep.entry.file_name),
         keep_resolution: SharedString::from(format!("{}×{}", keep.entry.width, keep.entry.height)),
@@ -179,10 +195,7 @@ fn build_comparison_meta(keep: &GroupMember, cand: &GroupMember) -> ComparisonMe
         cand_size: SharedString::from(format_bytes(cand.entry.size_bytes)),
         cand_modified: SharedString::from(format_epoch_utc(cand.entry.modified_epoch_secs)),
         cand_hash: SharedString::from(format_hash_prefix(cand.entry.full_blake3)),
-        cand_similarity: SharedString::from(format!(
-            "{}% ({}/64 bits)",
-            cand.similarity_pct, cand.hamming_distance
-        )),
+        cand_similarity: SharedString::from(sim_label),
         cand_recycle: SharedString::from(recycle_label(cand.entry.recycle_support)),
     }
 }

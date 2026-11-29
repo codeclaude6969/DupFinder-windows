@@ -11,8 +11,9 @@
 | `rust/src/hashing/exact.rs` | Size -> head+tail BLAKE3 -> full BLAKE3 (128 KiB) -> byte-verify + lazy hardlink check | Hashing |
 | `rust/src/hashing/exif_orient.rs` | Pure-Rust JPEG EXIF orientation parser & normalizer | Hashing |
 | `rust/src/hashing/perceptual.rs` | Single-pass 32×32 luma, h/v dHash + `OnceLock` DCT pHash, aspect guard & BK-Tree | Hashing |
-| `rust/src/hashing/vision_ai.rs` | Pure-Rust offline Vision AI (HOG edge descriptor, spatial chroma, color palette) | Hashing |
-| `rust/src/hashing/mod.rs` | Exact + perceptual/AI coordinator & 1%–100% cached threshold re-grouping | Hashing |
+| `rust/src/hashing/vision_ai.rs` | Pure-Rust offline Vision AI (HOG edge descriptor, Vision-LSH, mirror check, chroma, palette) | Hashing |
+| `rust/src/hashing/hybrid.rs` | 5-signal Hybrid Model scoring (DCT pHash + H/V dHash + HOG + Luma + Color) | Hashing |
+| `rust/src/hashing/mod.rs` | Exact + 3-tree Hybrid AI coordinator & 1%–100% cached threshold re-grouping | Hashing |
 | `rust/src/safety/mod.rs` | Pre-deletion revalidation, Recycle Bin checks, last-copy guard | Safety |
 | `rust/src/app/controller.rs` | Background scan threads, entry cache & filter state | Orchestration |
 | `rust/src/app/image_cache.rs` | Silent EXIF-aware cached thumbnail & preview loader (`image` crate) | Presentation |

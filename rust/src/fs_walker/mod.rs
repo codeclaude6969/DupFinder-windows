@@ -96,9 +96,8 @@ pub fn collect_image_entries(
         let rep_ctr = Arc::clone(&skipped_reparse);
         let cld_ctr = Arc::clone(&skipped_cloud);
 
-        let walker = WalkDir::new(root)
-            .follow_links(false)
-            .process_read_dir(move |_depth, _parent_path, _read_dir_state, children| {
+        let walker = WalkDir::new(root).follow_links(false).process_read_dir(
+            move |_depth, _parent_path, _read_dir_state, children| {
                 children.retain_mut(|res| {
                     let Ok(dir_entry) = res else {
                         return true;
@@ -140,7 +139,8 @@ pub fn collect_image_entries(
 
                     is_supported_image_os(&dir_entry.file_name)
                 });
-            });
+            },
+        );
 
         for item in walker {
             if cancel.load(Ordering::Relaxed) {

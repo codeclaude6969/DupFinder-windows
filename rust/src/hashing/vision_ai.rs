@@ -6,6 +6,14 @@ use std::f32::consts::PI;
 const GRID: usize = 64;
 const PIXELS: usize = GRID * GRID;
 
+#[derive(Debug, Clone, Copy)]
+pub struct VisionScores {
+    pub edge_sim: f32,
+    pub luma_sim: f32,
+    pub chroma_sim: f32,
+    pub palette_sim: f32,
+}
+
 struct RgbPlanes {
     r: [f32; PIXELS],
     g: [f32; PIXELS],
@@ -67,15 +75,83 @@ pub fn extract_vision_descriptor(img: &DynamicImage) -> VisionDescriptor {
     }
 }
 
+/// Encodes sign/activity bits from luma structure (16), spatial chroma (32), and edge bins (16)
+/// into a 64-bit Locality-Sensitive Hash (LSH) for BK-Tree indexing.
+pub fn vision_lsh_hash(v: &VisionDescriptor) -> u64 {
+    let mut h: u64 = 0;
+    for (i, &val) in v.luma_structure.iter().enumerate() {
+        if val > 0 {
+            h |= 1u64 << i;
+        }
+    }
+    for (i, &val) in v.spatial_chroma.iter().enumerate() {
+        if val > 0 {
+            h |= 1u64 << (16 + i);
+        }
+    }
+    for i in 0..16 {
+        if v.edge_structure[i * 2] > 18 {
+            h |= 1u64 << (48 + i);
+        }
+    }
+    h
+}
+
+/// Mirrors a VisionDescriptor horizontally in O(1) to catch un-tagged mirrored photos.
+pub fn flipped_horizontal_descriptor(v: &VisionDescriptor) -> VisionDescriptor {
+    let mut luma = [0i8; 16];
+    let mut chroma = [0i8; 32];
+    let mut edges = [0i8; 32];
+
+    for row in 0..4 {
+        for col in 0..4 {
+            let src = row * 4 + (3 - col);
+            let dst = row * 4 + col;
+            luma[dst] = v.luma_structure[src];
+            chroma[dst * 2] = v.spatial_chroma[src * 2];
+            chroma[dst * 2 + 1] = v.spatial_chroma[src * 2 + 1];
+        }
+    }
+
+    // Swap left/right quadrants (0<->1, 2<->3) and mirror angle bin b -> (8 - b) % 8
+    let quad_map = [1usize, 0, 3, 2];
+    for (dst_q, &src_q) in quad_map.iter().enumerate() {
+        for bin in 0..8 {
+            let src_bin = (8 - bin) % 8;
+            edges[dst_q * 8 + bin] = v.edge_structure[src_q * 8 + src_bin];
+        }
+    }
+
+    VisionDescriptor {
+        luma_structure: luma,
+        spatial_chroma: chroma,
+        color_palette: v.color_palette,
+        edge_structure: edges,
+    }
+}
+
+/// Returns individual component similarities in `[0.0, 1.0]`.
+pub fn vision_component_scores(a: &VisionDescriptor, b: &VisionDescriptor) -> VisionScores {
+    let edge_sim = cosine_i8(&a.edge_structure, &b.edge_structure, 0.0).max(0.0);
+    let luma_sim =
+        ((cosine_i8(&a.luma_structure, &b.luma_structure, 0.5) + 1.0) * 0.5).clamp(0.0, 1.0);
+    let chroma_sim =
+        ((cosine_i8(&a.spatial_chroma, &b.spatial_chroma, 0.0) + 1.0) * 0.5).clamp(0.0, 1.0);
+    let palette_sim = cosine_i8(&a.color_palette, &b.color_palette, 0.5).max(0.0);
+
+    VisionScores {
+        edge_sim,
+        luma_sim,
+        chroma_sim,
+        palette_sim,
+    }
+}
+
 /// Computes normalized multi-modal offline vision similarity in `[0.0, 1.0]`.
 pub fn vision_similarity_ratio(a: &VisionDescriptor, b: &VisionDescriptor) -> f32 {
-    let edge_sim = cosine_i8(&a.edge_structure, &b.edge_structure).max(0.0);
-    let luma_sim = ((cosine_i8(&a.luma_structure, &b.luma_structure) + 1.0) * 0.5).clamp(0.0, 1.0);
-    let chroma_sim =
-        ((cosine_i8(&a.spatial_chroma, &b.spatial_chroma) + 1.0) * 0.5).clamp(0.0, 1.0);
-    let palette_sim = cosine_i8(&a.color_palette, &b.color_palette).max(0.0);
-
-    (0.40 * edge_sim + 0.25 * luma_sim + 0.20 * chroma_sim + 0.15 * palette_sim).clamp(0.0, 1.0)
+    let s = vision_component_scores(a, b);
+    (0.40 * s.edge_sim + 0.25 * s.luma_sim + 0.20 * s.chroma_sim + 0.15 * s.palette_sim)
+        .clamp(0.0, 1.0)
 }
 
 fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
@@ -270,7 +346,7 @@ fn quantize_l2_unit_32(src: &[f32; 32]) -> [i8; 32] {
     out
 }
 
-fn cosine_i8(a: &[i8], b: &[i8]) -> f32 {
+fn cosine_i8(a: &[i8], b: &[i8], both_empty_score: f32) -> f32 {
     let mut dot: i32 = 0;
     let mut na: i32 = 0;
     let mut nb: i32 = 0;
@@ -282,7 +358,7 @@ fn cosine_i8(a: &[i8], b: &[i8]) -> f32 {
         nb += iy * iy;
     }
     if na == 0 && nb == 0 {
-        return 1.0;
+        return both_empty_score;
     }
     if na == 0 || nb == 0 {
         return 0.0;
@@ -323,5 +399,25 @@ mod tests {
             same_sim > diff_sim + 0.15,
             "expected warm vs cool ({diff_sim}) lower than warm vs bright ({same_sim})"
         );
+    }
+
+    #[test]
+    fn flipped_descriptor_recovers_mirrored_image() {
+        let mut img = RgbImage::new(64, 64);
+        for y in 0..64 {
+            for x in 0..64 {
+                let r = if x < 32 { 220 } else { 40 };
+                let g = ((y * 3) % 255) as u8;
+                img.put_pixel(x, y, Rgb([r, g, 90]));
+            }
+        }
+        let mirrored = image::imageops::flip_horizontal(&img);
+
+        let d_orig = extract_vision_descriptor(&DynamicImage::ImageRgb8(img));
+        let d_mir = extract_vision_descriptor(&DynamicImage::ImageRgb8(mirrored));
+        let d_mir_flipped = flipped_horizontal_descriptor(&d_mir);
+
+        let sim = vision_similarity_ratio(&d_orig, &d_mir_flipped);
+        assert!(sim >= 0.90, "expected flipped match >= 0.90, got {sim}");
     }
 }

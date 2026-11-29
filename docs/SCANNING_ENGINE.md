@@ -21,13 +21,13 @@
 4. **Optional Byte-by-Byte Verification**: `byte_verify_exact` performs a direct byte comparison against the anchor file.
 5. **Lazy NTFS Hard-Link Deduplication**: Groups sharing `(dwVolumeSerialNumber, nFileIndex)` count as one physical file and report `0 B` extra reclaimable space.
 
-## Perceptual & Offline Vision AI Pipeline (`rust/src/hashing/perceptual.rs`, `vision_ai.rs` & `exif_orient.rs`)
+## Hybrid Similar Image Model (`perceptual.rs`, `vision_ai.rs`, `hybrid.rs` & `exif_orient.rs`)
 1. **Exact-Sibling Decode Deduplication**: When `full_blake3` matches across exact copies, only one representative image is decoded and its perceptual + Vision AI descriptors are copied to identical siblings.
 2. **EXIF Orientation Normalization**: Parses JPEG EXIF Orientation (`0x0112`, values `1..=8`) and normalizes rotation/flip before feature extraction.
-3. **Single-Pass Perceptual Fingerprints (`perceptual.rs`)**:
-   - **64-bit Horizontal `dHash`** + **64-bit Vertical `v_dhash`** + **64-bit 2D-DCT `pHash`** via `OnceLock`-cached `8×32` cosine lookup over a 32×32 box-averaged luma grid.
-4. **Pure-Rust Offline Vision AI (`vision_ai.rs`)** *(100% local, zero downloads, zero paid APIs)*:
-   - **2×2 × 8-bin Sobel HOG Edge Descriptor** (`40%` weight): captures shape and structural geometry invariant to brightness/exposure shifts.
-   - **4×4 Exposure-Invariant Luma Structure** (`25%` weight) + **4×4 Spatial Opponent Chroma** (`20%` weight) + **16-bin Hue-Chroma Palette** (`15%` weight): prevents false positives between visually different color scenes.
-   - Ensemble score when enabled: `55% Offline Vision AI + 45% Dual Perceptual Hash`.
-5. **1%–100% Threshold & Resolution-Anchored BK-Tree Clustering**: Anchors clusters on highest-resolution masters in `AppState.cached_entries` so threshold changes across `1%–100%` (both exact & similar matches) re-group instantaneously without re-reading disk.
+3. **Multi-Index Candidate Retrieval (`O(N log N)`)**: Queries three complementary BK-Trees simultaneously (**2D-DCT `pHash`**, **Horizontal `dHash`**, and **64-bit `Vision-LSH`**) so cropped, color-graded, or exposure-edited variants are never missed by a single index.
+4. **5-Signal Hybrid Model (`hybrid.rs`, 100% offline & free)**:
+   - **Perceptual Structure (`40%`)**: 2D-DCT `pHash` + Horizontal/Vertical `dHash`.
+   - **Sobel HOG Edge Orientations (`28%`)**: captures local geometry invariant to exposure/contrast.
+   - **4×4 Luma Structure (`14%`)** + **Opponent Chroma & Hue-Chroma Palette (`18%`)**: eliminates false positives across differently colored scenes.
+   - Includes **horizontal-mirror recovery** (when palette matches) and a **structural mismatch guard**.
+5. **1%–100% Threshold & Instant Re-Grouping**: Anchors groups on highest-resolution masters in `AppState.cached_entries` and ranks members by similarity descending.

@@ -16,6 +16,10 @@ fn embed_windows_icon() {
     let mut res = winresource::WindowsResource::new();
     res.set_icon("assets/clearframe.ico");
     res.set("ProductName", "ClearFrame");
-    res.set("FileDescription", "ClearFrame — Duplicate & Similar Image Finder");
-    res.compile().expect("Failed to compile Windows icon resource");
+    res.set(
+        "FileDescription",
+        "ClearFrame — Duplicate & Similar Image Finder",
+    );
+    res.compile()
+        .expect("Failed to compile Windows icon resource");
 }
