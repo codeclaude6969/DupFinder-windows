@@ -1,20 +1,37 @@
 use crate::hashing::exif_orient::{apply_exif_orientation, read_jpeg_exif_orientation};
 use image::ImageReader;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 const MAX_THUMBS_CACHED: usize = 300;
 const MAX_PREVIEWS_CACHED: usize = 24;
 
+thread_local! {
+    static UI_IMAGE_CACHE: RefCell<ImageCache> = RefCell::new(ImageCache::default());
+}
+
+pub fn with_ui_image_cache<R>(f: impl FnOnce(&mut ImageCache) -> R) -> R {
+    UI_IMAGE_CACHE.with(|cell| f(&mut cell.borrow_mut()))
+}
+
 #[derive(Default)]
 pub struct ImageCache {
+    epoch: u64,
     thumbs: HashMap<PathBuf, Image>,
     previews: HashMap<PathBuf, Image>,
     failed: HashSet<PathBuf>,
 }
 
 impl ImageCache {
+    pub fn sync_epoch(&mut self, epoch: u64) {
+        if self.epoch != epoch {
+            self.clear();
+            self.epoch = epoch;
+        }
+    }
+
     pub fn clear(&mut self) {
         self.thumbs.clear();
         self.previews.clear();

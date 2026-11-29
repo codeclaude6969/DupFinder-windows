@@ -1,0 +1,630 @@
+Run cargo clippy --all-targets
+    Updating crates.io index
+     Locking 578 packages to highest compatible versions
+      Adding jwalk v0.8.1 (available: v0.9.0)
+      Adding rfd v0.15.4 (available: v0.18.0)
+      Adding windows-sys v0.59.0 (available: v0.61.2)
+ Downloading crates ...
+  Downloaded crossbeam v0.8.5
+  Downloaded jwalk v0.8.1
+  Downloaded winresource v0.1.34
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+    Checking image v0.25.10
+    Checking windows-sys v0.61.2
+   Compiling serde_spanned v1.1.3
+    Checking crossbeam-queue v0.3.14
+   Compiling toml_edit v0.25.21+spec-1.1.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling winresource v0.1.34
+   Compiling num_enum_derive v0.7.6
+    Checking i-slint-core v1.19.1
+    Checking crossbeam v0.8.5
+    Checking jwalk v0.8.1
+    Checking softbuffer v0.4.8
+    Checking arboard v3.7.0
+    Checking muda v0.21.2
+   Compiling num_enum v0.7.6
+   Compiling i-slint-compiler v1.19.1
+    Checking i-slint-renderer-software v1.19.1
+    Checking i-slint-renderer-femtovg v1.19.1
+    Checking i-slint-backend-winit v1.19.1
+    Checking i-slint-backend-selector v1.19.1
+   Compiling slint-build v1.19.1
+   Compiling clearframe v0.1.0 (D:\a\DupFinder-windows\DupFinder-windows)
+   Compiling slint-macros v1.19.1
+    Checking slint v1.19.1
+error[E0277]: `*mut ()` cannot be sent between threads safely
+    --> rust\src\app\controller.rs:256:19
+     |
+ 256 |       thread::spawn(move || {
+     |  _____-------------_^
+     | |     |
+     | |     required by a bound introduced by this call
+ 257 | |         let mut last_emit = Instant::now();
+ 258 | |         let walk_out = collect_image_entries(&config, &cancel_flag, |count| {
+ 259 | |             if last_emit.elapsed() >= Duration::from_millis(80) {
+...    |
+ 304 | |         on_ui_tick();
+ 305 | |     });
+     | |_____^ `*mut ()` cannot be sent between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Send` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `shared` is used within this closure
+    --> rust\src\app\controller.rs:260:40
+     |
+ 260 |                 if let Ok(mut guard) = shared.lock() {
+     |                                        ^^^^^^
+note: required by a bound in `std::thread::spawn`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\thread\functions.rs:125:0
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/524024f45e08fa57\out\clearframe-524024f45e08fa57.long-type-12178584385553860546.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `*mut ()` cannot be shared between threads safely
+    --> rust\src\app\controller.rs:256:19
+     |
+ 256 |       thread::spawn(move || {
+     |  _____-------------_^
+     | |     |
+     | |     required by a bound introduced by this call
+ 257 | |         let mut last_emit = Instant::now();
+ 258 | |         let walk_out = collect_image_entries(&config, &cancel_flag, |count| {
+ 259 | |             if last_emit.elapsed() >= Duration::from_millis(80) {
+...    |
+ 304 | |         on_ui_tick();
+ 305 | |     });
+     | |_____^ `*mut ()` cannot be shared between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Sync` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `shared` is used within this closure
+    --> rust\src\app\controller.rs:260:40
+     |
+ 260 |                 if let Ok(mut guard) = shared.lock() {
+     |                                        ^^^^^^
+note: required by a bound in `std::thread::spawn`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\thread\functions.rs:125:0
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/524024f45e08fa57\out\clearframe-524024f45e08fa57.long-type-12178584385553860546.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `*mut ()` cannot be sent between threads safely
+    --> rust\src\app\controller.rs:256:19
+     |
+ 256 |       thread::spawn(move || {
+     |  _____-------------_^
+     | |     |
+     | |     required by a bound introduced by this call
+ 257 | |         let mut last_emit = Instant::now();
+ 258 | |         let walk_out = collect_image_entries(&config, &cancel_flag, |count| {
+ 259 | |             if last_emit.elapsed() >= Duration::from_millis(80) {
+...    |
+ 304 | |         on_ui_tick();
+ 305 | |     });
+     | |_____^ `*mut ()` cannot be sent between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Send` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `shared` is used within this closure
+    --> rust\src\app\controller.rs:260:40
+     |
+ 260 |                 if let Ok(mut guard) = shared.lock() {
+     |                                        ^^^^^^
+note: required by a bound in `std::thread::spawn`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\thread\functions.rs:125:0
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/621832c7d32d21a4\out\clearframe-621832c7d32d21a4.long-type-6767191871995842447.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `*mut ()` cannot be shared between threads safely
+    --> rust\src\app\controller.rs:256:19
+     |
+ 256 |       thread::spawn(move || {
+     |  _____-------------_^
+     | |     |
+     | |     required by a bound introduced by this call
+ 257 | |         let mut last_emit = Instant::now();
+ 258 | |         let walk_out = collect_image_entries(&config, &cancel_flag, |count| {
+ 259 | |             if last_emit.elapsed() >= Duration::from_millis(80) {
+...    |
+ 304 | |         on_ui_tick();
+ 305 | |     });
+     | |_____^ `*mut ()` cannot be shared between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Sync` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `shared` is used within this closure
+    --> rust\src\app\controller.rs:260:40
+     |
+ 260 |                 if let Ok(mut guard) = shared.lock() {
+     |                                        ^^^^^^
+note: required by a bound in `std::thread::spawn`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\thread\functions.rs:125:0
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/621832c7d32d21a4\out\clearframe-621832c7d32d21a4.long-type-6767191871995842447.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0609]: no field `read_children` on type `&mut jwalk::DirEntry<((), ())>`
+   --> rust\src\fs_walker\mod.rs:108:39
+    |
+108 | ...                   dir_entry.read_children = None;
+    |                                 ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `depth`, `file_name`, `file_type`, `client_state`, `parent_path` ... and 2 others
+
+error[E0609]: no field `read_children` on type `&mut jwalk::DirEntry<((), ())>`
+   --> rust\src\fs_walker\mod.rs:117:39
+    |
+117 | ...                   dir_entry.read_children = None;
+    |                                 ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `depth`, `file_name`, `file_type`, `client_state`, `parent_path` ... and 2 others
+
+error[E0609]: no field `read_children` on type `&mut jwalk::DirEntry<((), ())>`
+   --> rust\src\fs_walker\mod.rs:126:47
+    |
+126 | ...                   dir_entry.read_children = None;
+    |                                 ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `depth`, `file_name`, `file_type`, `client_state`, `parent_path` ... and 2 others
+
+error[E0609]: no field `read_children` on type `&mut jwalk::DirEntry<((), ())>`
+   --> rust\src\fs_walker\mod.rs:131:47
+    |
+131 | ...                   dir_entry.read_children = None;
+    |                                 ^^^^^^^^^^^^^ unknown field
+    |
+    = note: available fields are: `depth`, `file_name`, `file_type`, `client_state`, `parent_path` ... and 2 others
+
+error[E0277]: `*mut ()` cannot be sent between threads safely
+    --> rust\src\main.rs:98:55
+     |
+  98 |                   let _ = weak_ui.upgrade_in_event_loop(move |win| {
+     |  _________________________________---------------------_^
+     | |                                 |
+     | |                                 required by a bound introduced by this call
+  99 | |                     sync_window_from_state(&win, &state_tick);
+ 100 | |                 });
+     | |_________________^ `*mut ()` cannot be sent between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Send` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `state_tick` is used within this closure
+    --> rust\src\main.rs:99:51
+     |
+  99 |                     sync_window_from_state(&win, &state_tick);
+     |                                                   ^^^^^^^^^^
+note: required by a bound in `slint::Weak::<T>::upgrade_in_event_loop`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\api.rs:1245:36
+     |
+1172 |     impl<T: StrongHandle> Weak<T> {
+...
+1243 |         pub fn upgrade_in_event_loop(
+1244 |             &self,
+1245 |             func: impl FnOnce(T) + Send + 'static,
+     |                                    ^^^^ required by this bound in `Weak::<T>::upgrade_in_event_loop`
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/524024f45e08fa57\out\clearframe-524024f45e08fa57.long-type-12178584385553860546.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `*mut ()` cannot be shared between threads safely
+    --> rust\src\main.rs:98:55
+     |
+  98 |                   let _ = weak_ui.upgrade_in_event_loop(move |win| {
+     |  _________________________________---------------------_^
+     | |                                 |
+     | |                                 required by a bound introduced by this call
+  99 | |                     sync_window_from_state(&win, &state_tick);
+ 100 | |                 });
+     | |_________________^ `*mut ()` cannot be shared between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Sync` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `state_tick` is used within this closure
+    --> rust\src\main.rs:99:51
+     |
+  99 |                     sync_window_from_state(&win, &state_tick);
+     |                                                   ^^^^^^^^^^
+note: required by a bound in `slint::Weak::<T>::upgrade_in_event_loop`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\api.rs:1245:36
+     |
+1172 |     impl<T: StrongHandle> Weak<T> {
+...
+1243 |         pub fn upgrade_in_event_loop(
+1244 |             &self,
+1245 |             func: impl FnOnce(T) + Send + 'static,
+     |                                    ^^^^ required by this bound in `Weak::<T>::upgrade_in_event_loop`
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/524024f45e08fa57\out\clearframe-524024f45e08fa57.long-type-12178584385553860546.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `*mut ()` cannot be sent between threads safely
+    --> rust\src\main.rs:98:55
+     |
+  98 |                   let _ = weak_ui.upgrade_in_event_loop(move |win| {
+     |  _________________________________---------------------_^
+     | |                                 |
+     | |                                 required by a bound introduced by this call
+  99 | |                     sync_window_from_state(&win, &state_tick);
+ 100 | |                 });
+     | |_________________^ `*mut ()` cannot be sent between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Send` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `state_tick` is used within this closure
+    --> rust\src\main.rs:99:51
+     |
+  99 |                     sync_window_from_state(&win, &state_tick);
+     |                                                   ^^^^^^^^^^
+note: required by a bound in `slint::Weak::<T>::upgrade_in_event_loop`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\api.rs:1245:36
+     |
+1172 |     impl<T: StrongHandle> Weak<T> {
+...
+1243 |         pub fn upgrade_in_event_loop(
+1244 |             &self,
+1245 |             func: impl FnOnce(T) + Send + 'static,
+     |                                    ^^^^ required by this bound in `Weak::<T>::upgrade_in_event_loop`
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/621832c7d32d21a4\out\clearframe-621832c7d32d21a4.long-type-6767191871995842447.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+error[E0277]: `*mut ()` cannot be shared between threads safely
+    --> rust\src\main.rs:98:55
+     |
+  98 |                   let _ = weak_ui.upgrade_in_event_loop(move |win| {
+     |  _________________________________---------------------_^
+     | |                                 |
+     | |                                 required by a bound introduced by this call
+  99 | |                     sync_window_from_state(&win, &state_tick);
+ 100 | |                 });
+     | |_________________^ `*mut ()` cannot be shared between threads safely
+     |
+     = help: within `slint::private_unstable_api::re_exports::Dyn`, the trait `std::marker::Sync` is not implemented for `*mut ()`
+note: required because it appears within the type `std::marker::PhantomData<*mut ()>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\marker.rs:811:11
+note: required because it appears within the type `slint::private_unstable_api::re_exports::Dyn`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\vtable-0.5.1\src\vrc.rs:33:12
+     |
+  33 | pub struct Dyn(PhantomData<*mut ()>);
+     |            ^^^
+     = note: required for `VRc<OpaqueImageVTable>` to implement `std::marker::Send`
+note: required because it appears within the type `slint::private_unstable_api::re_exports::ImageInner`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:581:10
+     |
+ 581 | pub enum ImageInner {
+     |          ^^^^^^^^^^
+note: required because it appears within the type `slint::Image`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\graphics\image.rs:1002:12
+     |
+1002 | pub struct Image(pub(crate) ImageInner);
+     |            ^^^^^
+     = note: required because it appears within the type `(std::path::PathBuf, slint::Image)`
+     = note: required for `hashbrown::raw::RawTable<(std::path::PathBuf, slint::Image)>` to implement `std::marker::Send`
+note: required because it appears within the type `hashbrown::map::HashMap<std::path::PathBuf, slint::Image, std::hash::RandomState>`
+    --> /cargo/registry/25cdd57fae9f0462\hashbrown-0.17.1\src\map.rs:182:11
+note: required because it appears within the type `std::collections::HashMap<std::path::PathBuf, slint::Image>`
+    --> /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\collections\hash\map.rs:245:11
+note: required because it appears within the type `app::image_cache::ImageCache`
+    --> rust\src\app\image_cache.rs:12:5
+     |
+  11 | pub struct ImageCache {
+  12 |     thumbs: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+  13 |     previews: HashMap<PathBuf, Image>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+note: required because it appears within the type `app::controller::AppState`
+    --> rust\src\app\controller.rs:39:5
+     |
+  25 | pub struct AppState {
+...
+  39 |     pub image_cache: ImageCache,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this field
+     = note: required for `std::sync::Mutex<app::controller::AppState>` to implement `std::marker::Sync`
+     = note: 1 redundant requirement hidden
+     = note: required for `std::sync::Arc<std::sync::Mutex<app::controller::AppState>>` to implement `std::marker::Send`
+note: required because `state_tick` is used within this closure
+    --> rust\src\main.rs:99:51
+     |
+  99 |                     sync_window_from_state(&win, &state_tick);
+     |                                                   ^^^^^^^^^^
+note: required by a bound in `slint::Weak::<T>::upgrade_in_event_loop`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.1\api.rs:1245:36
+     |
+1172 |     impl<T: StrongHandle> Weak<T> {
+...
+1243 |         pub fn upgrade_in_event_loop(
+1244 |             &self,
+1245 |             func: impl FnOnce(T) + Send + 'static,
+     |                                    ^^^^ required by this bound in `Weak::<T>::upgrade_in_event_loop`
+     = note: the full name for the type has been written to 'D:\a\DupFinder-windows\DupFinder-windows\target\debug\build\clearframe/621832c7d32d21a4\out\clearframe-621832c7d32d21a4.long-type-6767191871995842447.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+Some errors have detailed explanations: E0277, E0609.
+For more information about an error, try `rustc --explain E0277`.
+error: could not compile `clearframe` (bin "clearframe") due to 8 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `clearframe` (bin "clearframe" test) due to 8 previous errors
+Error: Process completed with exit code 1.

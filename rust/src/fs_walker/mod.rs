@@ -105,7 +105,7 @@ pub fn collect_image_entries(
 
                     if dir_entry.file_type.is_symlink() {
                         if skip_rep_flag {
-                            dir_entry.read_children = None;
+                            dir_entry.read_children_path = None;
                             rep_ctr.fetch_add(1, Ordering::Relaxed);
                             return false;
                         }
@@ -114,7 +114,7 @@ pub fn collect_image_entries(
 
                     if dir_entry.file_type.is_dir() {
                         if skip_sys_flag && is_protected_dir_name(&dir_entry.file_name) {
-                            dir_entry.read_children = None;
+                            dir_entry.read_children_path = None;
                             sys_ctr.fetch_add(1, Ordering::Relaxed);
                             return false;
                         }
@@ -123,12 +123,12 @@ pub fn collect_image_entries(
                             if let Ok(meta) = fs::symlink_metadata(&full_path) {
                                 let attrs = windows_attributes(&meta);
                                 if skip_rep_flag && attrs.is_reparse {
-                                    dir_entry.read_children = None;
+                                    dir_entry.read_children_path = None;
                                     rep_ctr.fetch_add(1, Ordering::Relaxed);
                                     return false;
                                 }
                                 if skip_cloud_flag && attrs.is_cloud_placeholder {
-                                    dir_entry.read_children = None;
+                                    dir_entry.read_children_path = None;
                                     cld_ctr.fetch_add(1, Ordering::Relaxed);
                                     return false;
                                 }

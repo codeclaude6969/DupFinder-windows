@@ -1,4 +1,5 @@
 use crate::app::controller::{group_has_warning, AppState};
+use crate::app::image_cache::with_ui_image_cache;
 use crate::domain::{DuplicateGroup, GroupMember, MatchKind, RecycleSupport};
 use crate::{
     AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
@@ -8,7 +9,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
-    let mut guard = match state.lock() {
+    let guard = match state.lock() {
         Ok(g) => g,
         Err(_) => return,
     };
@@ -108,56 +109,62 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
             .unwrap_or("");
         window.set_active_group_title(SharedString::from(group_title));
 
-        let member_rows: Vec<GroupMemberItem> = group
-            .members
-            .iter()
-            .map(|m| GroupMemberItem {
-                group_id: group.group_id as i32,
-                entry_id: m.entry.id as i32,
-                file_name: SharedString::from(&m.entry.file_name),
-                directory: SharedString::from(
-                    m.entry
-                        .path
-                        .parent()
-                        .map(|p| p.display().to_string())
-                        .unwrap_or_default(),
-                ),
-                resolution_label: SharedString::from(format!(
-                    "{}×{}",
-                    m.entry.width, m.entry.height
-                )),
-                size_label: SharedString::from(format_bytes(m.entry.size_bytes)),
-                modified_label: SharedString::from(format_epoch_utc(m.entry.modified_epoch_secs)),
-                selected_for_removal: m.selected_for_removal,
-                is_hardlink_sibling: m.is_hardlink_sibling,
-                recycle_supported: m.entry.recycle_support == RecycleSupport::Supported,
-                thumbnail: guard.image_cache.load_thumbnail(&m.entry.path),
-            })
-            .collect();
-        window.set_active_group_members(ModelRc::from(Rc::new(VecModel::from(member_rows))));
+        with_ui_image_cache(|cache| {
+            cache.sync_epoch(guard.cache_epoch);
 
-        let keep = group
-            .members
-            .iter()
-            .find(|m| !m.selected_for_removal)
-            .or_else(|| group.members.first());
-        let cand = guard
-            .focused_entry_id
-            .and_then(|eid| group.members.iter().find(|m| m.entry.id == eid))
-            .or_else(|| {
-                let keep_id = keep.map(|k| k.entry.id);
-                group.members.iter().find(|m| Some(m.entry.id) != keep_id)
-            })
-            .or(keep);
+            let member_rows: Vec<GroupMemberItem> = group
+                .members
+                .iter()
+                .map(|m| GroupMemberItem {
+                    group_id: group.group_id as i32,
+                    entry_id: m.entry.id as i32,
+                    file_name: SharedString::from(&m.entry.file_name),
+                    directory: SharedString::from(
+                        m.entry
+                            .path
+                            .parent()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_default(),
+                    ),
+                    resolution_label: SharedString::from(format!(
+                        "{}×{}",
+                        m.entry.width, m.entry.height
+                    )),
+                    size_label: SharedString::from(format_bytes(m.entry.size_bytes)),
+                    modified_label: SharedString::from(format_epoch_utc(
+                        m.entry.modified_epoch_secs,
+                    )),
+                    selected_for_removal: m.selected_for_removal,
+                    is_hardlink_sibling: m.is_hardlink_sibling,
+                    recycle_supported: m.entry.recycle_support == RecycleSupport::Supported,
+                    thumbnail: cache.load_thumbnail(&m.entry.path),
+                })
+                .collect();
+            window.set_active_group_members(ModelRc::from(Rc::new(VecModel::from(member_rows))));
 
-        let hybrid_active = guard.config.use_offline_ai;
-        let group_kind = group.kind;
-        if let (Some(k), Some(c)) = (keep, cand) {
-            window.set_focused_entry_id(c.entry.id as i32);
-            window.set_keep_preview(guard.image_cache.load_preview(&k.entry.path));
-            window.set_candidate_preview(guard.image_cache.load_preview(&c.entry.path));
-            window.set_comparison_meta(build_comparison_meta(k, c, group_kind, hybrid_active));
-        }
+            let keep = group
+                .members
+                .iter()
+                .find(|m| !m.selected_for_removal)
+                .or_else(|| group.members.first());
+            let cand = guard
+                .focused_entry_id
+                .and_then(|eid| group.members.iter().find(|m| m.entry.id == eid))
+                .or_else(|| {
+                    let keep_id = keep.map(|k| k.entry.id);
+                    group.members.iter().find(|m| Some(m.entry.id) != keep_id)
+                })
+                .or(keep);
+
+            let hybrid_active = guard.config.use_offline_ai;
+            let group_kind = group.kind;
+            if let (Some(k), Some(c)) = (keep, cand) {
+                window.set_focused_entry_id(c.entry.id as i32);
+                window.set_keep_preview(cache.load_preview(&k.entry.path));
+                window.set_candidate_preview(cache.load_preview(&c.entry.path));
+                window.set_comparison_meta(build_comparison_meta(k, c, group_kind, hybrid_active));
+            }
+        });
     } else {
         window.set_active_group_index(-1);
         window.set_active_group_members(ModelRc::from(Rc::new(
