@@ -1,0 +1,88 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { EmptyStateBox, SubtleBox, SurfaceCard } from "./common.slint";
+import { FilterBar } from "./filter_bar.slint";
+import {
+    GroupMemberItem,
+    GroupMemberRow,
+    GroupSummaryCard,
+    GroupSummaryItem,
+} from "./group_row.slint";
+
+export component GroupBrowserPane inherits SurfaceCard {
+    in property <bool> is-scanning: false;
+    in property <[GroupSummaryItem]> group-items: [];
+    in property <[GroupMemberItem]> active-group-members: [];
+    in-out property <int> active-group-index: -1;
+    in-out property <int> focused-entry-id: -1;
+
+    callback filter-changed(int);
+    callback search-changed(string);
+    callback apply-auto-select(int);
+    callback select-group(int);
+    callback select-candidate(int);
+    callback toggle-member-selection(int, int);
+
+    width: 470px;
+
+    VerticalLayout {
+        padding: Theme.space-lg;
+        spacing: Theme.space-md;
+
+        FilterBar {
+            filter-changed(tab) => { root.filter-changed(tab); }
+            search-changed(q) => { root.search-changed(q); }
+            auto-select-rule(rule) => { root.apply-auto-select(rule); }
+        }
+
+        if root.group-items.length == 0 : EmptyStateBox {
+            vertical-stretch: 1;
+            message: root.is-scanning
+                ? "Scanning folders and computing hashes..."
+                : "No duplicate or similar image groups match the current filters.";
+        }
+
+        if root.group-items.length > 0 : ListView {
+            vertical-stretch: 1;
+            for item[idx] in root.group-items : GroupSummaryCard {
+                item: item;
+                selected: idx == root.active-group-index;
+                clicked => {
+                    root.active-group-index = idx;
+                    root.select-group(item.group_id);
+                }
+            }
+        }
+
+        if root.active-group-members.length > 0 : SubtleBox {
+            height: 220px;
+
+            VerticalLayout {
+                padding: Theme.space-sm;
+                spacing: Theme.space-xs;
+
+                Text {
+                    text: "Files in Selected Group (" + root.active-group-members.length + ")";
+                    font-size: Theme.font-caption;
+                    font-weight: 600;
+                    color: Theme.text-secondary;
+                }
+
+                ListView {
+                    vertical-stretch: 1;
+                    for member in root.active-group-members : GroupMemberRow {
+                        member: member;
+                        focused: member.entry_id == root.focused-entry-id;
+                        toggle-remove => {
+                            root.toggle-member-selection(member.group_id, member.entry_id);
+                        }
+                        inspect => {
+                            root.focused-entry-id = member.entry_id;
+                            root.select-candidate(member.entry_id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

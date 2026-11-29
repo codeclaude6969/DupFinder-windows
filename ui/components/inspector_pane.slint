@@ -1,4 +1,11 @@
 import { Theme } from "../theme/tokens.slint";
+import {
+    EmptyStateBox,
+    HairlineDivider,
+    SectionHeading,
+    SubtleBox,
+    SurfaceCard,
+} from "./common.slint";
 
 export struct ComparisonMetadata {
     keep_name: string,
@@ -16,6 +23,42 @@ export struct ComparisonMetadata {
     cand_recycle: string,
 }
 
+component PreviewFrame inherits SubtleBox {
+    in property <string> header-text;
+    in property <color> header-color;
+    in property <image> preview;
+
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-md;
+
+    VerticalLayout {
+        padding: Theme.space-sm;
+        spacing: Theme.space-xs;
+
+        Text {
+            text: root.header-text;
+            font-size: Theme.font-caption;
+            font-weight: 600;
+            color: root.header-color;
+            overflow: elide;
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.bg-surface;
+            border-radius: 4px;
+            clip: true;
+
+            Image {
+                source: root.preview;
+                width: 100%;
+                height: 100%;
+                image-fit: contain;
+            }
+        }
+    }
+}
+
 component SpecTableRow inherits Rectangle {
     in property <string> label;
     in property <string> left-value;
@@ -23,7 +66,6 @@ component SpecTableRow inherits Rectangle {
     in property <color> right-color: Theme.text-primary;
 
     height: 30px;
-    border-width: 0px;
     background: transparent;
 
     VerticalLayout {
@@ -57,11 +99,11 @@ component SpecTableRow inherits Rectangle {
                 overflow: elide;
             }
         }
-        Rectangle { height: 1px; background: Theme.border-hairline; }
+        HairlineDivider {}
     }
 }
 
-export component InspectorPane inherits Rectangle {
+export component InspectorPane inherits SurfaceCard {
     in property <bool> has-selection: false;
     in property <string> group-title: "";
     in property <image> keep-preview;
@@ -82,23 +124,13 @@ export component InspectorPane inherits Rectangle {
         cand_recycle: "-",
     };
 
-    background: Theme.bg-surface;
-    border-width: 1px;
-    border-color: Theme.border-hairline;
-    border-radius: Theme.radius-lg;
-
     VerticalLayout {
         padding: Theme.space-lg;
         spacing: Theme.space-md;
 
         HorizontalLayout {
             alignment: space-between;
-            Text {
-                text: "Visual Comparison";
-                font-size: Theme.font-section;
-                font-weight: 600;
-                color: Theme.text-primary;
-            }
+            SectionHeading { text: "Visual Comparison"; }
             if root.has-selection : Text {
                 text: root.group-title;
                 font-size: Theme.font-caption;
@@ -107,19 +139,9 @@ export component InspectorPane inherits Rectangle {
             }
         }
 
-        if !root.has-selection : Rectangle {
+        if !root.has-selection : EmptyStateBox {
             vertical-stretch: 1;
-            background: Theme.bg-subtle;
-            border-radius: Theme.radius-md;
-            Text {
-                text: "Select a duplicate or similar image group to compare resolution, BLAKE3 / dHash similarity, and Recycle Bin safety.";
-                color: Theme.text-muted;
-                font-size: Theme.font-body;
-                wrap: word-wrap;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                width: parent.width - 32px;
-            }
+            message: "Select a duplicate or similar image group to compare resolution, BLAKE3 / dHash similarity, and Recycle Bin safety.";
         }
 
         if root.has-selection : VerticalLayout {
@@ -130,83 +152,21 @@ export component InspectorPane inherits Rectangle {
                 spacing: Theme.space-md;
                 vertical-stretch: 1;
 
-                // Keep Frame
-                Rectangle {
-                    horizontal-stretch: 1;
-                    background: Theme.bg-subtle;
-                    border-radius: Theme.radius-md;
-                    border-width: 1px;
-                    border-color: Theme.border-hairline;
-
-                    VerticalLayout {
-                        padding: Theme.space-sm;
-                        spacing: Theme.space-xs;
-
-                        Text {
-                            text: "Keep · " + root.meta.keep_name;
-                            font-size: Theme.font-caption;
-                            font-weight: 600;
-                            color: Theme.status-safe;
-                            overflow: elide;
-                        }
-
-                        Rectangle {
-                            vertical-stretch: 1;
-                            background: Theme.bg-surface;
-                            border-radius: 4px;
-                            clip: true;
-                            Image {
-                                source: root.keep-preview;
-                                width: 100%;
-                                height: 100%;
-                                image-fit: contain;
-                            }
-                        }
-                    }
+                PreviewFrame {
+                    header-text: "Keep · " + root.meta.keep_name;
+                    header-color: Theme.status-safe;
+                    preview: root.keep-preview;
                 }
 
-                // Candidate Frame
-                Rectangle {
-                    horizontal-stretch: 1;
-                    background: Theme.bg-subtle;
-                    border-radius: Theme.radius-md;
-                    border-width: 1px;
-                    border-color: Theme.border-hairline;
-
-                    VerticalLayout {
-                        padding: Theme.space-sm;
-                        spacing: Theme.space-xs;
-
-                        Text {
-                            text: "Candidate · " + root.meta.cand_name;
-                            font-size: Theme.font-caption;
-                            font-weight: 600;
-                            color: Theme.status-danger;
-                            overflow: elide;
-                        }
-
-                        Rectangle {
-                            vertical-stretch: 1;
-                            background: Theme.bg-surface;
-                            border-radius: 4px;
-                            clip: true;
-                            Image {
-                                source: root.candidate-preview;
-                                width: 100%;
-                                height: 100%;
-                                image-fit: contain;
-                            }
-                        }
-                    }
+                PreviewFrame {
+                    header-text: "Candidate · " + root.meta.cand_name;
+                    header-color: Theme.status-danger;
+                    preview: root.candidate-preview;
                 }
             }
 
-            // Tabular Metadata Comparison
-            Rectangle {
-                border-width: 1px;
-                border-color: Theme.border-hairline;
+            SurfaceCard {
                 border-radius: Theme.radius-md;
-                background: Theme.bg-surface;
 
                 VerticalLayout {
                     Rectangle {

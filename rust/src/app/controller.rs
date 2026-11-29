@@ -225,8 +225,8 @@ impl AppState {
 }
 
 pub fn group_has_warning(group: &DuplicateGroup) -> bool {
-    let all_selected = !group.members.is_empty()
-        && group.members.iter().all(|m| m.selected_for_removal);
+    let all_selected =
+        !group.members.is_empty() && group.members.iter().all(|m| m.selected_for_removal);
     let has_unc = group
         .members
         .iter()
@@ -234,10 +234,7 @@ pub fn group_has_warning(group: &DuplicateGroup) -> bool {
     all_selected || has_unc
 }
 
-pub fn spawn_background_scan(
-    shared: Arc<Mutex<AppState>>,
-    on_ui_tick: impl Fn() + Send + 'static,
-) {
+pub fn spawn_background_scan(shared: Arc<Mutex<AppState>>, on_ui_tick: impl Fn() + Send + 'static) {
     let (config, cancel_flag) = {
         let mut guard = shared.lock().expect("AppState mutex poisoned");
         guard.sync_roots_from_folders();
@@ -266,11 +263,8 @@ pub fn spawn_background_scan(
         });
 
         let diagnostics = walk_out.diagnostics;
-        let run_out = hash_and_group_images(
-            walk_out.entries,
-            &config,
-            &cancel_flag,
-            |stage, hashed| {
+        let run_out =
+            hash_and_group_images(walk_out.entries, &config, &cancel_flag, |stage, hashed| {
                 if last_emit.elapsed() >= Duration::from_millis(80) {
                     if let Ok(mut guard) = shared.lock() {
                         guard.progress.stage_label = stage.to_string();
@@ -280,8 +274,7 @@ pub fn spawn_background_scan(
                     on_ui_tick();
                     last_emit = Instant::now();
                 }
-            },
-        );
+            });
 
         if let Ok(mut guard) = shared.lock() {
             guard.progress.groups_found = run_out.groups.len();

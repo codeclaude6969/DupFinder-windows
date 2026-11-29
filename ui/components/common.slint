@@ -1,0 +1,117 @@
+import { Slider } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+
+export component SurfaceCard inherits Rectangle {
+    background: Theme.bg-surface;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-hairline;
+}
+
+export component SubtleBox inherits Rectangle {
+    background: Theme.bg-subtle;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-hairline;
+}
+
+export component HairlineDivider inherits Rectangle {
+    height: 1px;
+    background: Theme.border-hairline;
+}
+
+export component SectionHeading inherits Text {
+    font-size: Theme.font-section;
+    font-weight: 600;
+    color: Theme.text-primary;
+}
+
+export component EmptyStateBox inherits Rectangle {
+    in property <string> message;
+    in property <length> corner-radius: Theme.radius-md;
+
+    background: Theme.bg-subtle;
+    border-radius: root.corner-radius;
+
+    Text {
+        text: root.message;
+        font-size: Theme.font-body;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        width: parent.width - 32px;
+    }
+}
+
+export enum AlertTone {
+    Warning,
+    Danger,
+}
+
+export component AlertBanner inherits Rectangle {
+    in property <AlertTone> tone: AlertTone.Warning;
+    in property <string> message;
+
+    background: root.tone == AlertTone.Danger ? Theme.status-danger-bg : Theme.status-warn-bg;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: root.tone == AlertTone.Danger ? Theme.status-danger : Theme.status-warn;
+
+    VerticalLayout {
+        padding: Theme.space-sm;
+        spacing: Theme.space-xs;
+
+        Text {
+            text: root.message;
+            font-size: Theme.font-caption;
+            font-weight: 600;
+            color: root.tone == AlertTone.Danger ? Theme.status-danger : Theme.status-warn;
+            wrap: word-wrap;
+        }
+
+        @children
+    }
+}
+
+export component LabeledRangeSlider inherits SubtleBox {
+    in property <string> label;
+    in property <int> minimum: 75;
+    in property <int> maximum: 99;
+    in property <bool> enabled: true;
+    in-out property <int> value: 88;
+    callback value-changed(int);
+
+    border-radius: Theme.radius-sm;
+
+    VerticalLayout {
+        padding: Theme.space-sm;
+        spacing: Theme.space-xs;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: root.label;
+                font-size: Theme.font-caption;
+                color: Theme.text-secondary;
+            }
+            Text {
+                text: root.value + "%";
+                font-size: Theme.font-caption;
+                font-weight: 700;
+                color: Theme.accent-primary;
+            }
+        }
+
+        Slider {
+            minimum: root.minimum;
+            maximum: root.maximum;
+            value: root.value;
+            enabled: root.enabled;
+            changed(val) => {
+                root.value = Math.round(val);
+                root.value-changed(root.value);
+            }
+        }
+    }
+}

@@ -1,6 +1,4 @@
-use crate::domain::{
-    CleanupOutcome, DuplicateGroup, GroupMember, RecycleSupport,
-};
+use crate::domain::{CleanupOutcome, DuplicateGroup, GroupMember, RecycleSupport};
 use crate::fs_walker::read_file_identity;
 use std::fs;
 use std::time::UNIX_EPOCH;

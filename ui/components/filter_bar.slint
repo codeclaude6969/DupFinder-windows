@@ -1,6 +1,14 @@
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, ButtonVariant } from "./button.slint";
+import { SubtleBox } from "./common.slint";
+
+component SegmentedFilterTab inherits AppButton {
+    in property <bool> is-active: false;
+    compact: true;
+    horizontal-stretch: 1;
+    variant: is-active ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+}
 
 export component FilterBar inherits VerticalLayout {
     in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Warnings
@@ -8,55 +16,46 @@ export component FilterBar inherits VerticalLayout {
 
     callback filter-changed(int);
     callback search-changed(string);
-    callback auto-select-rule(int); // 0: HighRes, 1: Oldest, 2: Newest, 4: Clear
+    callback auto-select-rule(int);
 
     spacing: Theme.space-sm;
 
-    // Segmented Filter Tabs
-    Rectangle {
+    SubtleBox {
         height: 36px;
-        background: Theme.bg-subtle;
         border-radius: Theme.radius-md;
+        border-width: 0px;
 
         HorizontalLayout {
             padding: 4px;
             spacing: 4px;
 
-            AppButton {
+            SegmentedFilterTab {
                 label: "All";
-                compact: true;
-                horizontal-stretch: 1;
-                variant: root.active-tab == 0 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                is-active: root.active-tab == 0;
                 clicked => {
                     root.active-tab = 0;
                     root.filter-changed(0);
                 }
             }
-            AppButton {
+            SegmentedFilterTab {
                 label: "Exact";
-                compact: true;
-                horizontal-stretch: 1;
-                variant: root.active-tab == 1 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                is-active: root.active-tab == 1;
                 clicked => {
                     root.active-tab = 1;
                     root.filter-changed(1);
                 }
             }
-            AppButton {
+            SegmentedFilterTab {
                 label: "Similar";
-                compact: true;
-                horizontal-stretch: 1;
-                variant: root.active-tab == 2 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                is-active: root.active-tab == 2;
                 clicked => {
                     root.active-tab = 2;
                     root.filter-changed(2);
                 }
             }
-            AppButton {
+            SegmentedFilterTab {
                 label: "Warnings";
-                compact: true;
-                horizontal-stretch: 1;
-                variant: root.active-tab == 3 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                is-active: root.active-tab == 3;
                 clicked => {
                     root.active-tab = 3;
                     root.filter-changed(3);
@@ -65,7 +64,6 @@ export component FilterBar inherits VerticalLayout {
         }
     }
 
-    // Search + Quick Auto-Select Rules
     HorizontalLayout {
         spacing: Theme.space-xs;
 

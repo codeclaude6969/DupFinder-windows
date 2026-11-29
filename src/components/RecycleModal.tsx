@@ -1,7 +1,8 @@
-import { AlertTriangle, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
 import { formatBytes, hasAllMembersSelected } from '../utils/format';
+import { AlertCallout } from './common';
 
 interface RecycleModalProps {
   isOpen: boolean;
@@ -77,7 +78,6 @@ export function RecycleModal({
         </div>
 
         <div className="p-6 flex flex-col gap-4 text-xs">
-          {/* Summary */}
           <div className="p-3.5 rounded-lg bg-[#F6F7F9] border border-[#E2E6EC] flex items-center justify-between">
             <div>
               <div className="font-semibold text-[#111827]">
@@ -92,31 +92,18 @@ export function RecycleModal({
             </div>
           </div>
 
-          {/* Revalidation status */}
-          <div className="flex items-start gap-2.5 text-[#16A34A] bg-[#ECFDF5] border border-[#16A34A]/30 rounded-lg p-3">
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <div className="font-semibold">Pre-deletion validation passed</div>
-              <div className="text-[#166534] mt-0.5">
-                All local NTFS volumes support Recycle Bin recovery; hard links will unlink without deleting shared physical data if another link remains.
-              </div>
-            </div>
-          </div>
+          <AlertCallout
+            tone="safe"
+            title="Pre-deletion validation passed"
+            description="All local NTFS volumes support Recycle Bin recovery; hard links will unlink without deleting shared physical data if another link remains."
+          />
 
-          {/* Non-recyclable UNC warning */}
           {nonRecyclableItems.length > 0 && (
-            <div className="bg-[#FFFBEB] border border-[#D97706]/40 rounded-lg p-3 flex flex-col gap-2 text-[#92400E]">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <div className="font-semibold">
-                    {nonRecyclableItems.length} file(s) reside on a network share
-                  </div>
-                  <div className="mt-0.5">
-                    Windows deletes UNC paths permanently instead of using the Recycle Bin. ClearFrame blocks silent permanent deletion.
-                  </div>
-                </div>
-              </div>
+            <AlertCallout
+              tone="warning"
+              title={`${nonRecyclableItems.length} file(s) reside on a network share`}
+              description="Windows deletes UNC paths permanently instead of using the Recycle Bin. ClearFrame blocks silent permanent deletion."
+            >
               <label className="flex items-center gap-2 font-medium text-[#111827] cursor-pointer">
                 <input
                   type="checkbox"
@@ -126,23 +113,15 @@ export function RecycleModal({
                 />
                 <span>Skip network-share files and keep them untouched</span>
               </label>
-            </div>
+            </AlertCallout>
           )}
 
-          {/* Last-copy-in-group warning */}
           {zeroCopyGroups.length > 0 && (
-            <div className="bg-[#FEF2F2] border border-[#DC2626]/35 rounded-lg p-3 flex flex-col gap-2 text-[#991B1B]">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <div className="font-semibold">
-                    {zeroCopyGroups.length} group(s) have every member selected
-                  </div>
-                  <div className="mt-0.5">
-                    Proceeding will leave zero copies of those images in your scanned folders.
-                  </div>
-                </div>
-              </div>
+            <AlertCallout
+              tone="danger"
+              title={`${zeroCopyGroups.length} group(s) have every member selected`}
+              description="Proceeding will leave zero copies of those images in your scanned folders."
+            >
               <label className="flex items-center gap-2 font-medium text-[#111827] cursor-pointer">
                 <input
                   type="checkbox"
@@ -152,10 +131,9 @@ export function RecycleModal({
                 />
                 <span>Explicit override: move every member in those groups</span>
               </label>
-            </div>
+            </AlertCallout>
           )}
 
-          {/* Preview list */}
           <div className="max-h-36 overflow-y-auto border border-[#E2E6EC] rounded-lg divide-y divide-[#E2E6EC]">
             {selectedItems.map(({ member }) => (
               <div

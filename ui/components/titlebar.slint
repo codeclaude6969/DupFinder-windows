@@ -1,0 +1,146 @@
+import { Theme } from "../theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+
+component CaptionButton inherits Rectangle {
+    in property <string> symbol;
+    in property <bool> is-close: false;
+    in property <string> tooltip-label: "";
+    callback clicked();
+
+    width: 44px;
+    height: 100%;
+    background: touch.has-hover
+        ? (root.is-close ? Theme.status-danger : Theme.bg-hover)
+        : transparent;
+
+    Text {
+        text: root.symbol;
+        font-size: 13px;
+        font-weight: 500;
+        color: (root.is-close && touch.has-hover) ? Theme.text-on-accent : Theme.text-primary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component CustomTitleBar inherits Rectangle {
+    in property <string> app-title: "ClearFrame";
+    in property <string> status-summary: "";
+    in property <bool> is-scanning: false;
+    in property <bool> is-maximized: false;
+
+    callback start-scan();
+    callback cancel-scan();
+    callback minimize-window();
+    callback toggle-maximize();
+    callback close-window();
+    callback drag-window-by(float, float);
+
+    height: Theme.topbar-height;
+    background: Theme.bg-surface;
+
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding-left: Theme.space-xl;
+            spacing: Theme.space-md;
+
+            // Draggable Title + Status Region
+            Rectangle {
+                horizontal-stretch: 1;
+                background: transparent;
+
+                drag-area := TouchArea {
+                    property <length> start-x;
+                    property <length> start-y;
+
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                            self.start-x = self.mouse-x;
+                            self.start-y = self.mouse-y;
+                        }
+                    }
+
+                    moved => {
+                        if (self.pressed) {
+                            root.drag-window-by(
+                                (self.mouse-x - self.start-x) / 1px,
+                                (self.mouse-y - self.start-y) / 1px
+                            );
+                        }
+                    }
+
+                    double-clicked => {
+                        root.toggle-maximize();
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-lg;
+
+                    Text {
+                        text: root.app-title;
+                        font-size: Theme.font-title;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.status-summary;
+                        font-size: Theme.font-body;
+                        color: Theme.text-secondary;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // Primary Scan Action Button (non-draggable)
+            AppButton {
+                label: root.is-scanning ? "Cancel Scan" : "Start Scan";
+                variant: root.is-scanning ? ButtonVariant.Secondary : ButtonVariant.Primary;
+                y: (parent.height - self.height) / 2;
+                clicked => {
+                    if root.is-scanning {
+                        root.cancel-scan();
+                    } else {
+                        root.start-scan();
+                    }
+                }
+            }
+
+            // Custom Window Caption Controls (Minimize / Maximize / Close)
+            HorizontalLayout {
+                spacing: 0px;
+
+                CaptionButton {
+                    symbol: "—";
+                    clicked => { root.minimize-window(); }
+                }
+
+                CaptionButton {
+                    symbol: root.is-maximized ? "❐" : "□";
+                    clicked => { root.toggle-maximize(); }
+                }
+
+                CaptionButton {
+                    symbol: "✕";
+                    is-close: true;
+                    clicked => { root.close-window(); }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-hairline;
+        }
+    }
+}

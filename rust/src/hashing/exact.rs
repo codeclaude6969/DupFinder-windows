@@ -32,7 +32,12 @@ pub fn find_exact_groups(
     let partials: Vec<(usize, Option<[u8; 32]>)> = size_candidates
         .par_iter()
         .filter(|_| !cancel.load(Ordering::Relaxed))
-        .map(|&idx| (idx, hash_head_and_tail(&entries[idx].path, entries[idx].size_bytes)))
+        .map(|&idx| {
+            (
+                idx,
+                hash_head_and_tail(&entries[idx].path, entries[idx].size_bytes),
+            )
+        })
         .collect();
 
     let mut by_partial: HashMap<(u64, [u8; 32]), Vec<usize>> = HashMap::new();
@@ -243,9 +248,18 @@ mod tests {
         let payload_b = payload_a.clone();
         payload_a[20_000] = 99; // differs only in middle bytes!
 
-        std::fs::File::create(&p1).unwrap().write_all(&payload_b).unwrap();
-        std::fs::File::create(&p2).unwrap().write_all(&payload_b).unwrap();
-        std::fs::File::create(&p3).unwrap().write_all(&payload_a).unwrap();
+        std::fs::File::create(&p1)
+            .unwrap()
+            .write_all(&payload_b)
+            .unwrap();
+        std::fs::File::create(&p2)
+            .unwrap()
+            .write_all(&payload_b)
+            .unwrap();
+        std::fs::File::create(&p3)
+            .unwrap()
+            .write_all(&payload_a)
+            .unwrap();
 
         let mut entries = vec![
             make_entry(1, p1, 40_000),

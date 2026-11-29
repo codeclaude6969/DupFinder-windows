@@ -1,6 +1,7 @@
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
+import { AlertBanner, AlertTone, SectionHeading, SurfaceCard } from "./common.slint";
 
 export component RecycleConfirmDialog inherits Rectangle {
     in property <bool> visible-dialog: false;
@@ -21,25 +22,19 @@ export component RecycleConfirmDialog inherits Rectangle {
 
         TouchArea {}
 
-        Rectangle {
+        SurfaceCard {
             width: 480px;
             height: 220px + (root.has-last-copy-warning ? 84px : 0px) + (root.non-recyclable-count > 0 ? 84px : 0px);
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            background: Theme.bg-surface;
-            border-radius: Theme.radius-lg;
-            border-width: 1px;
-            border-color: Theme.border-hairline;
 
             VerticalLayout {
                 padding: Theme.space-xl;
                 spacing: Theme.space-md;
 
-                Text {
+                SectionHeading {
                     text: "Move Selected Images to Windows Recycle Bin";
-                    font-size: Theme.font-section;
                     font-weight: 700;
-                    color: Theme.text-primary;
                 }
 
                 Text {
@@ -49,47 +44,21 @@ export component RecycleConfirmDialog inherits Rectangle {
                     wrap: word-wrap;
                 }
 
-                if root.non-recyclable-count > 0 : Rectangle {
-                    background: Theme.status-warn-bg;
-                    border-radius: Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: Theme.status-warn;
-                    VerticalLayout {
-                        padding: Theme.space-sm;
-                        spacing: Theme.space-xs;
-                        Text {
-                            text: root.non-recyclable-count + " file(s) reside on a network share without Recycle Bin support.";
-                            font-size: Theme.font-caption;
-                            font-weight: 600;
-                            color: Theme.status-warn;
-                            wrap: word-wrap;
-                        }
-                        AppCheckBox {
-                            label: "Skip non-recyclable files (keep untouched)";
-                            checked <=> root.skip-non-recyclable;
-                        }
+                if root.non-recyclable-count > 0 : AlertBanner {
+                    tone: AlertTone.Warning;
+                    message: root.non-recyclable-count + " file(s) reside on a network share or removable drive without Recycle Bin support.";
+                    AppCheckBox {
+                        label: "Skip non-recyclable files (keep untouched)";
+                        checked <=> root.skip-non-recyclable;
                     }
                 }
 
-                if root.has-last-copy-warning : Rectangle {
-                    background: Theme.status-danger-bg;
-                    border-radius: Theme.radius-sm;
-                    border-width: 1px;
-                    border-color: Theme.status-danger;
-                    VerticalLayout {
-                        padding: Theme.space-sm;
-                        spacing: Theme.space-xs;
-                        Text {
-                            text: "Warning: At least one group has every member selected for removal.";
-                            font-size: Theme.font-caption;
-                            font-weight: 600;
-                            color: Theme.status-danger;
-                            wrap: word-wrap;
-                        }
-                        AppCheckBox {
-                            label: "Explicit override: move every copy in those groups";
-                            checked <=> root.override-confirmed;
-                        }
+                if root.has-last-copy-warning : AlertBanner {
+                    tone: AlertTone.Danger;
+                    message: "Warning: At least one group has every member selected for removal.";
+                    AppCheckBox {
+                        label: "Explicit override: move every copy in those groups";
+                        checked <=> root.override-confirmed;
                     }
                 }
 

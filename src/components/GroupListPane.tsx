@@ -1,5 +1,4 @@
-import { AlertTriangle, Image as ImageIcon, Link2, Search } from 'lucide-react';
-import { useState } from 'react';
+import { Image as ImageIcon, Link2, Search } from 'lucide-react';
 import {
   AutoSelectRule,
   DuplicateGroup,
@@ -11,6 +10,7 @@ import {
   getGroupReclaimableBytes,
   hasAllMembersSelected,
 } from '../utils/format';
+import { AlertCallout, SafeImage, SegmentedTabs } from './common';
 
 interface GroupListPaneProps {
   groups: DuplicateGroup[];
@@ -27,6 +27,13 @@ interface GroupListPaneProps {
   onApplyAutoSelect: (rule: AutoSelectRule) => void;
 }
 
+const FILTER_TABS: { id: GroupFilterTab; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'exact', label: 'Exact' },
+  { id: 'similar', label: 'Similar' },
+  { id: 'warnings', label: 'Warnings' },
+];
+
 export function GroupListPane({
   groups,
   activeGroupId,
@@ -41,39 +48,15 @@ export function GroupListPane({
   onToggleMemberSelection,
   onApplyAutoSelect,
 }: GroupListPaneProps) {
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
-
-  const filterButtons: { id: GroupFilterTab; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'exact', label: 'Exact' },
-    { id: 'similar', label: 'Similar' },
-    { id: 'warnings', label: 'Warnings' },
-  ];
-
   return (
     <section className="flex-1 min-w-[380px] bg-white border border-[#E2E6EC] rounded-xl flex flex-col overflow-hidden">
-      {/* Toolbar Header */}
       <div className="p-4 border-b border-[#E2E6EC] flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-1 p-1 bg-[#F0F2F5] rounded-lg">
-            {filterButtons.map((btn) => {
-              const active = filterTab === btn.id;
-              return (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => onFilterTabChange(btn.id)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-white text-[#111827] shadow-xs'
-                      : 'text-[#4B5563] hover:text-[#111827]'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedTabs
+            items={FILTER_TABS}
+            value={filterTab}
+            onChange={onFilterTabChange}
+          />
 
           <div className="flex items-center gap-2">
             <label htmlFor="sort-groups" className="text-xs text-[#6B7280] whitespace-nowrap">
@@ -92,7 +75,6 @@ export function GroupListPane({
           </div>
         </div>
 
-        {/* Search + Auto-Select Row */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[180px]">
             <Search
@@ -132,7 +114,6 @@ export function GroupListPane({
         </div>
       </div>
 
-      {/* Group List */}
       <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
         {groups.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-6">
@@ -163,7 +144,6 @@ export function GroupListPane({
                     : 'border-[#E2E6EC] bg-white hover:bg-[#F9FAFB]'
                 }`}
               >
-                {/* Group Header */}
                 <div className="px-3.5 py-2.5 border-b border-[#E2E6EC]/80 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-[#111827] truncate">
@@ -196,34 +176,28 @@ export function GroupListPane({
                   </div>
                 </div>
 
-                {/* Inline Safety Warnings (Explicit Text Labels) */}
                 {(allSelectedWarning || hasNetworkWarning) && (
-                  <div className="mx-3 mt-2.5 px-2.5 py-2 rounded-lg bg-[#FFFBEB] border border-[#D97706]/40 flex items-start gap-2 text-xs text-[#92400E]">
-                    <AlertTriangle
-                      className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5"
-                      aria-hidden="true"
+                  <div className="mx-3 mt-2.5">
+                    <AlertCallout
+                      tone={allSelectedWarning ? 'danger' : 'warning'}
+                      title={
+                        allSelectedWarning
+                          ? 'Every file in this group is marked for removal'
+                          : 'Network share item selected'
+                      }
+                      description={
+                        allSelectedWarning
+                          ? 'Keep at least one copy or confirm explicit override before cleanup.'
+                          : 'Windows Recycle Bin is unavailable on UNC paths.'
+                      }
                     />
-                    <div className="leading-snug">
-                      {allSelectedWarning && (
-                        <div>
-                          Every file in this group is marked for removal. Keep at least one copy or confirm explicit override before cleanup.
-                        </div>
-                      )}
-                      {hasNetworkWarning && (
-                        <div>
-                          Network share item selected: Windows Recycle Bin is unavailable on UNC paths.
-                        </div>
-                      )}
-                    </div>
                   </div>
                 )}
 
-                {/* Member Rows */}
                 <div className="p-2 flex flex-col gap-1">
                   {group.members.map((member) => {
                     const isFocusedMember =
                       isSelectedGroup && activeMemberId === member.id;
-                    const imgFailed = failedImages[member.id];
 
                     return (
                       <div
@@ -249,27 +223,11 @@ export function GroupListPane({
                           className="h-4 w-4 rounded border-[#CBD5E1] accent-[#DC2626] cursor-pointer shrink-0"
                         />
 
-                        {/* Crisp Thumbnail with Fallback */}
-                        <div className="w-11 h-9 rounded-md overflow-hidden bg-[#F0F2F5] border border-[#E2E6EC] shrink-0 flex items-center justify-center">
-                          {imgFailed ? (
-                            <ImageIcon
-                              className="w-4 h-4 text-[#9CA3AF]"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <img
-                              src={member.imageUrl}
-                              alt={member.fileName}
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedImages((prev) => ({
-                                  ...prev,
-                                  [member.id]: true,
-                                }))
-                              }
-                              className="w-full h-full object-cover"
-                            />
-                          )}
+                        <div className="w-11 h-9 rounded-md overflow-hidden bg-[#F0F2F5] border border-[#E2E6EC] shrink-0">
+                          <SafeImage
+                            src={member.imageUrl}
+                            alt={member.fileName}
+                          />
                         </div>
 
                         <div className="min-w-0 flex-1">

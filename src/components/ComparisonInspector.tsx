@@ -2,6 +2,7 @@ import { Columns2, Image as ImageIcon, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
 import { formatBytes } from '../utils/format';
+import { SafeImage, SegmentedTabs } from './common';
 
 interface ComparisonInspectorProps {
   group: DuplicateGroup | null;
@@ -9,16 +10,15 @@ interface ComparisonInspectorProps {
   onSelectCandidate: (memberId: string) => void;
 }
 
+type CompareMode = 'side-by-side' | 'wipe';
+
 export function ComparisonInspector({
   group,
   focusedMemberId,
   onSelectCandidate,
 }: ComparisonInspectorProps) {
-  const [compareMode, setCompareMode] = useState<'side-by-side' | 'wipe'>(
-    'side-by-side'
-  );
+  const [compareMode, setCompareMode] = useState<CompareMode>('side-by-side');
   const [wipePercent, setWipePercent] = useState<number>(50);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   if (!group) {
     return (
@@ -44,71 +44,36 @@ export function ComparisonInspector({
     group.members.find((m) => m.id !== primaryKeep.id) ??
     primaryKeep;
 
-  const renderImage = (member: ImageMember, label: string) => {
-    const failed = failedImages[member.id];
-    if (failed) {
-      return (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-[#F0F2F5] text-[#6B7280] p-3 text-center">
-          <ImageIcon className="w-6 h-6 mb-1 text-[#9CA3AF]" aria-hidden="true" />
-          <span className="text-xs font-medium">{label}</span>
-        </div>
-      );
-    }
-    return (
-      <img
-        src={member.imageUrl}
-        alt={`${label}: ${member.fileName}`}
-        referrerPolicy="no-referrer"
-        onError={() =>
-          setFailedImages((prev) => ({ ...prev, [member.id]: true }))
-        }
-        className="w-full h-full object-contain"
-      />
-    );
-  };
+  const modeTabs: { id: CompareMode; label: string; icon: React.ReactNode }[] = [
+    {
+      id: 'side-by-side',
+      label: 'Split',
+      icon: <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />,
+    },
+    {
+      id: 'wipe',
+      label: 'Overlay',
+      icon: <Layers className="w-3.5 h-3.5" aria-hidden="true" />,
+    },
+  ];
 
   return (
     <aside className="w-[420px] xl:w-[460px] shrink-0 bg-white border border-[#E2E6EC] rounded-xl p-4 flex flex-col gap-4 overflow-y-auto">
-      {/* Inspector Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-[#111827] truncate">
             Visual Comparison
           </h2>
-          <p className="text-xs text-[#6B7280] truncate">
-            {group.title}
-          </p>
+          <p className="text-xs text-[#6B7280] truncate">{group.title}</p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-[#F0F2F5] rounded-lg shrink-0">
-          <button
-            type="button"
-            onClick={() => setCompareMode('side-by-side')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-              compareMode === 'side-by-side'
-                ? 'bg-white text-[#111827] shadow-xs'
-                : 'text-[#4B5563] hover:text-[#111827]'
-            }`}
-          >
-            <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
-            Split
-          </button>
-          <button
-            type="button"
-            onClick={() => setCompareMode('wipe')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-              compareMode === 'wipe'
-                ? 'bg-white text-[#111827] shadow-xs'
-                : 'text-[#4B5563] hover:text-[#111827]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-            Overlay
-          </button>
-        </div>
+        <SegmentedTabs
+          items={modeTabs}
+          value={compareMode}
+          onChange={setCompareMode}
+        />
       </div>
 
-      {/* Candidate Picker when group has > 2 members */}
       {group.members.length > 2 && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-[#6B7280] whitespace-nowrap">Compare against:</span>
@@ -129,64 +94,56 @@ export function ComparisonInspector({
         </div>
       )}
 
-      {/* Image Viewport */}
       {compareMode === 'side-by-side' ? (
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-[#F6F7F9] border border-[#E2E6EC] rounded-lg p-2 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-[#16A34A]">
-                {primaryKeep.selectedForRemoval ? 'Selected' : 'Keep'}
-              </span>
-              <span className="font-mono text-[#6B7280] tabular-nums">
-                {primaryKeep.width}×{primaryKeep.height}
-              </span>
+          {[
+            { member: primaryKeep, role: primaryKeep.selectedForRemoval ? 'Selected' : 'Keep', color: 'text-[#16A34A]' },
+            { member: candidate, role: candidate.selectedForRemoval ? 'Remove' : 'Keep', color: candidate.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#16A34A]' },
+          ].map(({ member, role, color }, idx) => (
+            <div
+              key={`${member.id}-${idx}`}
+              className="bg-[#F6F7F9] border border-[#E2E6EC] rounded-lg p-2 flex flex-col gap-1.5"
+            >
+              <div className="flex items-center justify-between text-[11px]">
+                <span className={`font-semibold ${color}`}>{role}</span>
+                <span className="font-mono text-[#6B7280] tabular-nums">
+                  {member.width}×{member.height}
+                </span>
+              </div>
+              <div className="aspect-[4/3] rounded overflow-hidden bg-white border border-[#E2E6EC]">
+                <SafeImage
+                  src={member.imageUrl}
+                  alt={`${role}: ${member.fileName}`}
+                  className="w-full h-full object-contain"
+                  fallbackLabel={member.fileName}
+                />
+              </div>
+              <div className="text-[11px] font-medium text-[#111827] truncate">
+                {member.fileName}
+              </div>
             </div>
-            <div className="aspect-[4/3] rounded overflow-hidden bg-white border border-[#E2E6EC]">
-              {renderImage(primaryKeep, 'Primary')}
-            </div>
-            <div className="text-[11px] font-medium text-[#111827] truncate">
-              {primaryKeep.fileName}
-            </div>
-          </div>
-
-          <div className="bg-[#F6F7F9] border border-[#E2E6EC] rounded-lg p-2 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px]">
-              <span
-                className={`font-semibold ${
-                  candidate.selectedForRemoval
-                    ? 'text-[#DC2626]'
-                    : 'text-[#16A34A]'
-                }`}
-              >
-                {candidate.selectedForRemoval ? 'Remove' : 'Keep'}
-              </span>
-              <span className="font-mono text-[#6B7280] tabular-nums">
-                {candidate.width}×{candidate.height}
-              </span>
-            </div>
-            <div className="aspect-[4/3] rounded overflow-hidden bg-white border border-[#E2E6EC]">
-              {renderImage(candidate, 'Candidate')}
-            </div>
-            <div className="text-[11px] font-medium text-[#111827] truncate">
-              {candidate.fileName}
-            </div>
-          </div>
+          ))}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
           <div className="relative aspect-[4/3] rounded-lg overflow-hidden border border-[#E2E6EC] bg-[#F6F7F9]">
-            {/* Base (Candidate) */}
             <div className="absolute inset-0">
-              {renderImage(candidate, 'Candidate')}
+              <SafeImage
+                src={candidate.imageUrl}
+                alt={`Candidate: ${candidate.fileName}`}
+                className="w-full h-full object-contain"
+              />
             </div>
-            {/* Clipped Top (Primary Keep) */}
             <div
               className="absolute inset-0 overflow-hidden"
               style={{ clipPath: `inset(0 ${100 - wipePercent}% 0 0)` }}
             >
-              {renderImage(primaryKeep, 'Primary')}
+              <SafeImage
+                src={primaryKeep.imageUrl}
+                alt={`Primary: ${primaryKeep.fileName}`}
+                className="w-full h-full object-contain"
+              />
             </div>
-            {/* Vertical Divider Handle */}
             <div
               className="absolute top-0 bottom-0 w-0.5 bg-[#0F6CBD] pointer-events-none"
               style={{ left: `${wipePercent}%` }}
@@ -217,7 +174,6 @@ export function ComparisonInspector({
         </div>
       )}
 
-      {/* Tabular Comparison Matrix */}
       <div className="border border-[#E2E6EC] rounded-lg overflow-hidden">
         <table className="w-full text-xs border-collapse">
           <thead>

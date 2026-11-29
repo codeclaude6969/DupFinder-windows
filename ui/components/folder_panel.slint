@@ -1,6 +1,7 @@
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
+import { EmptyStateBox, SectionHeading } from "./common.slint";
 
 export struct FolderItem {
     id: int,
@@ -20,11 +21,8 @@ export component FolderPanel inherits VerticalLayout {
 
     HorizontalLayout {
         alignment: space-between;
-        Text {
+        SectionHeading {
             text: "Scan Folders";
-            font-size: Theme.font-section;
-            font-weight: 600;
-            color: Theme.text-primary;
             vertical-alignment: center;
         }
 
@@ -36,17 +34,10 @@ export component FolderPanel inherits VerticalLayout {
         }
     }
 
-    if root.folders.length == 0 : Rectangle {
+    if root.folders.length == 0 : EmptyStateBox {
         height: 48px;
-        background: Theme.bg-subtle;
-        border-radius: Theme.radius-sm;
-        Text {
-            text: "No folders selected. Click + Add Folder.";
-            font-size: Theme.font-caption;
-            color: Theme.text-muted;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
+        corner-radius: Theme.radius-sm;
+        message: "No folders selected. Click + Add Folder.";
     }
 
     for folder in root.folders : Rectangle {

@@ -1,0 +1,124 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+import { AppCheckBox } from "./checkbox.slint";
+import {
+    HairlineDivider,
+    LabeledRangeSlider,
+    SectionHeading,
+    SurfaceCard,
+} from "./common.slint";
+import { FolderItem, FolderPanel } from "./folder_panel.slint";
+
+export struct ScanSettingsState {
+    detect_exact: bool,
+    detect_similar: bool,
+    similarity_threshold: int,
+    skip_cloud_placeholders: bool,
+    skip_reparse_points: bool,
+    dedupe_hardlinks: bool,
+    exclude_system_paths: bool,
+}
+
+export component SidebarSettingsPane inherits SurfaceCard {
+    in property <[FolderItem]> folders: [];
+    in property <int> selected-file-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
+    in-out property <ScanSettingsState> settings: {
+        detect_exact: true,
+        detect_similar: true,
+        similarity_threshold: 88,
+        skip_cloud_placeholders: true,
+        skip_reparse_points: true,
+        dedupe_hardlinks: true,
+        exclude_system_paths: true,
+    };
+
+    callback add-folder();
+    callback toggle-folder(int);
+    callback remove-folder(int);
+    callback settings-changed(ScanSettingsState);
+    callback request-recycle();
+
+    width: Theme.sidebar-width;
+
+    VerticalLayout {
+        padding: Theme.space-lg;
+        spacing: Theme.space-md;
+
+        ScrollView {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                spacing: Theme.space-md;
+
+                FolderPanel {
+                    folders: root.folders;
+                    add-folder => { root.add-folder(); }
+                    toggle-folder(fid) => { root.toggle-folder(fid); }
+                    remove-folder(fid) => { root.remove-folder(fid); }
+                }
+
+                HairlineDivider {}
+
+                SectionHeading { text: "Detection Engine"; }
+
+                AppCheckBox {
+                    label: "Exact duplicates (BLAKE3)";
+                    checked <=> root.settings.detect_exact;
+                    toggled => { root.settings-changed(root.settings); }
+                }
+
+                AppCheckBox {
+                    label: "Similar images (64-bit dHash)";
+                    checked <=> root.settings.detect_similar;
+                    toggled => { root.settings-changed(root.settings); }
+                }
+
+                LabeledRangeSlider {
+                    label: "Similarity threshold";
+                    minimum: 75;
+                    maximum: 99;
+                    enabled: root.settings.detect_similar;
+                    value <=> root.settings.similarity_threshold;
+                    value-changed => { root.settings-changed(root.settings); }
+                }
+
+                HairlineDivider {}
+
+                SectionHeading { text: "Windows Safety Guards"; }
+
+                AppCheckBox {
+                    label: "Skip cloud placeholders";
+                    checked <=> root.settings.skip_cloud_placeholders;
+                    toggled => { root.settings-changed(root.settings); }
+                }
+
+                AppCheckBox {
+                    label: "Skip junctions & symlinks";
+                    checked <=> root.settings.skip_reparse_points;
+                    toggled => { root.settings-changed(root.settings); }
+                }
+
+                AppCheckBox {
+                    label: "Group NTFS hard links";
+                    checked <=> root.settings.dedupe_hardlinks;
+                    toggled => { root.settings-changed(root.settings); }
+                }
+
+                AppCheckBox {
+                    label: "Exclude Windows & Recycle Bin";
+                    checked <=> root.settings.exclude_system_paths;
+                    toggled => { root.settings-changed(root.settings); }
+                }
+            }
+        }
+
+        AppButton {
+            label: "Move Selected (" + root.selected-file-count + ") · " + root.reclaimable-label;
+            variant: ButtonVariant.Danger;
+            enabled: root.selected-file-count > 0;
+            clicked => { root.request-recycle(); }
+        }
+    }
+}

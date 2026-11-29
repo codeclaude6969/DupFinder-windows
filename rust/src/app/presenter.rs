@@ -1,0 +1,233 @@
+use crate::app::controller::{group_has_warning, AppState};
+use crate::domain::{GroupMember, MatchKind, RecycleSupport};
+use crate::{
+    AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem,
+    ScanSettingsState,
+};
+use slint::{Image, ModelRc, SharedString, VecModel};
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+
+pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
+    let guard = match state.lock() {
+        Ok(g) => g,
+        Err(_) => return,
+    };
+
+    window.set_is_scanning(guard.is_scanning);
+    window.set_scan_progress(guard.progress.percent);
+    window.set_status_message(SharedString::from(&guard.progress.stage_label));
+
+    let diag = &guard.diagnostics;
+    let diag_str = if diag.skipped_cloud_placeholders > 0 || diag.skipped_reparse_points > 0 {
+        format!(
+            "{} cloud · {} reparse skipped",
+            diag.skipped_cloud_placeholders, diag.skipped_reparse_points
+        )
+    } else {
+        String::new()
+    };
+    window.set_diagnostics_label(SharedString::from(diag_str));
+
+    let (exact_count, similar_count, selected_count, reclaim_bytes) = guard.summary_counts();
+    window.set_exact_group_count(exact_count as i32);
+    window.set_similar_group_count(similar_count as i32);
+    window.set_selected_file_count(selected_count as i32);
+    window.set_reclaimable_label(SharedString::from(format_bytes(reclaim_bytes)));
+
+    window.set_scan_settings(ScanSettingsState {
+        detect_exact: guard.config.detect_exact,
+        detect_similar: guard.config.detect_similar,
+        similarity_threshold: guard.config.similarity_threshold as i32,
+        skip_cloud_placeholders: guard.config.skip_cloud_placeholders,
+        skip_reparse_points: guard.config.skip_reparse_points,
+        dedupe_hardlinks: guard.config.dedupe_hardlinks,
+        exclude_system_paths: guard.config.exclude_system_paths,
+    });
+
+    let folder_rows: Vec<FolderItem> = guard
+        .folders
+        .iter()
+        .map(|f| FolderItem {
+            id: f.id,
+            label: SharedString::from(&f.label),
+            path: SharedString::from(f.path.display().to_string()),
+            enabled: f.enabled,
+            is_cloud: f.is_cloud,
+        })
+        .collect();
+    window.set_folder_items(ModelRc::from(Rc::new(VecModel::from(folder_rows))));
+
+    let visible = guard.filtered_groups();
+    let model_rows: Vec<GroupSummaryItem> = visible
+        .iter()
+        .map(|g| {
+            let primary_name = g
+                .members
+                .first()
+                .map(|m| m.entry.file_name.clone())
+                .unwrap_or_default();
+            GroupSummaryItem {
+                group_id: g.group_id as i32,
+                title: SharedString::from(primary_name),
+                kind_label: SharedString::from(match g.kind {
+                    MatchKind::Exact => "Exact BLAKE3",
+                    MatchKind::Similar => "Similar pHash+dHash",
+                }),
+                similarity_pct: g.similarity_pct as i32,
+                member_count: g.members.len() as i32,
+                reclaimable_label: SharedString::from(format_bytes(g.reclaimable_bytes)),
+                has_warning: group_has_warning(g),
+            }
+        })
+        .collect();
+    window.set_group_items(ModelRc::from(Rc::new(VecModel::from(model_rows))));
+
+    let active_group = guard
+        .selected_group_id
+        .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
+        .or_else(|| visible.first().copied());
+
+    if let Some((idx, group)) = active_group.and_then(|ag| {
+        visible
+            .iter()
+            .position(|g| g.group_id == ag.group_id)
+            .map(|i| (i, ag))
+    }) {
+        window.set_active_group_index(idx as i32);
+        let group_title = group
+            .members
+            .first()
+            .map(|m| m.entry.file_name.as_str())
+            .unwrap_or("");
+        window.set_active_group_title(SharedString::from(group_title));
+
+        let member_rows: Vec<GroupMemberItem> = group
+            .members
+            .iter()
+            .map(|m| GroupMemberItem {
+                group_id: group.group_id as i32,
+                entry_id: m.entry.id as i32,
+                file_name: SharedString::from(&m.entry.file_name),
+                directory: SharedString::from(
+                    m.entry
+                        .path
+                        .parent()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default(),
+                ),
+                resolution_label: SharedString::from(format!(
+                    "{}×{}",
+                    m.entry.width, m.entry.height
+                )),
+                size_label: SharedString::from(format_bytes(m.entry.size_bytes)),
+                modified_label: SharedString::from(format_epoch_utc(m.entry.modified_epoch_secs)),
+                selected_for_removal: m.selected_for_removal,
+                is_hardlink_sibling: m.is_hardlink_sibling,
+                recycle_supported: m.entry.recycle_support == RecycleSupport::Supported,
+                thumbnail: load_slint_image(&m.entry.path),
+            })
+            .collect();
+        window.set_active_group_members(ModelRc::from(Rc::new(VecModel::from(member_rows))));
+
+        let keep = group
+            .members
+            .iter()
+            .find(|m| !m.selected_for_removal)
+            .or_else(|| group.members.first());
+        let cand = guard
+            .focused_entry_id
+            .and_then(|eid| group.members.iter().find(|m| m.entry.id == eid))
+            .or_else(|| {
+                let keep_id = keep.map(|k| k.entry.id);
+                group.members.iter().find(|m| Some(m.entry.id) != keep_id)
+            })
+            .or(keep);
+
+        if let (Some(k), Some(c)) = (keep, cand) {
+            window.set_focused_entry_id(c.entry.id as i32);
+            window.set_keep_preview(load_slint_image(&k.entry.path));
+            window.set_candidate_preview(load_slint_image(&c.entry.path));
+            window.set_comparison_meta(build_comparison_meta(k, c));
+        }
+    } else {
+        window.set_active_group_index(-1);
+        window.set_active_group_members(ModelRc::from(Rc::new(
+            VecModel::<GroupMemberItem>::default(),
+        )));
+    }
+}
+
+fn build_comparison_meta(keep: &GroupMember, cand: &GroupMember) -> ComparisonMetadata {
+    ComparisonMetadata {
+        keep_name: SharedString::from(&keep.entry.file_name),
+        keep_resolution: SharedString::from(format!("{}×{}", keep.entry.width, keep.entry.height)),
+        keep_size: SharedString::from(format_bytes(keep.entry.size_bytes)),
+        keep_modified: SharedString::from(format_epoch_utc(keep.entry.modified_epoch_secs)),
+        keep_hash: SharedString::from(format_hash_prefix(keep.entry.full_blake3)),
+        keep_recycle: SharedString::from(recycle_label(keep.entry.recycle_support)),
+        cand_name: SharedString::from(&cand.entry.file_name),
+        cand_resolution: SharedString::from(format!("{}×{}", cand.entry.width, cand.entry.height)),
+        cand_size: SharedString::from(format_bytes(cand.entry.size_bytes)),
+        cand_modified: SharedString::from(format_epoch_utc(cand.entry.modified_epoch_secs)),
+        cand_hash: SharedString::from(format_hash_prefix(cand.entry.full_blake3)),
+        cand_similarity: SharedString::from(format!(
+            "{}% ({}/64 bits)",
+            cand.similarity_pct, cand.hamming_distance
+        )),
+        cand_recycle: SharedString::from(recycle_label(cand.entry.recycle_support)),
+    }
+}
+
+fn load_slint_image(path: &Path) -> Image {
+    Image::load_from_path(path).unwrap_or_default()
+}
+
+pub fn format_hash_prefix(hash: Option<[u8; 32]>) -> String {
+    match hash {
+        Some(bytes) => bytes[..6]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        None => "Perceptual only".to_string(),
+    }
+}
+
+pub fn recycle_label(support: RecycleSupport) -> &'static str {
+    match support {
+        RecycleSupport::Supported => "Supported",
+        RecycleSupport::NetworkSharePermanent => "Unavailable (UNC)",
+        RecycleSupport::RemovableOrUnsupported => "Removable (No Bin)",
+        RecycleSupport::Oversized => "Oversized (>4 GB)",
+    }
+}
+
+pub fn format_epoch_utc(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    let hour = rem / 3600;
+    let min = (rem % 3600) / 60;
+
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = mp + if mp < 10 { 3 } else { -9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    format!("{year:04}-{m:02}-{d:02} {hour:02}:{min:02}")
+}
+
+pub fn format_bytes(bytes: u64) -> String {
+    const MB: f64 = 1024.0 * 1024.0;
+    const GB: f64 = 1024.0 * 1024.0 * 1024.0;
+    if bytes as f64 >= GB {
+        format!("{:.2} GB", bytes as f64 / GB)
+    } else {
+        format!("{:.1} MB", bytes as f64 / MB)
+    }
+}

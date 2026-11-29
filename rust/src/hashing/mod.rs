@@ -88,7 +88,9 @@ fn compute_missing_perceptual_signatures(entries: &mut [ImageEntry], cancel: &At
     let computed: Vec<(usize, Option<perceptual::PerceptualSignature>)> = entries
         .par_iter()
         .enumerate()
-        .filter(|(_, e)| (e.dhash.is_none() || e.phash.is_none()) && !cancel.load(Ordering::Relaxed))
+        .filter(|(_, e)| {
+            (e.dhash.is_none() || e.phash.is_none()) && !cancel.load(Ordering::Relaxed)
+        })
         .map(|(idx, e)| (idx, perceptual::compute_perceptual_signature(&e.path)))
         .collect();
 

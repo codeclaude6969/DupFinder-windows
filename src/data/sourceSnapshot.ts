@@ -25,11 +25,44 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
+    path: 'ui/components/common.slint',
+    role: 'Centralized reusable UI primitives (SurfaceCard, SubtleBox, EmptyStateBox, AlertBanner, LabeledRangeSlider)',
+    language: 'slint',
+    code: `export component SurfaceCard inherits Rectangle {
+    background: Theme.bg-surface;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-hairline;
+}
+
+export component EmptyStateBox inherits Rectangle {
+    in property <string> message;
+    background: Theme.bg-subtle;
+    border-radius: Theme.radius-md;
+    Text { text: root.message; color: Theme.text-muted; wrap: word-wrap; }
+}`,
+  },
+  {
+    path: 'ui/components/titlebar.slint',
+    role: 'Frameless custom window control bar (drag-to-move, double-click maximize, minimize, close)',
+    language: 'slint',
+    code: `export component CustomTitleBar inherits Rectangle {
+    in property <string> app-title: "ClearFrame";
+    in property <bool> is-maximized: false;
+    callback minimize-window();
+    callback toggle-maximize();
+    callback close-window();
+    callback drag-window-by(float, float);
+    // Draggable TouchArea + Windows 11 caption buttons
+}`,
+  },
+  {
     path: 'ui/app.slint',
-    role: 'Complete 3-pane AppWindow with FolderPanel, FilterBar, GroupMemberRow, and InspectorPane',
+    role: 'Frameless (no-frame: true) 3-pane AppWindow with CustomTitleBar, FolderPanel, FilterBar & InspectorPane',
     language: 'slint',
     code: `import { ListView, ScrollView, Slider } from "std-widgets.slint";
 import { Theme } from "./theme/tokens.slint";
+import { CustomTitleBar } from "./components/titlebar.slint";
 import { FolderItem, FolderPanel } from "./components/folder_panel.slint";
 import { FilterBar } from "./components/filter_bar.slint";
 import { GroupMemberItem, GroupMemberRow, GroupSummaryCard, GroupSummaryItem } from "./components/group_row.slint";
@@ -38,10 +71,12 @@ import { RecycleConfirmDialog } from "./components/dialogs.slint";
 
 export component AppWindow inherits Window {
     title: "ClearFrame — Duplicate & Similar Image Finder";
+    no-frame: true;
+    resize-border-width: 6px;
     preferred-width: 1400px;
     preferred-height: 860px;
     background: Theme.bg-canvas;
-    // Full Rust <-> Slint callbacks for folders, filters, slider, member selection & Recycle Bin
+    // Full Rust <-> Slint callbacks for window controls, folders, filters, slider & Recycle Bin
 }`,
   },
   {

@@ -52,7 +52,9 @@ fn compute_dhash(img: &image::DynamicImage) -> u64 {
 /// Computes a 64-bit DCT pHash from a 32x32 grayscale downsample.
 fn compute_phash(img: &image::DynamicImage) -> u64 {
     const N: usize = 32;
-    let gray = img.resize_exact(N as u32, N as u32, FilterType::Triangle).to_luma8();
+    let gray = img
+        .resize_exact(N as u32, N as u32, FilterType::Triangle)
+        .to_luma8();
 
     let mut matrix = [[0.0f32; N]; N];
     for y in 0..N {
@@ -67,7 +69,8 @@ fn compute_phash(img: &image::DynamicImage) -> u64 {
         for u in 0..8 {
             let mut sum = 0.0f32;
             for x in 0..N {
-                sum += matrix[y][x] * ((PI * (2 * x + 1) as f32 * u as f32) / (2.0 * N as f32)).cos();
+                sum +=
+                    matrix[y][x] * ((PI * (2 * x + 1) as f32 * u as f32) / (2.0 * N as f32)).cos();
             }
             row_dct[y][u] = sum;
         }
@@ -78,7 +81,8 @@ fn compute_phash(img: &image::DynamicImage) -> u64 {
         for u in 0..8 {
             let mut sum = 0.0f32;
             for y in 0..N {
-                sum += row_dct[y][u] * ((PI * (2 * y + 1) as f32 * v as f32) / (2.0 * N as f32)).cos();
+                sum +=
+                    row_dct[y][u] * ((PI * (2 * y + 1) as f32 * v as f32) / (2.0 * N as f32)).cos();
             }
             coeffs[v * 8 + u] = sum;
         }
