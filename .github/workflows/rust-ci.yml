@@ -1,0 +1,82 @@
+name: Rust + Slint CI (Windows)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - "rust/**"
+      - "ui/**"
+      - ".github/workflows/rust-ci.yml"
+  pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - "rust/**"
+      - "ui/**"
+      - ".github/workflows/rust-ci.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Build & Test (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: clearframe-windows
+
+      - name: Verify Slint UI & Rust source paths exist
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "Cargo.toml")) { throw "Missing Cargo.toml at repo root" }
+          if (-not (Test-Path "build.rs")) { throw "Missing build.rs at repo root" }
+          if (-not (Test-Path "ui/app.slint")) { throw "Missing ui/app.slint" }
+          if (-not (Test-Path "rust/src/main.rs")) { throw "Missing rust/src/main.rs" }
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy lints
+        run: cargo clippy --all-targets
+
+      - name: Run unit and integration tests
+        run: cargo test --verbose
+
+      - name: Build release binary (clearframe.exe)
+        shell: pwsh
+        run: |
+          if (Test-Path "Cargo.lock") {
+            cargo build --release --locked
+          } else {
+            cargo build --release
+          }
+          if (-not (Test-Path "target/release/clearframe.exe")) {
+            throw "Expected binary target/release/clearframe.exe was not produced"
+          }
+
+      - name: Upload Windows binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clearframe-windows-x64
+          path: target/release/clearframe.exe
+          if-no-files-found: error
+          retention-days: 14

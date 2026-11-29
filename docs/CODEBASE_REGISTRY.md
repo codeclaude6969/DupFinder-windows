@@ -16,4 +16,6 @@
 | `ui/theme/tokens.slint` | Authoritative Slint Light Theme design tokens | UI Theme |
 | `ui/components/*.slint` | Reusable Slint controls, folder panel, filter bar, rows, inspector, dialogs | Slint UI |
 | `ui/app.slint` | Main Slint `AppWindow` layout | Slint UI |
+| `.github/workflows/rust-ci.yml` | Windows CI build, fmt, clippy, test & artifact upload | CI/CD |
+| `.github/workflows/release.yml` | Tagged Windows release packaging reading `Cargo.toml` version | CI/CD |
 | `src/*` | Disposable React light-theme UI simulator | UI Simulator |

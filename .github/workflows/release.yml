@@ -1,0 +1,84 @@
+name: Release Windows Binary
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release-windows:
+    name: Package & Publish Windows Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: clearframe-release-windows
+
+      - name: Read authoritative version from Cargo.toml
+        id: version
+        shell: pwsh
+        run: |
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $pkg = $meta.packages | Where-Object { $_.name -eq "clearframe" } | Select-Object -First 1
+          if (-not $pkg) { throw "Package 'clearframe' not found in Cargo.toml" }
+          $ver = $pkg.version
+          "app_version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$ver") {
+            throw "Git tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version v$ver"
+          }
+
+      - name: Build release binary
+        shell: pwsh
+        run: |
+          if (Test-Path "Cargo.lock") {
+            cargo build --release --locked
+          } else {
+            cargo build --release
+          }
+
+      - name: Package release archive and SHA256 checksum
+        id: package
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.app_version }}"
+          $distDir = "dist-release"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+          Copy-Item "target/release/clearframe.exe" "$distDir/clearframe.exe"
+          $zipName = "clearframe-v$ver-windows-x64.zip"
+          Compress-Archive -Path "$distDir/clearframe.exe" -DestinationPath $zipName -Force
+          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.package.outputs.zip_name }}
+            SHA256SUMS.txt
+          generate_release_notes: true
+
+      - name: Upload release zip artifact (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.zip_name }}
+          path: |
+            ${{ steps.package.outputs.zip_name }}
+            SHA256SUMS.txt
