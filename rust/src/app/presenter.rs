@@ -1,8 +1,7 @@
 use crate::app::controller::{group_has_warning, AppState};
 use crate::domain::{GroupMember, MatchKind, RecycleSupport};
 use crate::{
-    AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem,
-    ScanSettingsState,
+    AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
 };
 use slint::{Image, ModelRc, SharedString, VecModel};
 use std::path::Path;
