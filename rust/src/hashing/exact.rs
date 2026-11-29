@@ -1,0 +1,264 @@
+use crate::domain::{DuplicateGroup, FileIdentity, GroupMember, ImageEntry, MatchKind};
+use crate::hashing::compute_reclaimable_bytes;
+use rayon::prelude::*;
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+const PARTIAL_SLICE_BYTES: usize = 16 * 1024;
+
+pub fn find_exact_groups(
+    entries: &mut [ImageEntry],
+    dedupe_hardlinks: bool,
+    byte_verify_exact: bool,
+    cancel: &AtomicBool,
+    next_group_id: &mut u64,
+) -> Vec<DuplicateGroup> {
+    // Stage 1: Exact byte size pre-filter (zero file I/O for unique sizes)
+    let mut by_size: HashMap<u64, Vec<usize>> = HashMap::new();
+    for (idx, entry) in entries.iter().enumerate() {
+        by_size.entry(entry.size_bytes).or_default().push(idx);
+    }
+
+    let size_candidates: Vec<usize> = by_size
+        .into_values()
+        .filter(|idxs| idxs.len() > 1)
+        .flatten()
+        .collect();
+
+    // Stage 2: Partial BLAKE3 over head (16 KiB) + tail (16 KiB)
+    let partials: Vec<(usize, Option<[u8; 32]>)> = size_candidates
+        .par_iter()
+        .filter(|_| !cancel.load(Ordering::Relaxed))
+        .map(|&idx| (idx, hash_head_and_tail(&entries[idx].path, entries[idx].size_bytes)))
+        .collect();
+
+    let mut by_partial: HashMap<(u64, [u8; 32]), Vec<usize>> = HashMap::new();
+    for (idx, partial) in partials {
+        if let Some(h) = partial {
+            entries[idx].partial_hash = Some(h);
+            by_partial
+                .entry((entries[idx].size_bytes, h))
+                .or_default()
+                .push(idx);
+        }
+    }
+
+    let full_candidates: Vec<usize> = by_partial
+        .into_values()
+        .filter(|idxs| idxs.len() > 1)
+        .flatten()
+        .collect();
+
+    // Stage 3: Full-content streaming BLAKE3 + image dimension read
+    let fulls: Vec<(usize, Option<[u8; 32]>, Option<(u32, u32)>)> = full_candidates
+        .par_iter()
+        .filter(|_| !cancel.load(Ordering::Relaxed))
+        .map(|&idx| {
+            let path = &entries[idx].path;
+            let full = entries[idx].full_blake3.or_else(|| hash_full(path));
+            let dims = if entries[idx].width > 0 {
+                Some((entries[idx].width, entries[idx].height))
+            } else {
+                image::image_dimensions(path).ok()
+            };
+            (idx, full, dims)
+        })
+        .collect();
+
+    let mut by_full: HashMap<[u8; 32], Vec<usize>> = HashMap::new();
+    for (idx, full, dims) in fulls {
+        if let Some((w, h)) = dims {
+            entries[idx].width = w;
+            entries[idx].height = h;
+        }
+        if let Some(h) = full {
+            entries[idx].full_blake3 = Some(h);
+            by_full.entry(h).or_default().push(idx);
+        }
+    }
+
+    let mut groups = Vec::new();
+    for idxs in by_full.into_values() {
+        if idxs.len() < 2 {
+            continue;
+        }
+
+        // Optional Stage 4: Strict byte-by-byte verification against the anchor file
+        let verified_idxs = if byte_verify_exact {
+            let anchor = &entries[idxs[0]].path;
+            let mut kept = vec![idxs[0]];
+            for &idx in &idxs[1..] {
+                if files_byte_identical(anchor, &entries[idx].path) {
+                    kept.push(idx);
+                }
+            }
+            kept
+        } else {
+            idxs
+        };
+
+        if verified_idxs.len() < 2 {
+            continue;
+        }
+
+        let mut seen_identities: HashSet<(u32, u64)> = HashSet::new();
+        let mut physical_copies = 0usize;
+        let mut members = Vec::with_capacity(verified_idxs.len());
+
+        for idx in verified_idxs {
+            let entry = entries[idx].clone();
+            let is_hardlink_sibling = if dedupe_hardlinks {
+                match entry.identity {
+                    Some(FileIdentity {
+                        volume_serial,
+                        file_index,
+                        ..
+                    }) => !seen_identities.insert((volume_serial, file_index)),
+                    None => false,
+                }
+            } else {
+                false
+            };
+            if !is_hardlink_sibling {
+                physical_copies += 1;
+            }
+            members.push(GroupMember {
+                entry,
+                similarity_pct: 100,
+                hamming_distance: 0,
+                selected_for_removal: false,
+                is_hardlink_sibling,
+            });
+        }
+
+        if physical_copies > 1 {
+            let reclaimable = compute_reclaimable_bytes(&members);
+            groups.push(DuplicateGroup {
+                group_id: *next_group_id,
+                kind: MatchKind::Exact,
+                similarity_pct: 100,
+                reclaimable_bytes: reclaimable,
+                members,
+            });
+            *next_group_id += 1;
+        }
+    }
+
+    groups
+}
+
+fn hash_head_and_tail(path: &Path, size_bytes: u64) -> Option<[u8; 32]> {
+    let mut file = File::open(path).ok()?;
+    let mut hasher = blake3::Hasher::new();
+    let mut buf = vec![0u8; PARTIAL_SLICE_BYTES];
+
+    let head_read = file.read(&mut buf).ok()?;
+    hasher.update(&buf[..head_read]);
+
+    if size_bytes > (PARTIAL_SLICE_BYTES as u64) * 2 {
+        let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
+        if file.seek(SeekFrom::Start(tail_offset)).is_ok() {
+            let tail_read = file.read(&mut buf).ok()?;
+            hasher.update(&buf[..tail_read]);
+        }
+    }
+
+    Some(*hasher.finalize().as_bytes())
+}
+
+fn hash_full(path: &Path) -> Option<[u8; 32]> {
+    let file = File::open(path).ok()?;
+    let mut reader = BufReader::with_capacity(64 * 1024, file);
+    let mut hasher = blake3::Hasher::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Some(*hasher.finalize().as_bytes())
+}
+
+fn files_byte_identical(a: &Path, b: &Path) -> bool {
+    let (Ok(fa), Ok(fb)) = (File::open(a), File::open(b)) else {
+        return false;
+    };
+    let mut ra = BufReader::with_capacity(64 * 1024, fa);
+    let mut rb = BufReader::with_capacity(64 * 1024, fb);
+    let mut ba = [0u8; 64 * 1024];
+    let mut bb = [0u8; 64 * 1024];
+    loop {
+        let (Ok(na), Ok(nb)) = (ra.read(&mut ba), rb.read(&mut bb)) else {
+            return false;
+        };
+        if na != nb || ba[..na] != bb[..nb] {
+            return false;
+        }
+        if na == 0 {
+            return true;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::RecycleSupport;
+    use std::io::Write;
+    use std::path::PathBuf;
+
+    fn make_entry(id: u64, path: PathBuf, size: u64) -> ImageEntry {
+        ImageEntry {
+            id,
+            path,
+            file_name: format!("f_{id}.bin"),
+            size_bytes: size,
+            modified_epoch_secs: 100,
+            width: 10,
+            height: 10,
+            format_label: "PNG".to_string(),
+            identity: None,
+            partial_hash: None,
+            full_blake3: None,
+            dhash: None,
+            phash: None,
+            recycle_support: RecycleSupport::Supported,
+        }
+    }
+
+    #[test]
+    fn head_tail_and_full_blake3_distinguish_same_size_files() {
+        let tmp = std::env::temp_dir().join("clearframe_exact_test");
+        let _ = std::fs::create_dir_all(&tmp);
+        let p1 = tmp.join("a.png");
+        let p2 = tmp.join("b.png");
+        let p3 = tmp.join("c.png");
+
+        let mut payload_a = vec![1u8; 40_000];
+        let payload_b = payload_a.clone();
+        payload_a[20_000] = 99; // differs only in middle bytes!
+
+        std::fs::File::create(&p1).unwrap().write_all(&payload_b).unwrap();
+        std::fs::File::create(&p2).unwrap().write_all(&payload_b).unwrap();
+        std::fs::File::create(&p3).unwrap().write_all(&payload_a).unwrap();
+
+        let mut entries = vec![
+            make_entry(1, p1, 40_000),
+            make_entry(2, p2, 40_000),
+            make_entry(3, p3, 40_000),
+        ];
+
+        let cancel = AtomicBool::new(false);
+        let mut next_id = 1;
+        let groups = find_exact_groups(&mut entries, true, true, &cancel, &mut next_id);
+
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].members.len(), 2);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+}

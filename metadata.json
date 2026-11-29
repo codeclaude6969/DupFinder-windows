@@ -1,0 +1,8 @@
+{
+  "name": "ClearFrame — Duplicate & Similar Image Finder",
+  "description": "Light-theme Windows desktop duplicate and perceptual similar image finder built with Rust + Slint, with an interactive React UI simulator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

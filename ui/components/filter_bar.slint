@@ -1,0 +1,93 @@
+import { LineEdit } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+
+export component FilterBar inherits VerticalLayout {
+    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Warnings
+    in-out property <string> search-text: "";
+
+    callback filter-changed(int);
+    callback search-changed(string);
+    callback auto-select-rule(int); // 0: HighRes, 1: Oldest, 2: Newest, 4: Clear
+
+    spacing: Theme.space-sm;
+
+    // Segmented Filter Tabs
+    Rectangle {
+        height: 36px;
+        background: Theme.bg-subtle;
+        border-radius: Theme.radius-md;
+
+        HorizontalLayout {
+            padding: 4px;
+            spacing: 4px;
+
+            AppButton {
+                label: "All";
+                compact: true;
+                horizontal-stretch: 1;
+                variant: root.active-tab == 0 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                clicked => {
+                    root.active-tab = 0;
+                    root.filter-changed(0);
+                }
+            }
+            AppButton {
+                label: "Exact";
+                compact: true;
+                horizontal-stretch: 1;
+                variant: root.active-tab == 1 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                clicked => {
+                    root.active-tab = 1;
+                    root.filter-changed(1);
+                }
+            }
+            AppButton {
+                label: "Similar";
+                compact: true;
+                horizontal-stretch: 1;
+                variant: root.active-tab == 2 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                clicked => {
+                    root.active-tab = 2;
+                    root.filter-changed(2);
+                }
+            }
+            AppButton {
+                label: "Warnings";
+                compact: true;
+                horizontal-stretch: 1;
+                variant: root.active-tab == 3 ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+                clicked => {
+                    root.active-tab = 3;
+                    root.filter-changed(3);
+                }
+            }
+        }
+    }
+
+    // Search + Quick Auto-Select Rules
+    HorizontalLayout {
+        spacing: Theme.space-xs;
+
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: "Filter by filename or path...";
+            text <=> root.search-text;
+            edited(val) => { root.search-changed(val); }
+        }
+
+        AppButton {
+            label: "Keep Best";
+            compact: true;
+            variant: ButtonVariant.Secondary;
+            clicked => { root.auto-select-rule(0); }
+        }
+
+        AppButton {
+            label: "Clear";
+            compact: true;
+            variant: ButtonVariant.Subtle;
+            clicked => { root.auto-select-rule(4); }
+        }
+    }
+}

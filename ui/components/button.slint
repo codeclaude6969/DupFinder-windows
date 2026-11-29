@@ -1,0 +1,51 @@
+import { Theme } from "../theme/tokens.slint";
+
+export enum ButtonVariant {
+    Primary,
+    Secondary,
+    Subtle,
+    Danger,
+}
+
+export component AppButton inherits Rectangle {
+    in property <string> label;
+    in property <ButtonVariant> variant: ButtonVariant.Secondary;
+    in property <bool> enabled: true;
+    in property <bool> compact: false;
+    callback clicked();
+
+    height: compact ? 28px : 34px;
+    min-width: compact ? 56px : 84px;
+    border-radius: Theme.radius-sm;
+    border-width: variant == ButtonVariant.Secondary ? 1px : 0px;
+    border-color: Theme.border-hairline;
+
+    background: !enabled ? Theme.bg-subtle
+        : variant == ButtonVariant.Primary ? (touch.has-hover ? Theme.accent-hover : Theme.accent-primary)
+        : variant == ButtonVariant.Danger ? (touch.has-hover ? #B91C1C : Theme.status-danger)
+        : variant == ButtonVariant.Subtle ? (touch.has-hover ? Theme.bg-hover : transparent)
+        : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+
+    HorizontalLayout {
+        padding-left: compact ? Theme.space-sm : Theme.space-md;
+        padding-right: compact ? Theme.space-sm : Theme.space-md;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-size: compact ? Theme.font-caption : Theme.font-body;
+            font-weight: 600;
+            vertical-alignment: center;
+            color: !root.enabled ? Theme.text-muted
+                : (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger)
+                    ? Theme.text-on-accent
+                    : Theme.text-primary;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}

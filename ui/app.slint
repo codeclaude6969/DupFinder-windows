@@ -1,0 +1,425 @@
+import { ListView, ScrollView, Slider } from "std-widgets.slint";
+import { Theme } from "./theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./components/button.slint";
+import { AppCheckBox } from "./components/checkbox.slint";
+import { FolderItem, FolderPanel } from "./components/folder_panel.slint";
+import { FilterBar } from "./components/filter_bar.slint";
+import {
+    GroupMemberItem,
+    GroupMemberRow,
+    GroupSummaryCard,
+    GroupSummaryItem,
+} from "./components/group_row.slint";
+import { ComparisonMetadata, InspectorPane } from "./components/inspector_pane.slint";
+import { RecycleConfirmDialog } from "./components/dialogs.slint";
+
+export { FolderItem, GroupSummaryItem, GroupMemberItem, ComparisonMetadata }
+
+export component AppWindow inherits Window {
+    title: "ClearFrame — Duplicate & Similar Image Finder";
+    preferred-width: 1400px;
+    preferred-height: 860px;
+    min-width: 1080px;
+    min-height: 700px;
+    background: Theme.bg-canvas;
+
+    // App & Scan State
+    in property <string> app-version: "";
+    in property <bool> is-scanning: false;
+    in property <float> scan-progress: 0.0;
+    in property <string> status-message: "Ready to scan folders";
+    in property <string> diagnostics-label: "";
+    in property <int> exact-group-count: 0;
+    in property <int> similar-group-count: 0;
+    in property <int> selected-file-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
+
+    // Models
+    in property <[FolderItem]> folder-items: [];
+    in property <[GroupSummaryItem]> group-items: [];
+    in property <[GroupMemberItem]> active-group-members: [];
+
+    // Active Selection & Inspector State
+    in-out property <int> active-group-index: -1;
+    in-out property <int> focused-entry-id: -1;
+    in property <string> active-group-title: "";
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in property <ComparisonMetadata> comparison-meta;
+
+    // Detection & Safety Config
+    in-out property <bool> detect-exact: true;
+    in-out property <bool> detect-similar: true;
+    in-out property <int> similarity-threshold: 88;
+    in-out property <bool> skip-cloud-placeholders: true;
+    in-out property <bool> skip-reparse-points: true;
+    in-out property <bool> dedupe-hardlinks: true;
+    in-out property <bool> exclude-system-paths: true;
+
+    // Dialog State
+    in-out property <bool> show-confirm-dialog: false;
+    in property <bool> has-last-copy-warning: false;
+    in property <int> non-recyclable-count: 0;
+
+    // Callbacks to Rust Controller
+    callback start-scan();
+    callback cancel-scan();
+    callback add-folder();
+    callback toggle-folder(int);
+    callback remove-folder(int);
+    callback config-changed(bool, bool, int, bool, bool, bool, bool);
+    callback filter-changed(int);
+    callback search-changed(string);
+    callback apply-auto-select(int);
+    callback select-group(int);
+    callback select-candidate(int);
+    callback toggle-member-selection(int, int);
+    callback prepare-recycle-dialog();
+    callback confirm-recycle(bool, bool);
+
+    VerticalLayout {
+        // Top Bar
+        Rectangle {
+            height: Theme.topbar-height;
+            background: Theme.bg-surface;
+            border-width: 1px;
+            border-color: Theme.border-hairline;
+
+            HorizontalLayout {
+                padding-left: Theme.space-xl;
+                padding-right: Theme.space-xl;
+                spacing: Theme.space-lg;
+
+                Text {
+                    text: "ClearFrame " + root.app-version;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.exact-group-count + " exact · " + root.similar-group-count + " similar · " + root.status-message
+                        + (root.diagnostics-label != "" ? " · " + root.diagnostics-label : "");
+                    font-size: Theme.font-body;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+
+                AppButton {
+                    label: root.is-scanning ? "Cancel Scan" : "Start Scan";
+                    variant: root.is-scanning ? ButtonVariant.Secondary : ButtonVariant.Primary;
+                    y: (parent.height - self.height) / 2;
+                    clicked => {
+                        if root.is-scanning {
+                            root.cancel-scan();
+                        } else {
+                            root.start-scan();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Thin Scan Progress Indicator
+        if root.is-scanning : Rectangle {
+            height: 4px;
+            background: Theme.border-hairline;
+
+            Rectangle {
+                height: 100%;
+                width: parent.width * Math.clamp(root.scan-progress, 0.0, 1.0);
+                background: Theme.accent-primary;
+            }
+        }
+
+        // Main 3-Pane Workspace
+        HorizontalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-lg;
+            vertical-stretch: 1;
+
+            // Left Sidebar: Folders, Detection & Safety Guards
+            Rectangle {
+                width: Theme.sidebar-width;
+                background: Theme.bg-surface;
+                border-radius: Theme.radius-lg;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
+
+                VerticalLayout {
+                    padding: Theme.space-lg;
+                    spacing: Theme.space-md;
+
+                    ScrollView {
+                        vertical-stretch: 1;
+
+                        VerticalLayout {
+                            spacing: Theme.space-md;
+
+                            FolderPanel {
+                                folders: root.folder-items;
+                                add-folder => { root.add-folder(); }
+                                toggle-folder(fid) => { root.toggle-folder(fid); }
+                                remove-folder(fid) => { root.remove-folder(fid); }
+                            }
+
+                            Rectangle { height: 1px; background: Theme.border-hairline; }
+
+                            Text {
+                                text: "Detection Engine";
+                                font-size: Theme.font-section;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                            }
+
+                            AppCheckBox {
+                                label: "Exact duplicates (BLAKE3)";
+                                checked <=> root.detect-exact;
+                                toggled => {
+                                    root.config-changed(
+                                        root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                        root.skip-cloud-placeholders, root.skip-reparse-points,
+                                        root.dedupe-hardlinks, root.exclude-system-paths
+                                    );
+                                }
+                            }
+
+                            AppCheckBox {
+                                label: "Similar images (64-bit dHash)";
+                                checked <=> root.detect-similar;
+                                toggled => {
+                                    root.config-changed(
+                                        root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                        root.skip-cloud-placeholders, root.skip-reparse-points,
+                                        root.dedupe-hardlinks, root.exclude-system-paths
+                                    );
+                                }
+                            }
+
+                            Rectangle {
+                                background: Theme.bg-subtle;
+                                border-radius: Theme.radius-sm;
+                                border-width: 1px;
+                                border-color: Theme.border-hairline;
+
+                                VerticalLayout {
+                                    padding: Theme.space-sm;
+                                    spacing: Theme.space-xs;
+
+                                    HorizontalLayout {
+                                        alignment: space-between;
+                                        Text {
+                                            text: "Similarity threshold";
+                                            font-size: Theme.font-caption;
+                                            color: Theme.text-secondary;
+                                        }
+                                        Text {
+                                            text: root.similarity-threshold + "%";
+                                            font-size: Theme.font-caption;
+                                            font-weight: 700;
+                                            color: Theme.accent-primary;
+                                        }
+                                    }
+
+                                    Slider {
+                                        minimum: 75;
+                                        maximum: 99;
+                                        value: root.similarity-threshold;
+                                        enabled: root.detect-similar;
+                                        changed(val) => {
+                                            root.similarity-threshold = Math.round(val);
+                                            root.config-changed(
+                                                root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                                root.skip-cloud-placeholders, root.skip-reparse-points,
+                                                root.dedupe-hardlinks, root.exclude-system-paths
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 1px; background: Theme.border-hairline; }
+
+                            Text {
+                                text: "Windows Safety Guards";
+                                font-size: Theme.font-section;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                            }
+
+                            AppCheckBox {
+                                label: "Skip cloud placeholders";
+                                checked <=> root.skip-cloud-placeholders;
+                                toggled => {
+                                    root.config-changed(
+                                        root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                        root.skip-cloud-placeholders, root.skip-reparse-points,
+                                        root.dedupe-hardlinks, root.exclude-system-paths
+                                    );
+                                }
+                            }
+
+                            AppCheckBox {
+                                label: "Skip junctions & symlinks";
+                                checked <=> root.skip-reparse-points;
+                                toggled => {
+                                    root.config-changed(
+                                        root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                        root.skip-cloud-placeholders, root.skip-reparse-points,
+                                        root.dedupe-hardlinks, root.exclude-system-paths
+                                    );
+                                }
+                            }
+
+                            AppCheckBox {
+                                label: "Group NTFS hard links";
+                                checked <=> root.dedupe-hardlinks;
+                                toggled => {
+                                    root.config-changed(
+                                        root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                        root.skip-cloud-placeholders, root.skip-reparse-points,
+                                        root.dedupe-hardlinks, root.exclude-system-paths
+                                    );
+                                }
+                            }
+
+                            AppCheckBox {
+                                label: "Exclude Windows & Recycle Bin";
+                                checked <=> root.exclude-system-paths;
+                                toggled => {
+                                    root.config-changed(
+                                        root.detect-exact, root.detect-similar, root.similarity-threshold,
+                                        root.skip-cloud-placeholders, root.skip-reparse-points,
+                                        root.dedupe-hardlinks, root.exclude-system-paths
+                                    );
+                                }
+                            }
+                        }
+                    }
+
+                    AppButton {
+                        label: "Move Selected (" + root.selected-file-count + ") · " + root.reclaimable-label;
+                        variant: ButtonVariant.Danger;
+                        enabled: root.selected-file-count > 0;
+                        clicked => {
+                            root.prepare-recycle-dialog();
+                            root.show-confirm-dialog = true;
+                        }
+                    }
+                }
+            }
+
+            // Center Pane: Groups & Member File Review
+            Rectangle {
+                width: 470px;
+                background: Theme.bg-surface;
+                border-radius: Theme.radius-lg;
+                border-width: 1px;
+                border-color: Theme.border-hairline;
+
+                VerticalLayout {
+                    padding: Theme.space-lg;
+                    spacing: Theme.space-md;
+
+                    FilterBar {
+                        filter-changed(tab) => { root.filter-changed(tab); }
+                        search-changed(q) => { root.search-changed(q); }
+                        auto-select-rule(rule) => { root.apply-auto-select(rule); }
+                    }
+
+                    // Group Cards List
+                    if root.group-items.length == 0 : Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.bg-subtle;
+                        border-radius: Theme.radius-md;
+                        Text {
+                            text: root.is-scanning
+                                ? "Scanning folders and computing hashes..."
+                                : "No duplicate or similar image groups match the current filters.";
+                            font-size: Theme.font-body;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            width: parent.width - 32px;
+                        }
+                    }
+
+                    if root.group-items.length > 0 : ListView {
+                        vertical-stretch: 1;
+                        for item[idx] in root.group-items : GroupSummaryCard {
+                            item: item;
+                            selected: idx == root.active-group-index;
+                            clicked => {
+                                root.active-group-index = idx;
+                                root.select-group(item.group_id);
+                            }
+                        }
+                    }
+
+                    // Active Group Member Files
+                    if root.active-group-members.length > 0 : Rectangle {
+                        height: 220px;
+                        background: Theme.bg-subtle;
+                        border-radius: Theme.radius-md;
+                        border-width: 1px;
+                        border-color: Theme.border-hairline;
+
+                        VerticalLayout {
+                            padding: Theme.space-sm;
+                            spacing: Theme.space-xs;
+
+                            Text {
+                                text: "Files in Selected Group (" + root.active-group-members.length + ")";
+                                font-size: Theme.font-caption;
+                                font-weight: 600;
+                                color: Theme.text-secondary;
+                            }
+
+                            ListView {
+                                vertical-stretch: 1;
+                                for member in root.active-group-members : GroupMemberRow {
+                                    member: member;
+                                    focused: member.entry_id == root.focused-entry-id;
+                                    toggle-remove => {
+                                        root.toggle-member-selection(member.group_id, member.entry_id);
+                                    }
+                                    inspect => {
+                                        root.focused-entry-id = member.entry_id;
+                                        root.select-candidate(member.entry_id);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right Pane: Visual Comparison Inspector
+            InspectorPane {
+                horizontal-stretch: 1;
+                has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
+                group-title: root.active-group-title;
+                keep-preview: root.keep-preview;
+                candidate-preview: root.candidate-preview;
+                meta: root.comparison-meta;
+            }
+        }
+    }
+
+    RecycleConfirmDialog {
+        visible-dialog: root.show-confirm-dialog;
+        selected-count: root.selected-file-count;
+        reclaimable-label: root.reclaimable-label;
+        has-last-copy-warning: root.has-last-copy-warning;
+        non-recyclable-count: root.non-recyclable-count;
+        cancel => { root.show-confirm-dialog = false; }
+        confirm(override_last, skip_unc) => {
+            root.show-confirm-dialog = false;
+            root.confirm-recycle(override_last, skip_unc);
+        }
+    }
+}
