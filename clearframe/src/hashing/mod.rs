@@ -94,7 +94,7 @@ pub fn regroup_cached_entries(
     }
 
     apply_auto_select(&mut groups, AutoSelectRule::KeepHighestResolution);
-    groups.sort_by(|a, b| b.reclaimable_bytes.cmp(&a.reclaimable_bytes));
+    groups.sort_by_key(|a| std::cmp::Reverse(a.reclaimable_bytes));
     groups
 }
 

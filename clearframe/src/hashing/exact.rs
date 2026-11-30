@@ -13,6 +13,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const PARTIAL_SLICE_BYTES: usize = 16 * 1024;
 const FULL_HASH_BUF_BYTES: usize = 128 * 1024;
 
+type PartialHashResult = (usize, Option<[u8; 32]>, Option<[u8; 32]>);
+type FullHashResult = (usize, Option<[u8; 32]>, Option<(u32, u32)>);
+
 pub fn find_exact_groups(
     entries: &mut [ImageEntry],
     dedupe_hardlinks: bool,
@@ -34,7 +37,7 @@ pub fn find_exact_groups(
 
     // Stage 2: Partial BLAKE3 over head (16 KiB) + tail (16 KiB).
     // Files <= 32 KiB are hashed completely in one pass so Stage 3 skips re-reading them.
-    let partials: Vec<(usize, Option<[u8; 32]>, Option<[u8; 32]>)> = size_candidates
+    let partials: Vec<PartialHashResult> = size_candidates
         .par_iter()
         .filter(|_| !cancel.load(Ordering::Relaxed))
         .map(|&idx| {
@@ -68,7 +71,7 @@ pub fn find_exact_groups(
         .collect();
 
     // Stage 3: Full-content streaming BLAKE3 (128 KiB buffer) + image dimension read
-    let fulls: Vec<(usize, Option<[u8; 32]>, Option<(u32, u32)>)> = full_candidates
+    let fulls: Vec<FullHashResult> = full_candidates
         .par_iter()
         .filter(|_| !cancel.load(Ordering::Relaxed))
         .map(|&idx| {

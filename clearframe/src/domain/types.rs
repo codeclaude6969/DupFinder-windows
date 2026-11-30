@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::time::SystemTime;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FileIdentity {
@@ -139,17 +138,6 @@ pub struct ScanProgress {
     pub groups_found: usize,
     pub percent: f32,
     pub is_complete: bool,
-}
-
-#[derive(Debug, Clone)]
-pub struct CleanupCandidate {
-    pub group_id: u64,
-    pub entry_id: u64,
-    pub path: PathBuf,
-    pub expected_size: u64,
-    pub expected_modified: SystemTime,
-    pub expected_identity: Option<FileIdentity>,
-    pub recycle_support: RecycleSupport,
 }
 
 #[derive(Debug, Clone, Default)]

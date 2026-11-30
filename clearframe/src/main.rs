@@ -204,7 +204,10 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_settings_changed(move |s| {
-            with_state_and_sync(&weak, &state_ref, |guard| {
+            let (should_sync, need_bg_regroup) = {
+                let Ok(mut guard) = state_ref.lock() else {
+                    return;
+                };
                 let threshold_u8 = s.similarity_threshold.clamp(1, 100) as u8;
                 let cluster_changed = guard.config.detect_exact != s.detect_exact
                     || guard.config.detect_similar != s.detect_similar
@@ -221,26 +224,32 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 guard.config.dedupe_hardlinks = s.dedupe_hardlinks;
                 guard.config.exclude_system_paths = s.exclude_system_paths;
 
-                let need_bg_extract = s.detect_similar && !guard.perceptual_ready;
-                if cluster_changed && !guard.cached_entries.is_empty() && !guard.is_scanning {
-                    if need_bg_extract {
-                        drop(guard);
-                        let weak_ui = weak.clone();
-                        let state_inner = Arc::clone(&state_ref);
-                        spawn_background_regroup(Arc::clone(&state_ref), move || {
-                            let state_tick = Arc::clone(&state_inner);
-                            let _ = weak_ui.upgrade_in_event_loop(move |win| {
-                                sync_window_from_state(&win, &state_tick);
-                            });
-                        });
-                        return false;
-                    }
+                let should_recompute =
+                    cluster_changed && !guard.cached_entries.is_empty() && !guard.is_scanning;
+                if should_recompute && s.detect_similar && !guard.perceptual_ready {
+                    (false, true)
+                } else if should_recompute {
                     guard.regroup_from_cache();
-                    true
+                    (true, false)
                 } else {
-                    false
+                    (false, false)
                 }
-            });
+            };
+
+            if need_bg_regroup {
+                let weak_ui = weak.clone();
+                let state_inner = Arc::clone(&state_ref);
+                spawn_background_regroup(Arc::clone(&state_ref), move || {
+                    let state_tick = Arc::clone(&state_inner);
+                    let _ = weak_ui.upgrade_in_event_loop(move |win| {
+                        sync_window_from_state(&win, &state_tick);
+                    });
+                });
+            } else if should_sync {
+                if let Some(win) = weak.upgrade() {
+                    sync_window_from_state(&win, &state_ref);
+                }
+            }
         });
     }
     {

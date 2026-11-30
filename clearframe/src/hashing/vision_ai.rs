@@ -171,7 +171,7 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
     if w < GRID || h < GRID {
         let resized = img.resize_exact(GRID as u32, GRID as u32, FilterType::Triangle);
         let rgb = resized.to_rgb8();
-        for (i, px) in rgb.as_raw().chunks_exact(3).enumerate() {
+        for (i, px) in rgb.as_raw().as_chunks::<3>().0.iter().enumerate() {
             r[i] = px[0] as f32;
             g[i] = px[1] as f32;
             b[i] = px[2] as f32;

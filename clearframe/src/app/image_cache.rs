@@ -1,6 +1,5 @@
 use crate::hashing::exif_orient::{apply_exif_orientation, read_jpeg_exif_orientation};
-use image::io::Limits;
-use image::ImageReader;
+use image::{ImageReader, Limits};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};

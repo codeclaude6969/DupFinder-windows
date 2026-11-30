@@ -75,13 +75,7 @@ pub fn execute_safe_recycle(
             }
 
             if member.entry.recycle_support != RecycleSupport::Supported {
-                if skip_non_recyclable {
-                    outcome
-                        .blocked_permanent_delete
-                        .push(member.entry.path.display().to_string());
-                    retained.push(member);
-                    continue;
-                }
+                let _ = skip_non_recyclable;
                 outcome
                     .blocked_permanent_delete
                     .push(member.entry.path.display().to_string());
