@@ -7,7 +7,7 @@ mod hashing;
 mod safety;
 
 use app::controller::{spawn_background_regroup, spawn_background_scan, AppState, FilterMode};
-use app::presenter::sync_window_from_state;
+use app::presenter::{sync_progress_from_state, sync_window_from_state};
 use domain::AutoSelectRule;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
@@ -153,7 +153,7 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
             spawn_background_scan(Arc::clone(&state_ref), move || {
                 let state_tick = Arc::clone(&state_inner);
                 let _ = weak_ui.upgrade_in_event_loop(move |win| {
-                    sync_window_from_state(&win, &state_tick);
+                    sync_progress_from_state(&win, &state_tick);
                 });
             });
         });
@@ -242,7 +242,7 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 spawn_background_regroup(Arc::clone(&state_ref), move || {
                     let state_tick = Arc::clone(&state_inner);
                     let _ = weak_ui.upgrade_in_event_loop(move |win| {
-                        sync_window_from_state(&win, &state_tick);
+                        sync_progress_from_state(&win, &state_tick);
                     });
                 });
             } else if should_sync {

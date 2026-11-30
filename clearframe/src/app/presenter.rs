@@ -8,6 +8,21 @@ use slint::{ModelRc, SharedString, VecModel};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+pub fn sync_progress_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
+    let guard = match state.lock() {
+        Ok(g) => g,
+        Err(_) => return,
+    };
+    if !guard.is_scanning {
+        drop(guard);
+        sync_window_from_state(window, state);
+        return;
+    }
+    window.set_is_scanning(true);
+    window.set_scan_progress(guard.progress.percent);
+    window.set_status_message(SharedString::from(&guard.progress.stage_label));
+}
+
 pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     let guard = match state.lock() {
         Ok(g) => g,

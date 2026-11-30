@@ -34,11 +34,12 @@ fn dct_table() -> &'static [[f32; 32]; 8] {
     })
 }
 
-/// Decodes an image using content-guessed format + EXIF orientation normalization,
-/// downsamples in a single pass to a 32x32 luma grid, and extracts horizontal dHash,
-/// vertical dHash, and 2D-DCT pHash simultaneously.
+/// Decodes an image once using content-guessed format, downsamples directly to a 64x64 RGB buffer
+/// before applying EXIF orientation (avoiding multi-megapixel rotation allocations), and extracts
+/// horizontal dHash, vertical dHash, 2D-DCT pHash, and Vision AI descriptors in a single pass.
 pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
     let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let is_jpeg = reader.format() == Some(image::ImageFormat::Jpeg);
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODE_DIM);
     limits.max_image_height = Some(MAX_DECODE_DIM);
@@ -46,17 +47,32 @@ pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> 
     reader.limits(limits);
 
     let decoded = reader.decode().ok()?;
-    let orientation = read_jpeg_exif_orientation(path);
-    let normalized = apply_exif_orientation(decoded, orientation);
+    let orientation = if is_jpeg {
+        read_jpeg_exif_orientation(path)
+    } else {
+        1
+    };
 
-    let width = normalized.width();
-    let height = normalized.height();
-    let grid = downsample_to_32x32_luma(&normalized);
+    let raw_w = decoded.width();
+    let raw_h = decoded.height();
+    let (width, height) = if matches!(orientation, 5..=8) {
+        (raw_h, raw_w)
+    } else {
+        (raw_w, raw_h)
+    };
 
+    let tiny = downsample_to_64x64_rgb_image(&decoded);
+    let normalized_tiny = if orientation != 1 {
+        apply_exif_orientation(DynamicImage::ImageRgb8(tiny), orientation)
+    } else {
+        DynamicImage::ImageRgb8(tiny)
+    };
+
+    let grid = downsample_to_32x32_luma(&normalized_tiny);
     let dhash = compute_dhash_from_grid(&grid);
     let v_dhash = compute_v_dhash_from_grid(&grid);
     let phash = compute_phash_from_grid(&grid);
-    let vision = extract_vision_descriptor(&normalized);
+    let vision = extract_vision_descriptor(&normalized_tiny);
 
     Some(PerceptualSignature {
         dhash,
@@ -68,77 +84,148 @@ pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> 
     })
 }
 
-/// Single-pass box-averaged luma downsampler from full resolution directly into a 32x32 f32 grid.
-fn downsample_to_32x32_luma(img: &DynamicImage) -> [f32; 1024] {
+fn downsample_to_64x64_rgb_image(img: &DynamicImage) -> image::RgbImage {
     let w = img.width() as usize;
     let h = img.height() as usize;
-    let mut grid = [0.0f32; 1024];
-
-    if w < 32 || h < 32 {
-        let gray = img.resize_exact(32, 32, FilterType::Triangle).to_luma8();
-        for (dst, &src) in grid.iter_mut().zip(gray.as_raw().iter()) {
-            *dst = src as f32;
+    if w < 64 || h < 64 {
+        return img.resize_exact(64, 64, FilterType::Triangle).to_rgb8();
+    }
+    if let DynamicImage::ImageRgb8(rgb) = img {
+        if w == 64 && h == 64 {
+            return rgb.clone();
         }
-        return grid;
     }
 
-    let mut sums = [0.0f64; 1024];
-    let mut counts = [0u32; 1024];
-    let x_bucket: Vec<usize> = (0..w).map(|x| (x * 32) / w).collect();
+    let step_x = (w / 256).max(1);
+    let step_y = (h / 256).max(1);
+    let mut sr = [0.0f64; 4096];
+    let mut sg = [0.0f64; 4096];
+    let mut sb = [0.0f64; 4096];
+    let mut counts = [0u32; 4096];
+    let x_map: Vec<(usize, usize)> = (0..w).step_by(step_x).map(|x| (x, (x * 64) / w)).collect();
 
     match img {
         DynamicImage::ImageRgb8(rgb) => {
-            accumulate_rgb_chunks(rgb.as_raw(), w, h, 3, &x_bucket, &mut sums, &mut counts);
+            accumulate_rgb_strided(
+                rgb.as_raw(),
+                w,
+                h,
+                3,
+                step_y,
+                &x_map,
+                &mut sr,
+                &mut sg,
+                &mut sb,
+                &mut counts,
+            );
         }
         DynamicImage::ImageRgba8(rgba) => {
-            accumulate_rgb_chunks(rgba.as_raw(), w, h, 4, &x_bucket, &mut sums, &mut counts);
+            accumulate_rgb_strided(
+                rgba.as_raw(),
+                w,
+                h,
+                4,
+                step_y,
+                &x_map,
+                &mut sr,
+                &mut sg,
+                &mut sb,
+                &mut counts,
+            );
         }
         DynamicImage::ImageLuma8(gray) => {
             let raw = gray.as_raw();
-            for y in 0..h {
-                let row_off = ((y * 32) / h) * 32;
+            for y in (0..h).step_by(step_y) {
+                let row_off = ((y * 64) / h) * 64;
                 let row = &raw[y * w..(y + 1) * w];
-                for (x, &v) in row.iter().enumerate() {
-                    let cell = row_off + x_bucket[x];
-                    sums[cell] += v as f64;
+                for &(x, cx) in &x_map {
+                    let cell = row_off + cx;
+                    let v = row[x] as f64;
+                    sr[cell] += v;
+                    sg[cell] += v;
+                    sb[cell] += v;
                     counts[cell] += 1;
                 }
             }
         }
         _ => {
             let rgb = img.to_rgb8();
-            accumulate_rgb_chunks(rgb.as_raw(), w, h, 3, &x_bucket, &mut sums, &mut counts);
+            accumulate_rgb_strided(
+                rgb.as_raw(),
+                w,
+                h,
+                3,
+                step_y,
+                &x_map,
+                &mut sr,
+                &mut sg,
+                &mut sb,
+                &mut counts,
+            );
         }
     }
 
-    for ((dst, &sum), &cnt) in grid.iter_mut().zip(sums.iter()).zip(counts.iter()) {
+    let mut out = vec![0u8; 4096 * 3];
+    for (i, &cnt) in counts.iter().enumerate() {
         if cnt > 0 {
-            *dst = (sum / cnt as f64) as f32;
+            let inv = 1.0 / cnt as f64;
+            out[i * 3] = (sr[i] * inv).round().clamp(0.0, 255.0) as u8;
+            out[i * 3 + 1] = (sg[i] * inv).round().clamp(0.0, 255.0) as u8;
+            out[i * 3 + 2] = (sb[i] * inv).round().clamp(0.0, 255.0) as u8;
         }
     }
-    grid
+    image::RgbImage::from_raw(64, 64, out).unwrap_or_else(|| image::RgbImage::new(64, 64))
 }
 
-fn accumulate_rgb_chunks(
+#[allow(clippy::too_many_arguments)]
+fn accumulate_rgb_strided(
     raw: &[u8],
     w: usize,
     h: usize,
     channels: usize,
-    x_bucket: &[usize],
-    sums: &mut [f64; 1024],
-    counts: &mut [u32; 1024],
+    step_y: usize,
+    x_map: &[(usize, usize)],
+    sr: &mut [f64; 4096],
+    sg: &mut [f64; 4096],
+    sb: &mut [f64; 4096],
+    counts: &mut [u32; 4096],
 ) {
     let stride = w * channels;
-    for y in 0..h {
-        let row_off = ((y * 32) / h) * 32;
+    for y in (0..h).step_by(step_y) {
+        let row_off = ((y * 64) / h) * 64;
         let row = &raw[y * stride..(y + 1) * stride];
-        for (x, px) in row.chunks_exact(channels).enumerate() {
-            let luma = 0.299 * px[0] as f64 + 0.587 * px[1] as f64 + 0.114 * px[2] as f64;
-            let cell = row_off + x_bucket[x];
-            sums[cell] += luma;
+        for &(x, cx) in x_map {
+            let off = x * channels;
+            let cell = row_off + cx;
+            sr[cell] += row[off] as f64;
+            sg[cell] += row[off + 1] as f64;
+            sb[cell] += row[off + 2] as f64;
             counts[cell] += 1;
         }
     }
+}
+
+/// Box-averaged 32x32 luma grid; operates in O(1) directly over a pre-scaled 64x64 RGB buffer.
+fn downsample_to_32x32_luma(img: &DynamicImage) -> [f32; 1024] {
+    let tiny = downsample_to_64x64_rgb_image(img);
+    let raw = tiny.as_raw();
+    let mut grid = [0.0f32; 1024];
+    for gy in 0..32 {
+        for gx in 0..32 {
+            let mut sum = 0.0f32;
+            for dy in 0..2 {
+                let row = (gy * 2 + dy) * 64;
+                for dx in 0..2 {
+                    let off = (row + gx * 2 + dx) * 3;
+                    sum += 0.299 * raw[off] as f32
+                        + 0.587 * raw[off + 1] as f32
+                        + 0.114 * raw[off + 2] as f32;
+                }
+            }
+            grid[gy * 32 + gx] = sum * 0.25;
+        }
+    }
+    grid
 }
 
 fn block_average_grid(grid: &[f32; 1024], out_w: usize, out_h: usize, out: &mut [f32]) {

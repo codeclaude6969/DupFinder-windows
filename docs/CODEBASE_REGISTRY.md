@@ -13,7 +13,8 @@
 | `clearframe/src/hashing/perceptual.rs` | Single-pass 32×32 luma, h/v dHash + `OnceLock` DCT pHash, aspect guard & BK-Tree | Hashing |
 | `clearframe/src/hashing/vision_ai.rs` | Pure-Rust offline Vision AI (HOG edge descriptor, Vision-LSH, mirror check, chroma, palette) | Hashing |
 | `clearframe/src/hashing/hybrid.rs` | 5-signal Hybrid Model scoring (DCT pHash + H/V dHash + HOG + Luma + Color) | Hashing |
-| `clearframe/src/hashing/mod.rs` | Exact + 4-tree Hybrid AI coordinator, chunked progress & 1%–100% cached re-grouping | Hashing |
+| `clearframe/src/hashing/cluster.rs` | O(N log N) 4-BK-Tree multi-index candidate retrieval & cluster builder | Hashing |
+| `clearframe/src/hashing/mod.rs` | Exact + Hybrid AI coordinator, chunked progress & 1%–100% cached re-grouping | Hashing |
 | `clearframe/src/safety/mod.rs` | Pre-deletion revalidation, Recycle Bin checks, last-copy guard | Safety |
 | `clearframe/src/app/controller.rs` | Background scan threads, entry cache & filter state | Orchestration |
 | `clearframe/src/app/image_cache.rs` | UI-thread EXIF-aware cached thumbnail & preview loader (`image` crate) | Presentation |
@@ -27,5 +28,6 @@
 | `clearframe/ui/components/*.slint` | Reusable Slint controls (`titlebar`, `filter_bar`, `folder_panel`, `group_browser`, `inspector_pane`, `dialogs`) | Slint UI |
 | `clearframe/ui/app.slint` | Frameless root `AppWindow` shell (sidebar-free 2-pane workspace) | Slint UI |
 | `.github/workflows/rust-ci.yml` | Single unified Windows CI (`fmt`, `clippy`, `test`, `clearframe.exe`) & auto GitHub Release | CI/CD |
+| `docs/PERFORMANCE_BOTTLENECKS.md` | Bengali audit & step-by-step fix roadmap for scanning/UI performance bottlenecks | Docs |
 | `src/components/common/*` | Centralized simulator UI primitives (`Button`, `IconButton`, `SafeImage`, `SegmentedTabs`, `AlertCallout`) | UI Simulator |
 | `src/*` | Disposable React light-theme UI simulator | UI Simulator |
