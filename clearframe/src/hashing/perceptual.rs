@@ -242,7 +242,7 @@ pub fn hamming_distance(a: u64, b: u64) -> u8 {
 pub fn mirrored_horizontal_hashes(dhash: u64, v_dhash: u64, phash: u64) -> (u64, u64, u64) {
     let mir_d = (!dhash).swap_bytes().reverse_bits();
     let mir_v = v_dhash.swap_bytes().reverse_bits();
-    let mir_p = phash ^ 0xAAAA_AAAA_AAAA_AAAE;
+    let mir_p = phash ^ 0xAAAA_AAAA_AAAA_AAAA;
     (mir_d, mir_v, mir_p)
 }
 
