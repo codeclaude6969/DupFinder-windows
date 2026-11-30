@@ -1,0 +1,841 @@
+Run cargo clippy --all-targets --locked -- -D warnings
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded color_quant v1.1.0
+  Downloaded rustc-hash v2.1.3
+  Downloaded rustc_version v0.4.1
+  Downloaded scopeguard v1.2.0
+  Downloaded serde_core v1.0.229
+  Downloaded document-features v0.2.12
+  Downloaded equivalent v1.0.3
+  Downloaded scoped-tls-hkt v0.1.5
+  Downloaded serde_spanned v1.1.3
+  Downloaded simd-adler32 v0.3.10
+  Downloaded siphasher v1.0.4
+  Downloaded by_address v1.2.1
+  Downloaded rustversion v1.0.23
+  Downloaded semver v1.0.28
+  Downloaded simplecss v0.2.2
+  Downloaded smol_str v0.2.2
+  Downloaded snafu-derive v0.8.9
+  Downloaded spirv v0.4.0+sdk-1.4.341.0
+  Downloaded strum_macros v0.28.0
+  Downloaded sys-locale v0.3.2
+  Downloaded byteorder-lite v0.1.0
+  Downloaded cexpr v0.6.0
+  Downloaded cfg-if v1.0.5
+  Downloaded clru v0.6.3
+  Downloaded cursor-icon v1.2.0
+  Downloaded form_urlencoded v1.2.3
+  Downloaded glutin_egl_sys v0.7.1
+  Downloaded rustc-hash v1.1.0
+  Downloaded serde_derive v1.0.229
+  Downloaded slotmap v1.1.1
+  Downloaded snafu v0.8.9
+  Downloaded static_assertions v1.1.0
+  Downloaded strict-num v0.1.1
+  Downloaded synstructure v0.14.0
+  Downloaded thiserror-impl v2.0.21
+  Downloaded adler2 v2.0.1
+  Downloaded anstyle v1.0.14
+  Downloaded arrayref v0.3.9
+  Downloaded autocfg v1.5.1
+  Downloaded bit-set v0.10.0
+  Downloaded cfg_aliases v0.2.2
+  Downloaded const-field-offset v0.2.1
+  Downloaded const-field-offset-macro v0.2.1
+  Downloaded constant_time_eq v0.4.2
+  Downloaded countme v3.0.1
+  Downloaded critical-section v1.2.0
+  Downloaded crossbeam v0.8.5
+  Downloaded either v1.19.0
+  Downloaded fastrand v2.5.0
+  Downloaded filetime v0.2.30
+  Downloaded find-msvc-tools v0.1.15
+  Downloaded gif v0.14.2
+  Downloaded htmlparser v0.2.1
+  Downloaded i-slint-core-macros v1.19.0
+  Downloaded i-slint-renderer-software v1.19.0
+  Downloaded serde v1.0.229
+  Downloaded serde_json v1.0.154
+  Downloaded shlex v2.0.1
+  Downloaded slab v0.4.12
+  Downloaded slint v1.19.0
+  Downloaded slint-build v1.19.0
+  Downloaded smallvec v1.16.6
+  Downloaded smol_str v0.3.7
+  Downloaded strum v0.28.0
+  Downloaded text-size v1.1.1
+  Downloaded thiserror v2.0.21
+  Downloaded unicode-xid v0.2.6
+  Downloaded version_check v0.9.5
+  Downloaded accesskit v0.25.2
+  Downloaded accesskit_consumer v0.39.2
+  Downloaded accesskit_winit v0.34.2
+  Downloaded allocator-api2 v0.2.21
+  Downloaded annotate-snippets v0.12.18
+  Downloaded arboard v3.7.0
+  Downloaded arrayvec v0.7.8
+  Downloaded bit-vec v0.9.1
+  Downloaded bitflags v2.13.2
+  Downloaded bytemuck v1.25.2
+  Downloaded bytemuck_derive v1.12.1
+  Downloaded clang-sys v1.9.1
+  Downloaded clipboard-win v5.4.3
+  Downloaded convert_case v0.10.0
+  Downloaded cpufeatures v0.3.1
+  Downloaded crc32fast v1.5.5
+  Downloaded crossbeam-deque v0.8.8
+  Downloaded displaydoc v0.2.7
+  Downloaded dpi v0.1.2
+  Downloaded error-code v3.4.0
+  Downloaded field-offset v0.3.6
+  Downloaded float-cmp v0.9.0
+  Downloaded foldhash v0.2.0
+  Downloaded font-types v0.12.7
+  Downloaded getrandom v0.4.3
+  Downloaded glob v0.3.4
+  Downloaded glutin-winit v0.5.0
+  Downloaded half v2.7.1
+  Downloaded heck v0.5.0
+  Downloaded skia-bindings v0.157.0
+  Downloaded skrifa v0.44.0
+  Downloaded softbuffer v0.4.8
+  Downloaded spin_on v0.1.1
+  Downloaded swash v0.2.10
+  Downloaded syn v2.0.119
+  Downloaded syn v3.0.10
+  Downloaded tar v0.4.46
+  Downloaded tempfile v3.27.0
+  Downloaded tiny-skia v0.12.0
+  Downloaded typed-index-collections v3.5.0
+  Downloaded unicode-linebreak v0.1.5
+  Downloaded unicode-vo v0.1.0
+  Downloaded unty v0.0.4
+  Downloaded url v2.5.9
+  Downloaded usvg v0.49.0
+  Downloaded wgpu-core-deps-windows-linux-android v30.0.2
+  Downloaded windows-interface v0.59.3
+  Downloaded windows-result v0.4.1
+  Downloaded windows-strings v0.5.1
+  Downloaded accesskit_windows v0.35.2
+  Downloaded base64 v0.23.1
+  Downloaded bincode v2.0.1
+  Downloaded borsh v1.8.1
+  Downloaded bytes v1.12.2
+  Downloaded cc v1.11.3
+  Downloaded codespan-reporting v0.13.1
+  Downloaded crossbeam-channel v0.5.17
+  Downloaded crossbeam-epoch v0.9.21
+  Downloaded crossbeam-queue v0.3.14
+  Downloaded derive_more v2.1.1
+  Downloaded derive_more-impl v2.1.1
+  Downloaded euclid v0.22.14
+  Downloaded fdeflate v0.3.7
+  Downloaded fontdb v0.24.0
+  Downloaded fontique v0.12.0
+  Downloaded glow v0.18.0
+  Downloaded glutin_wgl_sys v0.6.1
+  Downloaded hashbrown v0.16.1
+  Downloaded i-slint-backend-selector v1.19.0
+  Downloaded i-slint-backend-winit v1.19.0
+  Downloaded i-slint-renderer-skia v1.19.0
+  Downloaded icu_locale_fallback_data v2.4.0
+  Downloaded natord v1.0.9
+  Downloaded potential_utf v0.1.6
+  Downloaded skia-safe v0.157.0
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded svgtypes v0.16.2
+  Downloaded tracing-attributes v0.1.31
+  Downloaded vtable-macro v0.5.1
+  Downloaded wgpu-naga-bridge v30.0.2
+  Downloaded windows-link v0.2.1
+  Downloaded aho-corasick v1.1.5
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded data-url v0.3.2
+  Downloaded i-slint-backend-testing v1.19.0
+  Downloaded icu_locale_fallback v2.4.0
+  Downloaded parley_emoji v0.12.0
+  Downloaded unicode-ident v1.0.27
+  Downloaded windows-numerics v0.3.1
+  Downloaded gl_generator v0.14.0
+  Downloaded gpu-allocator v0.28.0
+  Downloaded naga-types v30.0.2
+  Downloaded tinystr v0.8.5
+  Downloaded utf_types v1.0.0
+  Downloaded zeno v0.3.3
+  Downloaded icu_plurals_data v2.4.0
+  Downloaded utf8_iter v1.1.0
+  Downloaded windows-targets v0.52.6
+  Downloaded icu_decimal v2.4.0
+  Downloaded profiling v1.0.18
+  Downloaded unicase v2.10.0
+  Downloaded windows-implement v0.60.2
+  Downloaded glutin v0.32.3
+  Downloaded memoffset v0.9.1
+  Downloaded percent-encoding v2.3.2
+  Downloaded blake3 v1.8.7
+  Downloaded fixed_decimal v0.7.3
+  Downloaded icu_decimal_data v2.4.0
+  Downloaded quick-error v2.0.1
+  Downloaded unicode-script v0.5.9
+  Downloaded windows-collections v0.3.2
+  Downloaded zerofrom v0.1.8
+  Downloaded parlance v0.1.1
+  Downloaded rfd v0.15.4
+  Downloaded icu_collections v2.4.0
+  Downloaded icu_locale_core v2.4.0
+  Downloaded ordered-float v5.5.1
+  Downloaded jobserver v0.1.35
+  Downloaded lyon_path v1.0.19
+  Downloaded num-traits v0.2.19
+  Downloaded once_cell v1.21.4
+  Downloaded parking_lot v0.12.5
+  Downloaded parking_lot_core v0.9.12
+  Downloaded parley_data v0.12.0
+  Downloaded pico-args v0.5.0
+  Downloaded slint-macros v1.19.0
+  Downloaded tiny-skia-path v0.12.0
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded windows-future v0.3.2
+  Downloaded windows-threading v0.2.1
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded zerovec-derive v0.11.7
+  Downloaded bindgen v0.73.2
+  Downloaded chrono v0.4.45
+  Downloaded hashbrown v0.14.5
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded icu_provider v2.4.0
+  Downloaded litrs v1.0.1
+  Downloaded lyon_algorithms v1.0.22
+  Downloaded miniz_oxide v0.9.1
+  Downloaded nom v7.1.3
+  Downloaded num_enum v0.7.6
+  Downloaded num_enum_derive v0.7.6
+  Downloaded parley_engine v0.12.0
+  Downloaded pin-project-internal v1.2.0
+  Downloaded pin-utils v0.1.1
+  Downloaded pkg-config v0.3.34
+  Downloaded toml_parser v1.1.6+spec-1.1.0
+  Downloaded toml_writer v1.2.0+spec-1.1.0
+  Downloaded tracing-core v0.1.36
+  Downloaded unicode-bidi v0.3.18
+  Downloaded vtable v0.5.1
+  Downloaded webbrowser v1.2.7
+  Downloaded weezl v0.1.12
+  Downloaded windows-core v0.62.2
+  Downloaded writeable v0.6.4
+  Downloaded yazi v0.2.2
+  Downloaded yoke-derive v0.8.4
+  Downloaded zune-core v0.5.3
+  Downloaded flate2 v1.1.11
+  Downloaded harfrust v0.12.0
+  Downloaded hashbrown v0.17.1
+  Downloaded icu_plurals v2.4.0
+  Downloaded idna v1.1.0
+  Downloaded indexmap v2.14.2
+  Downloaded libm v0.2.16
+  Downloaded lock_api v0.4.14
+  Downloaded muda v0.21.2
+  Downloaded parley v0.12.0
+  Downloaded pin-project v1.2.0
+  Downloaded pin-project-lite v0.2.18
+  Downloaded pin-weak v1.1.0
+  Downloaded proc-macro2 v1.0.107
+  Downloaded regex v1.13.2
+  Downloaded renderdoc-sys v1.1.0
+  Downloaded tinyvec v1.13.3
+  Downloaded toml_edit v0.25.20+spec-1.1.0
+  Downloaded uuid v1.29.3
+  Downloaded xml-rs v0.8.29
+  Downloaded xmlwriter v0.1.0
+  Downloaded zmij v1.0.23
+  Downloaded i-slint-common v1.19.0
+  Downloaded idna_adapter v1.2.2
+  Downloaded log v0.4.35
+  Downloaded polycool v0.4.0
+  Downloaded presser v0.3.1
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded taffy v0.15.1
+  Downloaded toml v1.2.2+spec-1.1.0
+  Downloaded yoke v0.8.4
+  Downloaded zerotrie v0.2.5
+  Downloaded ash v0.38.0+1.3.281
+  Downloaded icu_properties v2.4.0
+  Downloaded imagesize v0.15.0
+  Downloaded itoa v1.0.19
+  Downloaded lazy_static v1.5.1
+  Downloaded litemap v0.8.3
+  Downloaded lyon_extra v1.1.0
+  Downloaded prettyplease v0.3.0
+  Downloaded range-alloc v0.1.5
+  Downloaded raw-window-handle v0.6.2
+  Downloaded rowan v0.17.0
+  Downloaded unicode-segmentation v1.13.3
+  Downloaded imgref v1.12.3
+  Downloaded jwalk v0.8.1
+  Downloaded libloading v0.8.9
+  Downloaded linebender_resource_handle v0.1.1
+  Downloaded quote v1.0.47
+  Downloaded rspolib v0.1.2
+  Downloaded zerovec v0.11.9
+  Downloaded zune-jpeg v0.5.15
+  Downloaded lyon_geom v1.0.20
+  Downloaded memmap2 v0.9.12
+  Downloaded miniz_oxide v0.8.9
+  Downloaded resvg v0.49.0
+  Downloaded wgpu-types v30.0.2
+  Downloaded icu_properties_data v2.4.0
+  Downloaded zerocopy-derive v0.8.64
+  Downloaded png v0.18.1
+  Downloaded rayon v1.12.0
+  Downloaded roxmltree v0.21.2
+  Downloaded winnow v1.0.5
+  Downloaded image-webp v0.2.4
+  Downloaded minimal-lexical v0.2.1
+  Downloaded rayon-core v1.13.0
+  Downloaded unicode-width v0.2.3
+  Downloaded wgpu v30.0.2
+  Downloaded zlib-rs v0.6.8
+  Downloaded rgb v0.8.53
+  Downloaded keyboard-types v0.8.3
+  Downloaded memchr v2.8.3
+  Downloaded portable-atomic v1.15.0
+  Downloaded pulldown-cmark v0.13.6
+  Downloaded itertools v0.15.0
+  Downloaded moxcms v0.8.1
+  Downloaded i-slint-core v1.19.0
+  Downloaded kurbo v0.13.1
+  Downloaded zerocopy v0.8.64
+  Downloaded icu_normalizer v2.4.0
+  Downloaded wgpu-core v30.0.2
+  Downloaded image v0.25.10
+  Downloaded khronos_api v3.1.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded wgpu-hal v30.0.2
+  Downloaded tracing v0.1.44
+  Downloaded regex-automata v0.4.19
+  Downloaded winit v0.30.13
+  Downloaded read-fonts v0.41.0
+  Downloaded i-slint-compiler v1.19.0
+  Downloaded windows_x86_64_msvc v0.52.6
+  Downloaded pxfm v0.1.30
+  Downloaded naga v30.0.2
+  Downloaded libc v0.2.191
+  Downloaded windows-sys v0.52.0
+  Downloaded windows-sys v0.59.0
+  Downloaded windows-sys v0.61.2
+  Downloaded icu_segmenter_data v2.4.0
+  Downloaded icu_segmenter v2.4.0
+  Downloaded windows v0.62.2
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling autocfg v1.5.1
+   Compiling libm v0.2.16
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling synstructure v0.14.0
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling bytemuck_derive v1.12.1
+   Compiling num-traits v0.2.19
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling crc32fast v1.5.5
+   Compiling version_check v0.9.5
+    Checking stable_deref_trait v1.2.1
+    Checking zerofrom v0.1.8
+    Checking yoke v0.8.4
+    Checking windows-link v0.2.1
+   Compiling icu_properties_data v2.4.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+    Checking zerovec v0.11.9
+    Checking writeable v0.6.4
+   Compiling bytemuck v1.25.2
+    Checking smallvec v1.16.6
+    Checking tinystr v0.8.5
+   Compiling portable-atomic v1.15.0
+    Checking litemap v0.8.3
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking zerotrie v0.2.5
+   Compiling memchr v2.8.3
+   Compiling icu_decimal_data v2.4.0
+    Checking bitflags v2.13.2
+    Checking critical-section v1.2.0
+   Compiling simd-adler32 v0.3.10
+   Compiling arrayvec v0.7.8
+    Checking icu_provider v2.4.0
+   Compiling unicode-segmentation v1.13.3
+   Compiling adler2 v2.0.1
+   Compiling once_cell v1.21.4
+   Compiling convert_case v0.10.0
+   Compiling font-types v0.12.7
+   Compiling memoffset v0.9.1
+   Compiling pulldown-cmark v0.13.6
+   Compiling cfg-if v1.0.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling unicode-xid v0.2.6
+    Checking utf_types v1.0.0
+   Compiling foldhash v0.2.0
+   Compiling hashbrown v0.17.1
+    Checking utf8_iter v1.1.0
+   Compiling derive_more-impl v2.1.1
+   Compiling read-fonts v0.41.0
+   Compiling miniz_oxide v0.9.1
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling heck v0.5.0
+    Checking windows-core v0.62.2
+   Compiling flate2 v1.1.11
+    Checking icu_collections v2.4.0
+   Compiling slotmap v1.1.1
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_core v1.0.229
+   Compiling float-cmp v0.9.0
+   Compiling crossbeam-deque v0.8.8
+   Compiling log v0.4.35
+   Compiling strict-num v0.1.1
+   Compiling miniz_oxide v0.8.9
+   Compiling polycool v0.4.0
+   Compiling fdeflate v0.3.7
+   Compiling arrayref v0.3.9
+   Compiling zmij v1.0.23
+   Compiling tiny-skia-path v0.12.0
+   Compiling png v0.18.1
+   Compiling kurbo v0.13.1
+   Compiling skrifa v0.44.0
+   Compiling euclid v0.22.14
+   Compiling windows-threading v0.2.1
+   Compiling serde_json v1.0.154
+   Compiling tinyvec v1.13.3
+   Compiling siphasher v1.0.4
+   Compiling byteorder-lite v0.1.0
+   Compiling zune-core v0.5.3
+   Compiling zune-jpeg v0.5.15
+   Compiling svgtypes v0.16.2
+   Compiling fontdb v0.24.0
+    Checking windows-future v0.3.2
+    Checking icu_properties v2.4.0
+   Compiling simplecss v0.2.2
+   Compiling harfrust v0.12.0
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling strum_macros v0.28.0
+   Compiling roxmltree v0.21.2
+   Compiling unicode-vo v0.1.0
+   Compiling imagesize v0.15.0
+   Compiling unicode-script v0.5.9
+   Compiling pico-args v0.5.0
+   Compiling data-url v0.3.2
+   Compiling base64 v0.23.1
+   Compiling color_quant v1.1.0
+   Compiling xmlwriter v0.1.0
+   Compiling weezl v0.1.12
+   Compiling unicode-bidi v0.3.18
+   Compiling rayon-core v1.13.0
+   Compiling quick-error v2.0.1
+   Compiling itoa v1.0.19
+   Compiling image-webp v0.2.4
+   Compiling usvg v0.49.0
+   Compiling gif v0.14.2
+   Compiling icu_locale_fallback v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking windows v0.62.2
+   Compiling tiny-skia v0.12.0
+   Compiling fixed_decimal v0.7.3
+   Compiling rgb v0.8.53
+   Compiling parlance v0.1.1
+   Compiling semver v1.0.28
+   Compiling winnow v1.0.5
+   Compiling equivalent v1.0.3
+   Compiling windows_x86_64_msvc v0.52.6
+   Compiling linebender_resource_handle v0.1.1
+   Compiling cfg_aliases v0.2.2
+   Compiling unicase v2.10.0
+   Compiling memmap2 v0.9.12
+   Compiling fontique v0.12.0
+   Compiling indexmap v2.14.2
+   Compiling toml_parser v1.1.6+spec-1.1.0
+   Compiling rustc_version v0.4.1
+   Compiling resvg v0.49.0
+   Compiling icu_decimal v2.4.0
+   Compiling derive_more v2.1.1
+   Compiling icu_segmenter_data v2.4.0
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling htmlparser v0.2.1
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling i-slint-common v1.19.0
+   Compiling toml_edit v0.25.20+spec-1.1.0
+   Compiling field-offset v0.3.6
+    Checking uuid v1.29.3
+   Compiling thiserror v2.0.21
+   Compiling rustversion v1.0.23
+    Checking accesskit v0.25.2
+    Checking windows-targets v0.52.6
+   Compiling idna_adapter v1.2.2
+   Compiling proc-macro-crate v3.5.0
+    Checking lyon_geom v1.0.20
+   Compiling snafu-derive v0.8.9
+   Compiling pxfm v0.1.30
+   Compiling rspolib v0.1.2
+   Compiling serde v1.0.229
+   Compiling either v1.19.0
+   Compiling percent-encoding v2.3.2
+   Compiling unicode-width v0.2.3
+   Compiling form_urlencoded v1.2.3
+   Compiling moxcms v0.8.1
+   Compiling snafu v0.8.9
+   Compiling lyon_path v1.0.19
+   Compiling num_enum_derive v0.7.6
+    Checking icu_segmenter v2.4.0
+   Compiling idna v1.1.0
+    Checking parley_data v0.12.0
+    Checking windows-sys v0.61.2
+   Compiling serde_derive v1.0.229
+   Compiling const-field-offset-macro v0.2.1
+   Compiling zeno v0.3.3
+   Compiling countme v3.0.1
+    Checking allocator-api2 v0.2.21
+    Checking raw-window-handle v0.6.2
+   Compiling rustc-hash v1.1.0
+   Compiling unicode-linebreak v0.1.5
+   Compiling i-slint-compiler v1.19.0
+   Compiling yazi v0.2.2
+   Compiling anstyle v1.0.14
+    Checking pin-project-lite v0.2.18
+   Compiling hashbrown v0.14.5
+   Compiling natord v1.0.9
+   Compiling text-size v1.1.1
+    Checking tracing-core v0.1.36
+    Checking parley_emoji v0.12.0
+   Compiling lazy_static v1.5.1
+    Checking hashbrown v0.16.1
+    Checking parley_engine v0.12.0
+    Checking tracing v0.1.44
+   Compiling rowan v0.17.0
+   Compiling annotate-snippets v0.12.18
+   Compiling swash v0.2.10
+    Checking const-field-offset v0.2.1
+   Compiling num_enum v0.7.6
+   Compiling lyon_extra v1.1.0
+   Compiling url v2.5.9
+   Compiling image v0.25.10
+   Compiling rayon v1.12.0
+   Compiling itertools v0.15.0
+   Compiling winit v0.30.13
+    Checking crossbeam-channel v0.5.17
+   Compiling strum v0.28.0
+   Compiling pin-project-internal v1.2.0
+   Compiling vtable-macro v0.5.1
+   Compiling pin-utils v0.1.1
+   Compiling typed-index-collections v3.5.0
+   Compiling by_address v1.2.1
+    Checking dpi v0.1.2
+   Compiling smol_str v0.3.7
+   Compiling spin_on v0.1.1
+    Checking vtable v0.5.1
+    Checking pin-project v1.2.0
+    Checking parley v0.12.0
+    Checking clru v0.6.3
+    Checking lyon_algorithms v1.0.22
+    Checking windows-sys v0.52.0
+    Checking accesskit_consumer v0.39.2
+    Checking taffy v0.15.1
+   Compiling i-slint-core-macros v1.19.0
+    Checking chrono v0.4.45
+    Checking sys-locale v0.3.2
+    Checking error-code v3.4.0
+    Checking slab v0.4.12
+    Checking smol_str v0.2.2
+   Compiling muda v0.21.2
+    Checking static_assertions v1.1.0
+    Checking scopeguard v1.2.0
+    Checking cursor-icon v1.2.0
+    Checking pin-weak v1.1.0
+    Checking i-slint-core v1.19.0
+    Checking accesskit_windows v0.35.2
+    Checking clipboard-win v5.4.3
+   Compiling i-slint-backend-winit v1.19.0
+    Checking keyboard-types v0.8.3
+   Compiling find-msvc-tools v0.1.15
+   Compiling shlex v2.0.1
+   Compiling cc v1.11.3
+    Checking webbrowser v1.2.7
+    Checking arboard v3.7.0
+    Checking accesskit_winit v0.34.2
+    Checking i-slint-renderer-software v1.19.0
+    Checking softbuffer v0.4.8
+   Compiling i-slint-backend-selector v1.19.0
+    Checking imgref v1.12.3
+    Checking scoped-tls-hkt v0.1.5
+   Compiling blake3 v1.8.7
+   Compiling slint-build v1.19.0
+    Checking crossbeam-queue v0.3.14
+   Compiling rfd v0.15.4
+    Checking crossbeam v0.8.5
+   Compiling slint-macros v1.19.0
+   Compiling duplicate-finder v0.1.0-alpha.1 (D:\a\DupFinder\DupFinder\duplicate-finder)
+    Checking windows-sys v0.59.0
+    Checking cpufeatures v0.3.1
+   Compiling getrandom v0.4.3
+    Checking constant_time_eq v0.4.2
+    Checking slint v1.19.0
+    Checking jwalk v0.8.1
+    Checking fastrand v2.5.0
+    Checking tempfile v3.27.0
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\button.slint:58:18
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1:  58 |         padding: root.has-focus ? 2px : 0px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\inputs.slint:173:26
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1: 173 |                 padding: 2px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                          ^^^^
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\inputs.slint:54:26
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1:  54 |                 padding: 2px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                          ^^^^
+error[E0432]: unresolved import `windows_sys::Win32::Storage::FileSystem::CreateFileW`
+   --> src\platform\windows.rs:129:9
+    |
+129 |         CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    |         ^^^^^^^^^^^ no `CreateFileW` in `Win32::Storage::FileSystem`
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+  --> src\ui\cleanup.rs:17:27
+   |
+17 |         let weak = window.as_weak();
+   |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+   |
+   = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+   |
+ 1 + use slint::ComponentHandle;
+   |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+  --> src\ui\cleanup.rs:30:27
+   |
+30 |         let weak = window.as_weak();
+   |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+   |
+   = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+   |
+ 1 + use slint::ComponentHandle;
+   |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+  --> src\ui\cleanup.rs:95:27
+   |
+95 |         let weak = window.as_weak();
+   |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+   |
+   = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+   |
+ 1 + use slint::ComponentHandle;
+   |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\cleanup.rs:107:27
+    |
+107 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\cleanup.rs:178:27
+    |
+178 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no associated function or constant named `get` found for struct `ui::slint_generatedMainWindow::Theme<'a>` in the current scope
+   --> src\ui\settings.rs:17:12
+    |
+ 17 |     Theme::get(window).set_mode(state.theme_mode.to_ui_index());
+    |            ^^^ associated function or constant not found in `ui::slint_generatedMainWindow::Theme<'_>`
+    |
+   ::: D:\a\DupFinder\DupFinder\duplicate-finder\target\debug\build\duplicate-finder/c54def5963292c87\out\main.rs:810:6
+    |
+810 |      pub struct r#Theme < 'a > (:: core :: pin :: Pin < sp :: Rc < InnerTheme >> , :: core :: marker :: PhantomData < & 'a InnerThe...
+    |      ------------------------- associated function or constant `get` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `Global` which provides `get` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::Global;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+  --> src\ui\settings.rs:79:27
+   |
+79 |         let weak = window.as_weak();
+   |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+   |
+   = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+   |
+ 1 + use slint::ComponentHandle;
+   |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\settings.rs:107:27
+    |
+107 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\settings.rs:135:27
+    |
+135 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\settings.rs:149:27
+    |
+149 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\settings.rs:176:27
+    |
+176 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\settings.rs:188:27
+    |
+188 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0599]: no method named `as_weak` found for reference `&ui::slint_generatedMainWindow::MainWindow` in the current scope
+   --> src\ui\settings.rs:197:27
+    |
+197 |         let weak = window.as_weak();
+    |                           ^^^^^^^ method not found in `&ui::slint_generatedMainWindow::MainWindow`
+    |
+    = help: items from traits can only be used if the trait is in scope
+help: trait `ComponentHandle` which provides `as_weak` is implemented but not in scope; perhaps you want to import it
+    |
+  1 + use slint::ComponentHandle;
+    |
+
+error[E0277]: `std::rc::Rc<std::cell::RefCell<app::state::AppState>>` cannot be sent between threads safely
+    --> src\ui\mod.rs:183:63
+     |
+ 183 |                           let _ = slint::invoke_from_event_loop(move || {
+     |                                   ----------------------------- ^------
+     |                                   |                             |
+     |  _________________________________|_____________________________within this `{closure@src\ui\mod.rs:183:63: 183:70}`
+     | |                                 |
+     | |                                 required by a bound introduced by this call
+ 184 | |                             let Some(win) = worker_weak.upgrade() else {
+ 185 | |                                 return;
+ 186 | |                             };
+...    |
+ 193 | |                             win.set_failure_message(msg.into());
+ 194 | |                         });
+     | |_________________________^ `std::rc::Rc<std::cell::RefCell<app::state::AppState>>` cannot be sent between threads safely
+     |
+     = help: within `{closure@src\ui\mod.rs:183:63: 183:70}`, the trait `std::marker::Send` is not implemented for `std::rc::Rc<std::cell::RefCell<app::state::AppState>>`
+note: required because `worker_state` is used within this closure
+    --> src\ui\mod.rs:189:38
+     |
+ 189 | ...                   &mut worker_state.borrow_mut(),
+     |                            ^^^^^^^^^^^^
+note: required by a bound in `slint::invoke_from_event_loop`
+    --> C:\Users\runneradmin\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\i-slint-core-1.19.0\api.rs:1302:53
+     |
+1302 | pub fn invoke_from_event_loop(func: impl FnOnce() + Send + 'static) -> Result<(), EventLoopError> {
+     |                                                     ^^^^ required by this bound in `invoke_from_event_loop`
+
+Some errors have detailed explanations: E0277, E0432, E0599.
+For more information about an error, try `rustc --explain E0277`.
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\button.slint:58:18
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1:  58 |         padding: root.has-focus ? 2px : 0px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\inputs.slint:173:26
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1: 173 |                 padding: 2px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                          ^^^^
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\inputs.slint:54:26
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1:  54 |                 padding: 2px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                          ^^^^
+error: could not compile `duplicate-finder` (lib) due to 15 previous errors
+warning: build failed, waiting for other jobs to finish...
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\button.slint:58:18
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1:  58 |         padding: root.has-focus ? 2px : 0px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\inputs.slint:173:26
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1: 173 |                 padding: 2px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                          ^^^^
+warning: duplicate-finder@0.1.0-alpha.1: padding only has effect on layout elements
+warning: duplicate-finder@0.1.0-alpha.1:    --> D:\a\DupFinder\DupFinder\duplicate-finder\src\ui\components\inputs.slint:54:26
+warning: duplicate-finder@0.1.0-alpha.1:     |
+warning: duplicate-finder@0.1.0-alpha.1:  54 |                 padding: 2px;
+warning: duplicate-finder@0.1.0-alpha.1:     |                          ^^^^
+error: could not compile `duplicate-finder` (lib test) due to 15 previous errors
+Error: Process completed with exit code 1.

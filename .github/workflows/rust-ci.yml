@@ -1,18 +1,12 @@
-name: Rust + Slint CI (Windows)
+name: Windows CI & Auto Release
 
 on:
   push:
     branches:
       - main
       - master
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "build.rs"
-      - "assets/**"
-      - "rust/**"
-      - "ui/**"
-      - ".github/workflows/rust-ci.yml"
+    tags:
+      - "v*"
   pull_request:
     paths:
       - "Cargo.toml"
@@ -24,12 +18,19 @@ on:
       - ".github/workflows/rust-ci.yml"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build-and-test:
-    name: Build & Test (Windows x64)
+  windows-build-and-release:
+    name: Build, Test & Release (Windows x64)
     runs-on: windows-latest
 
     steps:
@@ -58,7 +59,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: Run Clippy lints
-        run: cargo clippy --all-targets
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Run unit and integration tests
         run: cargo test --verbose
@@ -75,10 +76,44 @@ jobs:
             throw "Expected binary target/release/clearframe.exe was not produced"
           }
 
-      - name: Upload Windows binary artifact
+      - name: Read authoritative version and package Windows zip
+        id: package
+        shell: pwsh
+        run: |
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $pkg = $meta.packages | Where-Object { $_.name -eq "clearframe" } | Select-Object -First 1
+          if (-not $pkg) { throw "Package 'clearframe' not found in Cargo.toml" }
+          $ver = $pkg.version
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$ver") {
+            throw "Git tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version v$ver"
+          }
+          $distDir = "dist-release"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+          Copy-Item "target/release/clearframe.exe" "$distDir/clearframe.exe"
+          $zipName = "clearframe-v$ver-windows-x64.zip"
+          Compress-Archive -Path "$distDir/clearframe.exe" -DestinationPath $zipName -Force
+          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii
+          "app_version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: clearframe-windows-x64
-          path: target/release/clearframe.exe
+          name: ${{ steps.package.outputs.zip_name }}
+          path: |
+            ${{ steps.package.outputs.zip_name }}
+            SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release on build success
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.package.outputs.app_version }}
+          name: ClearFrame v${{ steps.package.outputs.app_version }}
+          files: |
+            ${{ steps.package.outputs.zip_name }}
+            SHA256SUMS.txt
+          generate_release_notes: true

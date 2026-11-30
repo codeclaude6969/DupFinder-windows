@@ -26,7 +26,6 @@
 | `ui/components/settings_modal.slint` | Unified Settings popup modal (Detection Engine, Offline Vision AI, 1–100%, Safety Guards) | Slint UI |
 | `ui/components/*.slint` | Reusable Slint controls (`titlebar`, `filter_bar`, `folder_panel`, `group_browser`, `inspector_pane`, `dialogs`) | Slint UI |
 | `ui/app.slint` | Frameless root `AppWindow` shell (sidebar-free 2-pane workspace) | Slint UI |
-| `.github/workflows/rust-ci.yml` | Windows CI build, fmt, clippy, test & artifact upload | CI/CD |
-| `.github/workflows/release.yml` | Tagged Windows release packaging reading `Cargo.toml` version | CI/CD |
+| `.github/workflows/rust-ci.yml` | Single unified Windows CI (`fmt`, `clippy`, `test`, `clearframe.exe`) & auto GitHub Release | CI/CD |
 | `src/components/common/*` | Centralized simulator UI primitives (`Button`, `IconButton`, `SafeImage`, `SegmentedTabs`, `AlertCallout`) | UI Simulator |
 | `src/*` | Disposable React light-theme UI simulator | UI Simulator |
