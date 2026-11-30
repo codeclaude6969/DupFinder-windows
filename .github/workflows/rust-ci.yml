@@ -1,9 +1,6 @@
 name: Windows CI & Auto Release
 
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
+on: [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: write
@@ -24,6 +21,25 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Locate Rust project root (Cargo.toml)
+        id: locate
+        shell: pwsh
+        run: |
+          if (Test-Path "Cargo.toml") {
+            $dir = "."
+          } else {
+            $found = Get-ChildItem -Filter "Cargo.toml" -Recurse -Depth 2 | Select-Object -First 1
+            if (-not $found) {
+              throw "Cargo.toml not found at repository root or within 2 directory levels"
+            }
+            $dir = Resolve-Path -Relative $found.Directory.FullName
+          }
+          Write-Host "Using Rust project directory: $dir"
+          if (-not (Test-Path "$dir/build.rs")) { throw "Missing $dir/build.rs" }
+          if (-not (Test-Path "$dir/ui/app.slint")) { throw "Missing $dir/ui/app.slint" }
+          if (-not (Test-Path "$dir/rust/src/main.rs")) { throw "Missing $dir/rust/src/main.rs" }
+          "project_dir=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -33,25 +49,22 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: clearframe-windows
-
-      - name: Verify Slint UI & Rust source paths exist
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "Cargo.toml")) { throw "Missing Cargo.toml at repo root" }
-          if (-not (Test-Path "build.rs")) { throw "Missing build.rs at repo root" }
-          if (-not (Test-Path "ui/app.slint")) { throw "Missing ui/app.slint" }
-          if (-not (Test-Path "rust/src/main.rs")) { throw "Missing rust/src/main.rs" }
+          workspaces: ${{ steps.locate.outputs.project_dir }}
 
       - name: Check Rust formatting
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo fmt --all -- --check
 
       - name: Run Clippy lints
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Run unit and integration tests
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo test --verbose
 
       - name: Build release binary (clearframe.exe)
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         shell: pwsh
         run: |
           if (Test-Path "Cargo.lock") {
@@ -65,6 +78,7 @@ jobs:
 
       - name: Read authoritative version and package Windows zip
         id: package
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         shell: pwsh
         run: |
           $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
@@ -89,8 +103,8 @@ jobs:
         with:
           name: ${{ steps.package.outputs.zip_name }}
           path: |
-            ${{ steps.package.outputs.zip_name }}
-            SHA256SUMS.txt
+            ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
+            ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
 
@@ -101,7 +115,7 @@ jobs:
           tag_name: v${{ steps.package.outputs.app_version }}
           name: ClearFrame v${{ steps.package.outputs.app_version }}
           files: |
-            ${{ steps.package.outputs.zip_name }}
-            SHA256SUMS.txt
+            ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
+            ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
           generate_release_notes: true
-          make_latest: true
+          make_latest: "true"
