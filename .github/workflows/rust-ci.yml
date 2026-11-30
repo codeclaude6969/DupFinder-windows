@@ -1,6 +1,13 @@
 name: Windows CI & Auto Release
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -21,23 +28,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate Rust project root (Cargo.toml)
+      - name: Locate Rust project directory (rust/ or root)
         id: locate
         shell: pwsh
         run: |
-          if (Test-Path "Cargo.toml") {
+          if (Test-Path "rust/Cargo.toml") {
+            $dir = "rust"
+          } elseif (Test-Path "Cargo.toml") {
             $dir = "."
           } else {
-            $found = Get-ChildItem -Filter "Cargo.toml" -Recurse -Depth 2 | Select-Object -First 1
+            $matches = Get-ChildItem -Filter "Cargo.toml" -Recurse -Depth 3 | Where-Object { $_.FullName -notmatch '[\\/](target|node_modules)[\\/]' }
+            $pkgMatch = $matches | Where-Object { (Get-Content $_.FullName -Raw) -match 'name\s*=\s*"clearframe"' } | Select-Object -First 1
+            $found = if ($pkgMatch) { $pkgMatch } else { $matches | Select-Object -First 1 }
             if (-not $found) {
-              throw "Cargo.toml not found at repository root or within 2 directory levels"
+              throw "Cargo.toml not found in rust/, root, or subfolders"
             }
-            $dir = Resolve-Path -Relative $found.Directory.FullName
+            $rootPath = (Get-Location).Path.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+            $dirPath = $found.Directory.FullName.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+            $dir = ([System.Uri]$rootPath).MakeRelativeUri([System.Uri]$dirPath).ToString().TrimEnd('/')
+            if ([string]::IsNullOrWhiteSpace($dir)) { $dir = "." }
           }
-          Write-Host "Using Rust project directory: $dir"
+          Write-Host "Detected Rust project directory: $dir"
           if (-not (Test-Path "$dir/build.rs")) { throw "Missing $dir/build.rs" }
           if (-not (Test-Path "$dir/ui/app.slint")) { throw "Missing $dir/ui/app.slint" }
-          if (-not (Test-Path "$dir/rust/src/main.rs")) { throw "Missing $dir/rust/src/main.rs" }
+          if (-not ((Test-Path "$dir/src/main.rs") -or (Test-Path "$dir/rust/src/main.rs"))) {
+            throw "Missing $dir/src/main.rs"
+          }
           "project_dir=$dir" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Install Rust stable toolchain
@@ -109,7 +125,7 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub Release on build success
-        if: github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.package.outputs.app_version }}

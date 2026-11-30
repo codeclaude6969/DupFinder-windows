@@ -7,7 +7,7 @@ export interface SourceFileEntry {
 
 export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   {
-    path: 'ui/theme/tokens.slint',
+    path: 'rust/ui/theme/tokens.slint',
     role: 'Shared Light Theme tokens (surface, hairline border, ink & semantic palette)',
     language: 'slint',
     code: `export global Theme {
@@ -25,7 +25,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'ui/app.slint',
+    path: 'rust/ui/app.slint',
     role: 'Sidebar-free 2-pane AppWindow with CustomTitleBar, Drag & Drop overlay & modals',
     language: 'slint',
     code: `export component AppWindow inherits Window {
@@ -45,7 +45,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'ui/components/folders_modal.slint',
+    path: 'rust/ui/components/folders_modal.slint',
     role: 'Dedicated Folders popup modal with drag & drop support and directory toggles',
     language: 'slint',
     code: `export component FolderModal inherits Rectangle {
@@ -60,7 +60,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'ui/components/settings_modal.slint',
+    path: 'rust/ui/components/settings_modal.slint',
     role: 'Unified Settings popup modal (Detection, Hybrid AI, 1–100% threshold & Safety)',
     language: 'slint',
     code: `export struct ScanSettingsState {
@@ -75,7 +75,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'ui/components/inspector_pane.slint',
+    path: 'rust/ui/components/inspector_pane.slint',
     role: 'Side-by-side Keep vs Compare previews + tabular metadata comparison',
     language: 'slint',
     code: `export component InspectorPane inherits SurfaceCard {

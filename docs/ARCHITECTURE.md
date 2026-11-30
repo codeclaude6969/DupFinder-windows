@@ -10,5 +10,5 @@ ClearFrame is a Windows desktop duplicate and perceptual similar image finder bu
   - Perceptual similarity: 9×8 grayscale 64-bit dHash + Hamming distance clustering against the user's similarity threshold (`75%..=99%`).
 - **Safety & Cleanup (`rust/src/safety/`)**: Pre-deletion revalidation (exists, size, mtime, file identity), per-volume Recycle Bin support check (blocking silent permanent deletion on UNC/network shares), last-copy group protection, and `trash::delete` execution.
 - **App Controller (`rust/src/app/`)**: Background worker threads with throttled 80ms progress batching to keep the Slint UI thread responsive.
-- **Slint UI (`ui/`)**: Light-theme desktop interface consuming shared tokens in `ui/theme/tokens.slint`.
+- **Slint UI (`rust/ui/`)**: Light-theme desktop interface consuming shared tokens in `rust/ui/theme/tokens.slint`.
 - **React Simulator (`src/`)**: Disposable browser-based interactive UI simulator for validating light-theme layout, perceptual threshold filtering, side-by-side image comparison, and safety workflows.

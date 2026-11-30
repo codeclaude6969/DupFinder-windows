@@ -1,6 +1,6 @@
 # Light Theme Design Tokens
 
-Authoritative Slint implementation: `ui/theme/tokens.slint`.
+Authoritative Slint implementation: `rust/ui/theme/tokens.slint`.
 Simulator mirror: `src/theme/tokens.ts`.
 
 - **Canvas (`bg-canvas`)**: `#F6F7F9` (60% dominant neutral light field)
