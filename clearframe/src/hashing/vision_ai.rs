@@ -319,7 +319,7 @@ fn compute_hog_quadrants(luma: &[f32; PIXELS]) -> [f32; 32] {
             if angle < 0.0 {
                 angle += PI;
             }
-            let bin = ((angle / PI) * 8.0).floor().clamp(0.0, 7.0) as usize;
+            let bin = (((angle + PI / 16.0) / PI) * 8.0).floor() as usize % 8;
             let quad = qy + usize::from(x >= 32);
             hog[quad * 8 + bin] += mag;
         }

@@ -76,7 +76,7 @@ pub fn score_hybrid_pair(
             let (flip_p, flip_d) = combined_similarity_percent(d_a, v_a, p_a, md, mv, mp);
             let direct_total = 0.55 * (direct_ai * 100.0) + 0.45 * (percep_sim as f32);
             let flip_total = 0.55 * (flip_ai * 100.0) + 0.45 * (flip_p as f32);
-            if flip_total > direct_total + 4.0 && flip_ai >= direct_ai {
+            if flip_total > direct_total + 4.0 && flip_ai + 0.01 >= direct_ai {
                 // Discount mirrored copy slightly so un-mirrored copies rank higher
                 (
                     flip_ai * 0.96,
