@@ -1,6 +1,9 @@
-name: Windows CI & Auto Release
+name: ClearFrame Windows CI & Release
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,10 +15,6 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
-defaults:
-  run:
-    working-directory: rust
-
 jobs:
   windows-build-and-release:
     name: Build, Test & Release (Windows x64)
@@ -25,13 +24,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify rust/ project layout
+      - name: Locate ClearFrame Cargo project
+        id: locate
         shell: pwsh
         run: |
-          if (-not (Test-Path "Cargo.toml")) { throw "Missing rust/Cargo.toml" }
-          if (-not (Test-Path "build.rs")) { throw "Missing rust/build.rs" }
-          if (-not (Test-Path "ui/app.slint")) { throw "Missing rust/ui/app.slint" }
-          if (-not (Test-Path "src/main.rs")) { throw "Missing rust/src/main.rs" }
+          if (Test-Path "clearframe/Cargo.toml") {
+            $rel = "clearframe"
+          } elseif (Test-Path "Cargo.toml") {
+            $rel = "."
+          } else {
+            $found = Get-ChildItem -Recurse -Filter "Cargo.toml" -File |
+              Where-Object { (Get-Content $_.FullName -Raw) -match 'name\s*=\s*"clearframe"' } |
+              Select-Object -First 1
+            if (-not $found) {
+              throw "Could not find Cargo.toml for clearframe in repository."
+            }
+            $rootUri = [System.Uri]((Resolve-Path ".").Path.TrimEnd('\') + '\')
+            $dirUri = [System.Uri]($found.Directory.FullName.TrimEnd('\') + '\')
+            $rel = [System.Uri]::UnescapeDataString($rootUri.MakeRelativeUri($dirUri).ToString()).TrimEnd('/')
+            if ([string]::IsNullOrWhiteSpace($rel)) { $rel = "." }
+          }
+          foreach ($req in @("Cargo.toml", "build.rs", "ui/app.slint", "src/main.rs")) {
+            $checkPath = if ($rel -eq ".") { $req } else { "$rel/$req" }
+            if (-not (Test-Path $checkPath)) {
+              throw "Missing required project file: $checkPath"
+            }
+          }
+          Write-Host "Using ClearFrame directory: $rel"
+          "project_dir=$rel" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -42,18 +62,22 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: clearframe-windows
-          workspaces: rust
+          workspaces: ${{ steps.locate.outputs.project_dir }}
 
       - name: Check Rust formatting
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo fmt --all -- --check
 
       - name: Run Clippy lints
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo clippy --all-targets -- -D warnings
 
       - name: Run unit and integration tests
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo test --verbose
 
       - name: Build release binary (clearframe.exe)
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         shell: pwsh
         run: |
           if (Test-Path "Cargo.lock") {
@@ -67,11 +91,12 @@ jobs:
 
       - name: Read authoritative version and package Windows zip
         id: package
+        working-directory: ${{ steps.locate.outputs.project_dir }}
         shell: pwsh
         run: |
           $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
           $pkg = $meta.packages | Where-Object { $_.name -eq "clearframe" } | Select-Object -First 1
-          if (-not $pkg) { throw "Package 'clearframe' not found in rust/Cargo.toml" }
+          if (-not $pkg) { throw "Package 'clearframe' not found in Cargo.toml" }
           $ver = $pkg.version
           if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$ver") {
             throw "Git tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version v$ver"
@@ -91,8 +116,8 @@ jobs:
         with:
           name: ${{ steps.package.outputs.zip_name }}
           path: |
-            rust/${{ steps.package.outputs.zip_name }}
-            rust/SHA256SUMS.txt
+            ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
+            ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
 
@@ -103,7 +128,7 @@ jobs:
           tag_name: v${{ steps.package.outputs.app_version }}
           name: ClearFrame v${{ steps.package.outputs.app_version }}
           files: |
-            rust/${{ steps.package.outputs.zip_name }}
-            rust/SHA256SUMS.txt
+            ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
+            ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
           generate_release_notes: true
           make_latest: "true"

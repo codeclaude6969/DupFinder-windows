@@ -9,12 +9,12 @@
 - `trash` — Moves confirmed files safely to the Windows Recycle Bin.
 - `rfd` — Native Windows folder picker dialog.
 
-## Parallel Filesystem Walk (`rust/src/fs_walker/mod.rs`)
+## Parallel Filesystem Walk (`clearframe/src/fs_walker/mod.rs`)
 1. **Root Overlap Deduplication**: Nested or duplicate roots are normalized upfront so files are never scanned twice.
 2. **Parallel Tree Pruning**: `jwalk` worker threads prune protected Windows folders (`Windows`, `Program Files`, `$Recycle.Bin`, `System Volume Information`), symlinks, NTFS directory junctions, and cloud placeholders *before* descending, and drop non-image filenames with zero heap allocation.
 3. **Cached Drive Checks & Lazy NTFS Identity**: `GetDriveTypeW` is cached per drive prefix, and `GetFileInformationByHandle` (`CreateFile` open) is deferred strictly to matched duplicate groups instead of every unique file on disk.
 
-## Exact Duplicate Pipeline (`rust/src/hashing/exact.rs`)
+## Exact Duplicate Pipeline (`clearframe/src/hashing/exact.rs`)
 1. **Size Bucketing**: Files with unique byte sizes are skipped with zero disk reads.
 2. **Head + Tail Partial BLAKE3**: Hashes the first 16 KiB and last 16 KiB to reject same-size non-duplicates; files `<= 32 KiB` complete their full BLAKE3 hash in a single read pass.
 3. **Full Streaming BLAKE3**: Streams 128 KiB chunks in parallel across cores for cryptographic confirmation.

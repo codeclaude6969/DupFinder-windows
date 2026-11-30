@@ -7,7 +7,7 @@ export interface SourceFileEntry {
 
 export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   {
-    path: 'rust/ui/theme/tokens.slint',
+    path: 'clearframe/ui/theme/tokens.slint',
     role: 'Shared Light Theme tokens (surface, hairline border, ink & semantic palette)',
     language: 'slint',
     code: `export global Theme {
@@ -25,7 +25,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/ui/app.slint',
+    path: 'clearframe/ui/app.slint',
     role: 'Sidebar-free 2-pane AppWindow with CustomTitleBar, Drag & Drop overlay & modals',
     language: 'slint',
     code: `export component AppWindow inherits Window {
@@ -45,7 +45,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/ui/components/folders_modal.slint',
+    path: 'clearframe/ui/components/folders_modal.slint',
     role: 'Dedicated Folders popup modal with drag & drop support and directory toggles',
     language: 'slint',
     code: `export component FolderModal inherits Rectangle {
@@ -60,7 +60,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/ui/components/settings_modal.slint',
+    path: 'clearframe/ui/components/settings_modal.slint',
     role: 'Unified Settings popup modal (Detection, Hybrid AI, 1–100% threshold & Safety)',
     language: 'slint',
     code: `export struct ScanSettingsState {
@@ -75,7 +75,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/ui/components/inspector_pane.slint',
+    path: 'clearframe/ui/components/inspector_pane.slint',
     role: 'Side-by-side Keep vs Compare previews + tabular metadata comparison',
     language: 'slint',
     code: `export component InspectorPane inherits SurfaceCard {
@@ -90,7 +90,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 
 export const RUST_SOURCE_FILES: SourceFileEntry[] = [
   {
-    path: 'rust/src/main.rs',
+    path: 'clearframe/src/main.rs',
     role: 'Slint bootstrap, native winit_030 drag-and-drop import & background callbacks',
     language: 'rust',
     code: `fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
@@ -110,7 +110,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/src/hashing/exact.rs',
+    path: 'clearframe/src/hashing/exact.rs',
     role: '4-stage exact duplicate pipeline: Size -> Head+Tail BLAKE3 -> Full BLAKE3 + EXIF dims',
     language: 'rust',
     code: `fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Option<[u8; 32]>) {
@@ -123,7 +123,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/src/hashing/vision_ai.rs',
+    path: 'clearframe/src/hashing/vision_ai.rs',
     role: 'Pure-Rust offline Vision AI (Sobel HOG edges, 4×4 luma, opponent chroma, hue palette, mirror-symmetric LSH)',
     language: 'rust',
     code: `pub fn extract_vision_descriptor(img: &DynamicImage) -> VisionDescriptor {
@@ -132,7 +132,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/src/hashing/hybrid.rs',
+    path: 'clearframe/src/hashing/hybrid.rs',
     role: '5-signal Hybrid Model combining 4 BK-Tree perceptual hashes + Offline Vision AI + mirror & flat-image guards',
     language: 'rust',
     code: `pub fn score_hybrid_pair(
@@ -145,7 +145,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'rust/src/safety/mod.rs',
+    path: 'clearframe/src/safety/mod.rs',
     role: 'Pre-deletion file revalidation, UNC/removable Recycle Bin guard, last-copy guard & trash::delete',
     language: 'rust',
     code: `if !revalidate_member(&member) {
