@@ -38,8 +38,8 @@ export component GroupBrowserPane inherits SurfaceCard {
         if root.group-items.length == 0 : EmptyStateBox {
             vertical-stretch: 1;
             message: root.is-scanning
-                ? "Scanning folders and computing hashes..."
-                : "No duplicate or similar image groups match the current filters.";
+                ? "Scanning..."
+                : "Drop folders anywhere to add & scan";
         }
 
         if root.group-items.length > 0 : ListView {
@@ -62,7 +62,7 @@ export component GroupBrowserPane inherits SurfaceCard {
                 spacing: Theme.space-xs;
 
                 Text {
-                    text: "Files in Selected Group (" + root.active-group-members.length + ")";
+                    text: "Copies (" + root.active-group-members.length + ")";
                     font-size: Theme.font-caption;
                     font-weight: 600;
                     color: Theme.text-secondary;

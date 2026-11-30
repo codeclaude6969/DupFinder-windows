@@ -2,10 +2,14 @@ use crate::domain::VisionDescriptor;
 use crate::hashing::exif_orient::{apply_exif_orientation, read_jpeg_exif_orientation};
 use crate::hashing::vision_ai::extract_vision_descriptor;
 use image::imageops::FilterType;
+use image::io::Limits;
 use image::{DynamicImage, ImageReader};
 use std::f32::consts::PI;
 use std::path::Path;
 use std::sync::OnceLock;
+
+const MAX_DECODE_DIM: u32 = 20_000;
+const MAX_DECODE_ALLOC_BYTES: u64 = 160 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PerceptualSignature {
@@ -35,7 +39,13 @@ fn dct_table() -> &'static [[f32; 32]; 8] {
 /// downsamples in a single pass to a 32x32 luma grid, and extracts horizontal dHash,
 /// vertical dHash, and 2D-DCT pHash simultaneously.
 pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
-    let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_DECODE_DIM);
+    limits.max_image_height = Some(MAX_DECODE_DIM);
+    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+    reader.limits(limits);
+
     let decoded = reader.decode().ok()?;
     let orientation = read_jpeg_exif_orientation(path);
     let normalized = apply_exif_orientation(decoded, orientation);
@@ -229,7 +239,15 @@ pub fn hamming_distance(a: u64, b: u64) -> u8 {
     (a ^ b).count_ones() as u8
 }
 
-/// Rejects false matches between drastically different aspect ratios (e.g. tall portrait vs wide panorama)
+/// Computes O(1) horizontally mirrored equivalents of `(dhash, v_dhash, phash)`.
+pub fn mirrored_horizontal_hashes(dhash: u64, v_dhash: u64, phash: u64) -> (u64, u64, u64) {
+    let mir_d = (!dhash).swap_bytes().reverse_bits();
+    let mir_v = v_dhash.swap_bytes().reverse_bits();
+    let mir_p = phash ^ 0xAAAA_AAAA_AAAA_AAAE;
+    (mir_d, mir_v, mir_p)
+}
+
+/// Rejects false matches between drastically different aspect ratios (e.g. tall vs wide)
 /// while keeping genuine aspect crops (e.g. 16:9 vs 4:3) compatible.
 pub fn aspect_ratio_compatible(w1: u32, h1: u32, w2: u32, h2: u32) -> bool {
     if w1 == 0 || h1 == 0 || w2 == 0 || h2 == 0 {
@@ -399,5 +417,33 @@ mod tests {
     fn aspect_ratio_guard_rejects_extreme_mismatch_and_allows_crops() {
         assert!(aspect_ratio_compatible(1920, 1080, 1600, 1200)); // 16:9 vs 4:3
         assert!(!aspect_ratio_compatible(3000, 1000, 1000, 3000)); // 3:1 vs 1:3
+    }
+
+    #[test]
+    fn mirrored_hashes_preserve_vertical_and_horizontal_gradients() {
+        let mut img = RgbImage::new(64, 64);
+        for y in 0..64 {
+            for x in 0..64 {
+                let lum = ((x * 3 + y * 5) % 240) as u8;
+                img.put_pixel(x, y, Rgb([lum, lum / 2, 200 - lum / 2]));
+            }
+        }
+        let mir = image::imageops::flip_horizontal(&img);
+        let grid_a = downsample_to_32x32_luma(&DynamicImage::ImageRgb8(img));
+        let grid_b = downsample_to_32x32_luma(&DynamicImage::ImageRgb8(mir));
+
+        let (da, va, pa) = (
+            compute_dhash_from_grid(&grid_a),
+            compute_v_dhash_from_grid(&grid_a),
+            compute_phash_from_grid(&grid_a),
+        );
+        let (db, vb, pb) = (
+            compute_dhash_from_grid(&grid_b),
+            compute_v_dhash_from_grid(&grid_b),
+            compute_phash_from_grid(&grid_b),
+        );
+        let (md, mv, mp) = mirrored_horizontal_hashes(db, vb, pb);
+        let (sim, _) = combined_similarity_percent(da, va, pa, md, mv, mp);
+        assert!(sim >= 85, "mirrored sim >= 85, got {sim}");
     }
 }

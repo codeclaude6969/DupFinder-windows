@@ -19,15 +19,20 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     window.set_status_message(SharedString::from(&guard.progress.stage_label));
 
     let diag = &guard.diagnostics;
-    let diag_str = if diag.skipped_cloud_placeholders > 0 || diag.skipped_reparse_points > 0 {
-        format!(
-            "{} cloud · {} reparse skipped",
-            diag.skipped_cloud_placeholders, diag.skipped_reparse_points
-        )
-    } else {
-        String::new()
-    };
-    window.set_diagnostics_label(SharedString::from(diag_str));
+    let mut diag_parts: Vec<String> = Vec::new();
+    if diag.skipped_cloud_placeholders > 0 {
+        diag_parts.push(format!("{} cloud", diag.skipped_cloud_placeholders));
+    }
+    if diag.skipped_reparse_points > 0 {
+        diag_parts.push(format!("{} reparse", diag.skipped_reparse_points));
+    }
+    if diag.skipped_system_paths > 0 {
+        diag_parts.push(format!("{} protected", diag.skipped_system_paths));
+    }
+    if !diag.permission_or_io_errors.is_empty() {
+        diag_parts.push(format!("{} I/O errors", diag.permission_or_io_errors.len()));
+    }
+    window.set_diagnostics_label(SharedString::from(diag_parts.join(" · ")));
 
     let (exact_count, similar_count, selected_count, reclaim_bytes) = guard.summary_counts();
     window.set_exact_group_count(exact_count as i32);
@@ -73,9 +78,9 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                     group_id: g.group_id as i32,
                     title: SharedString::from(primary_name),
                     kind_label: SharedString::from(match g.kind {
-                        MatchKind::Exact => "Exact BLAKE3",
-                        MatchKind::Similar if guard.config.use_offline_ai => "Similar · Hybrid AI",
-                        MatchKind::Similar => "Similar · Perceptual",
+                        MatchKind::Exact => "Exact",
+                        MatchKind::Similar if guard.config.use_offline_ai => "Hybrid AI",
+                        MatchKind::Similar => "Similar",
                     }),
                     similarity_pct: g.similarity_pct as i32,
                     member_count: g.members.len() as i32,
@@ -167,6 +172,10 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
         });
     } else {
         window.set_active_group_index(-1);
+        window.set_focused_entry_id(-1);
+        window.set_active_group_title(SharedString::default());
+        window.set_keep_preview(slint::Image::default());
+        window.set_candidate_preview(slint::Image::default());
         window.set_active_group_members(ModelRc::from(Rc::new(
             VecModel::<GroupMemberItem>::default(),
         )));
@@ -180,15 +189,9 @@ fn build_comparison_meta(
     hybrid_active: bool,
 ) -> ComparisonMetadata {
     let sim_label = match kind {
-        MatchKind::Exact => "100% · Exact BLAKE3".to_string(),
-        MatchKind::Similar if hybrid_active => format!(
-            "{}% · Hybrid AI ({}/64 bits)",
-            cand.similarity_pct, cand.hamming_distance
-        ),
-        MatchKind::Similar => format!(
-            "{}% · Perceptual ({}/64 bits)",
-            cand.similarity_pct, cand.hamming_distance
-        ),
+        MatchKind::Exact => "100% Exact".to_string(),
+        MatchKind::Similar if hybrid_active => format!("{}% · Hybrid AI", cand.similarity_pct),
+        MatchKind::Similar => format!("{}% · Visual", cand.similarity_pct),
     };
     ComparisonMetadata {
         keep_name: SharedString::from(&keep.entry.file_name),
@@ -213,7 +216,7 @@ pub fn format_hash_prefix(hash: Option<[u8; 32]>) -> String {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect::<String>(),
-        None => "Perceptual only".to_string(),
+        None => "-".to_string(),
     }
 }
 
@@ -221,8 +224,8 @@ pub fn recycle_label(support: RecycleSupport) -> &'static str {
     match support {
         RecycleSupport::Supported => "Supported",
         RecycleSupport::NetworkSharePermanent => "Unavailable (UNC)",
-        RecycleSupport::RemovableOrUnsupported => "Removable (No Bin)",
-        RecycleSupport::Oversized => "Oversized (>4 GB)",
+        RecycleSupport::RemovableOrUnsupported => "No Recycle Bin",
+        RecycleSupport::Oversized => "Too large (>4 GB)",
     }
 }
 

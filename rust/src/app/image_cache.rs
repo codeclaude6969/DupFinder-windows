@@ -1,4 +1,5 @@
 use crate::hashing::exif_orient::{apply_exif_orientation, read_jpeg_exif_orientation};
+use image::io::Limits;
 use image::ImageReader;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
@@ -7,6 +8,8 @@ use std::path::{Path, PathBuf};
 
 const MAX_THUMBS_CACHED: usize = 300;
 const MAX_PREVIEWS_CACHED: usize = 24;
+const MAX_DECODE_DIM: u32 = 20_000;
+const MAX_DECODE_ALLOC_BYTES: u64 = 160 * 1024 * 1024;
 
 thread_local! {
     static UI_IMAGE_CACHE: RefCell<ImageCache> = RefCell::new(ImageCache::default());
@@ -84,7 +87,13 @@ impl ImageCache {
 }
 
 fn decode_scaled_slint_image(path: &Path, max_dim: u32) -> Option<Image> {
-    let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_DECODE_DIM);
+    limits.max_image_height = Some(MAX_DECODE_DIM);
+    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+    reader.limits(limits);
+
     let decoded = reader.decode().ok()?;
     let orientation = read_jpeg_exif_orientation(path);
     let normalized = apply_exif_orientation(decoded, orientation);

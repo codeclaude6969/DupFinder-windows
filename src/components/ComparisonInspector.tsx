@@ -24,11 +24,8 @@ export function ComparisonInspector({
     return (
       <aside className="w-[420px] xl:w-[460px] shrink-0 bg-white border border-[#E2E6EC] rounded-xl p-6 flex flex-col items-center justify-center text-center">
         <ImageIcon className="w-8 h-8 text-[#9CA3AF] mb-2" aria-hidden="true" />
-        <h2 className="text-sm font-semibold text-[#111827]">
-          Visual Comparison Inspector
-        </h2>
-        <p className="text-xs text-[#6B7280] mt-1 max-w-xs">
-          Select any duplicate or similar image group to inspect resolution, BLAKE3 hash, perceptual dHash distance, and side-by-side framing.
+        <p className="text-xs text-[#6B7280]">
+          Select a group to compare images
         </p>
       </aside>
     );
@@ -62,7 +59,7 @@ export function ComparisonInspector({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-[#111827] truncate">
-            Visual Comparison
+            Preview
           </h2>
           <p className="text-xs text-[#6B7280] truncate">{group.title}</p>
         </div>
@@ -176,13 +173,6 @@ export function ComparisonInspector({
 
       <div className="border border-[#E2E6EC] rounded-lg overflow-hidden">
         <table className="w-full text-xs border-collapse">
-          <thead>
-            <tr className="bg-[#F6F7F9] border-b border-[#E2E6EC] text-left text-[#6B7280]">
-              <th className="py-2 px-3 font-medium">Attribute</th>
-              <th className="py-2 px-3 font-medium">Primary</th>
-              <th className="py-2 px-3 font-medium">Candidate</th>
-            </tr>
-          </thead>
           <tbody className="divide-y divide-[#E2E6EC] tabular-nums">
             <tr>
               <td className="py-2 px-3 text-[#6B7280]">Resolution</td>
@@ -194,7 +184,7 @@ export function ComparisonInspector({
               </td>
             </tr>
             <tr>
-              <td className="py-2 px-3 text-[#6B7280]">File Size</td>
+              <td className="py-2 px-3 text-[#6B7280]">Size</td>
               <td className="py-2 px-3 font-mono text-[#111827]">
                 {formatBytes(primaryKeep.sizeBytes)}
               </td>
@@ -214,7 +204,7 @@ export function ComparisonInspector({
               </td>
             </tr>
             <tr>
-              <td className="py-2 px-3 text-[#6B7280]">BLAKE3</td>
+              <td className="py-2 px-3 text-[#6B7280]">Hash</td>
               <td className="py-2 px-3 font-mono text-[#111827] truncate max-w-[120px]">
                 {primaryKeep.blake3Prefix}
               </td>
@@ -223,10 +213,10 @@ export function ComparisonInspector({
               </td>
             </tr>
             <tr>
-              <td className="py-2 px-3 text-[#6B7280]">dHash Dist.</td>
-              <td className="py-2 px-3 font-mono text-[#111827]">0 / 64</td>
+              <td className="py-2 px-3 text-[#6B7280]">Match</td>
+              <td className="py-2 px-3 font-mono text-[#111827]">Anchor</td>
               <td className="py-2 px-3 font-mono text-[#111827]">
-                {candidate.hammingDistance} / 64 ({candidate.similarityPct}%)
+                {candidate.similarityPct}%
               </td>
             </tr>
             <tr>

@@ -1,11 +1,11 @@
 import { Theme } from "./theme/tokens.slint";
 import { FolderItem } from "./components/folder_panel.slint";
+import { FolderModal } from "./components/folders_modal.slint";
 import { GroupBrowserPane } from "./components/group_browser.slint";
 import { GroupMemberItem, GroupSummaryItem } from "./components/group_row.slint";
 import { ComparisonMetadata, InspectorPane } from "./components/inspector_pane.slint";
 import { RecycleConfirmDialog } from "./components/dialogs.slint";
-import { SettingsModal } from "./components/settings_modal.slint";
-import { ScanSettingsState, SidebarSettingsPane } from "./components/sidebar_settings.slint";
+import { ScanSettingsState, SettingsModal } from "./components/settings_modal.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
 
 export {
@@ -17,7 +17,7 @@ export {
 }
 
 export component AppWindow inherits Window {
-    title: "ClearFrame — Duplicate & Similar Image Finder";
+    title: "ClearFrame";
     icon: @image-url("../assets/clearframe_icon.png");
     no-frame: true;
     resize-border-width: 6px;
@@ -30,9 +30,10 @@ export component AppWindow inherits Window {
     // Window & Scan State
     in property <string> app-version: "";
     in-out property <bool> is-maximized: false;
+    in-out property <bool> is-drag-over: false;
     in property <bool> is-scanning: false;
     in property <float> scan-progress: 0.0;
-    in property <string> status-message: "Ready to scan folders";
+    in property <string> status-message: "Ready";
     in property <string> diagnostics-label: "";
     in property <int> exact-group-count: 0;
     in property <int> similar-group-count: 0;
@@ -63,8 +64,11 @@ export component AppWindow inherits Window {
     };
 
     // Dialog State
+    in-out property <bool> show-folders-dialog: false;
     in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
+    in-out property <bool> recycle-override-confirmed: false;
+    in-out property <bool> recycle-skip-non-recyclable: true;
     in property <bool> has-last-copy-warning: false;
     in property <int> non-recyclable-count: 0;
 
@@ -100,13 +104,24 @@ export component AppWindow inherits Window {
         VerticalLayout {
             CustomTitleBar {
                 app-title: "ClearFrame " + root.app-version;
-                status-summary: root.exact-group-count + " exact · " + root.similar-group-count + " similar · " + root.status-message
-                    + (root.diagnostics-label != "" ? " · " + root.diagnostics-label : "");
+                status-summary: root.is-scanning
+                    ? root.status-message
+                    : (root.exact-group-count + " Exact · " + root.similar-group-count + " Similar · " + root.status-message);
                 is-scanning: root.is-scanning;
                 is-maximized: root.is-maximized;
+                folder-count: root.folder-items.length;
+                selected-file-count: root.selected-file-count;
+                reclaimable-label: root.reclaimable-label;
                 start-scan => { root.start-scan(); }
                 cancel-scan => { root.cancel-scan(); }
+                open-folders => { root.show-folders-dialog = true; }
                 open-settings => { root.show-settings-dialog = true; }
+                request-recycle => {
+                    root.recycle-override-confirmed = false;
+                    root.recycle-skip-non-recyclable = true;
+                    root.prepare-recycle-dialog();
+                    root.show-confirm-dialog = true;
+                }
                 minimize-window => { root.minimize-window(); }
                 toggle-maximize => { root.toggle-maximize(); }
                 close-window => { root.close-window(); }
@@ -114,7 +129,7 @@ export component AppWindow inherits Window {
             }
 
             if root.is-scanning : Rectangle {
-                height: 4px;
+                height: 3px;
                 background: Theme.border-hairline;
 
                 Rectangle {
@@ -128,21 +143,6 @@ export component AppWindow inherits Window {
                 padding: Theme.space-lg;
                 spacing: Theme.space-lg;
                 vertical-stretch: 1;
-
-                SidebarSettingsPane {
-                    folders: root.folder-items;
-                    selected-file-count: root.selected-file-count;
-                    reclaimable-label: root.reclaimable-label;
-                    settings: root.scan-settings;
-                    add-folder => { root.add-folder(); }
-                    toggle-folder(fid) => { root.toggle-folder(fid); }
-                    remove-folder(fid) => { root.remove-folder(fid); }
-                    open-settings => { root.show-settings-dialog = true; }
-                    request-recycle => {
-                        root.prepare-recycle-dialog();
-                        root.show-confirm-dialog = true;
-                    }
-                }
 
                 GroupBrowserPane {
                     is-scanning: root.is-scanning;
@@ -170,12 +170,53 @@ export component AppWindow inherits Window {
         }
     }
 
+    if root.is-drag-over : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #F6F7F9D8;
+
+        Rectangle {
+            width: 380px;
+            height: 170px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.bg-surface;
+            border-radius: Theme.radius-lg;
+            border-width: 2px;
+            border-color: Theme.accent-primary;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: Theme.space-sm;
+                padding: Theme.space-xl;
+
+                Text {
+                    text: "Drop to Add Folders";
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Theme.accent-primary;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: "Folders or image files will be added to your scan list";
+                    font-size: Theme.font-body;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
     RecycleConfirmDialog {
         visible-dialog: root.show-confirm-dialog;
         selected-count: root.selected-file-count;
         reclaimable-label: root.reclaimable-label;
         has-last-copy-warning: root.has-last-copy-warning;
         non-recyclable-count: root.non-recyclable-count;
+        override-confirmed <=> root.recycle-override-confirmed;
+        skip-non-recyclable <=> root.recycle-skip-non-recyclable;
         cancel => { root.show-confirm-dialog = false; }
         confirm(override_last, skip_unc) => {
             root.show-confirm-dialog = false;
@@ -188,5 +229,16 @@ export component AppWindow inherits Window {
         settings <=> root.scan-settings;
         settings-changed(s) => { root.settings-changed(s); }
         close => { root.show-settings-dialog = false; }
+    }
+
+    FolderModal {
+        visible-dialog: root.show-folders-dialog;
+        folders: root.folder-items;
+        is-scanning: root.is-scanning;
+        add-folder => { root.add-folder(); }
+        toggle-folder(fid) => { root.toggle-folder(fid); }
+        remove-folder(fid) => { root.remove-folder(fid); }
+        start-scan => { root.start-scan(); }
+        close => { root.show-folders-dialog = false; }
     }
 }

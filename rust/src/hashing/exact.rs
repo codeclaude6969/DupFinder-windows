@@ -1,6 +1,8 @@
 use crate::domain::{DuplicateGroup, FileIdentity, GroupMember, ImageEntry, MatchKind};
 use crate::fs_walker::read_file_identity;
 use crate::hashing::compute_reclaimable_bytes;
+use crate::hashing::exif_orient::read_jpeg_exif_orientation;
+use image::ImageReader;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -71,11 +73,11 @@ pub fn find_exact_groups(
         .filter(|_| !cancel.load(Ordering::Relaxed))
         .map(|&idx| {
             let path = &entries[idx].path;
-            let full = entries[idx].full_blake3.or_else(|| hash_full(path));
+            let full = entries[idx].full_blake3.or_else(|| hash_full(path, cancel));
             let dims = if entries[idx].width > 0 {
                 Some((entries[idx].width, entries[idx].height))
             } else {
-                image::image_dimensions(path).ok()
+                read_oriented_dimensions(path)
             };
             (idx, full, dims)
         })
@@ -182,9 +184,20 @@ fn read_up_to(file: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(total)
 }
 
+fn read_oriented_dimensions(path: &Path) -> Option<(u32, u32)> {
+    let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let (w, h) = reader.into_dimensions().ok()?;
+    if matches!(read_jpeg_exif_orientation(path), 5..=8) {
+        Some((h, w))
+    } else {
+        Some((w, h))
+    }
+}
+
 fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Option<[u8; 32]>) {
     if size_bytes <= (PARTIAL_SLICE_BYTES as u64) * 2 {
-        let full = hash_full(path);
+        let no_cancel = AtomicBool::new(false);
+        let full = hash_full(path, &no_cancel);
         return (full, full);
     }
 
@@ -200,21 +213,25 @@ fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Opt
     hasher.update(&buf[..head_read]);
 
     let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
-    if file.seek(SeekFrom::Start(tail_offset)).is_ok() {
-        let Ok(tail_read) = read_up_to(&mut file, &mut buf) else {
-            return (None, None);
-        };
-        hasher.update(&buf[..tail_read]);
+    if file.seek(SeekFrom::Start(tail_offset)).is_err() {
+        return (None, None);
     }
+    let Ok(tail_read) = read_up_to(&mut file, &mut buf) else {
+        return (None, None);
+    };
+    hasher.update(&buf[..tail_read]);
 
     (Some(*hasher.finalize().as_bytes()), None)
 }
 
-fn hash_full(path: &Path) -> Option<[u8; 32]> {
+fn hash_full(path: &Path, cancel: &AtomicBool) -> Option<[u8; 32]> {
     let mut file = File::open(path).ok()?;
     let mut hasher = blake3::Hasher::new();
     let mut buf = vec![0u8; FULL_HASH_BUF_BYTES];
     loop {
+        if cancel.load(Ordering::Relaxed) {
+            return None;
+        }
         let n = file.read(&mut buf).ok()?;
         if n == 0 {
             break;

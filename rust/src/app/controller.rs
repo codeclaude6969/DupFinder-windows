@@ -36,6 +36,13 @@ pub struct AppState {
     pub selected_group_id: Option<u64>,
     pub focused_entry_id: Option<u64>,
     pub cache_epoch: u64,
+    pub perceptual_ready: bool,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl AppState {
@@ -81,6 +88,7 @@ impl AppState {
             selected_group_id: None,
             focused_entry_id: None,
             cache_epoch: 0,
+            perceptual_ready: false,
         }
     }
 
@@ -218,11 +226,9 @@ impl AppState {
             self.focused_entry_id = None;
         }
         format!(
-            "Moved {} files to Recycle Bin ({:.1} MB). Skipped changed: {}. Blocked non-recyclable: {}.",
+            "Moved {} file(s) ({:.1} MB) to Recycle Bin.",
             outcome.moved_to_recycle_bin,
             outcome.reclaimed_bytes as f64 / (1024.0 * 1024.0),
-            outcome.skipped_changed.len(),
-            outcome.blocked_permanent_delete.len(),
         )
     }
 }
@@ -239,55 +245,74 @@ pub fn group_has_warning(group: &DuplicateGroup) -> bool {
 
 pub fn spawn_background_scan(shared: Arc<Mutex<AppState>>, on_ui_tick: impl Fn() + Send + 'static) {
     let (config, cancel_flag) = {
-        let mut guard = shared.lock().expect("AppState mutex poisoned");
+        let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_scanning {
+            return;
+        }
         guard.sync_roots_from_folders();
+        if guard.config.roots.is_empty() {
+            guard.progress.stage_label = "Add a folder to scan".to_string();
+            guard.progress.percent = 0.0;
+            drop(guard);
+            on_ui_tick();
+            return;
+        }
         guard.is_scanning = true;
+        guard.perceptual_ready = false;
         guard.cache_epoch = guard.cache_epoch.wrapping_add(1);
         guard.cancel_flag = Arc::new(AtomicBool::new(false));
         guard.progress = ScanProgress {
-            stage_label: "Walking folders...".to_string(),
+            stage_label: "Scanning folders...".to_string(),
             percent: 0.05,
             ..ScanProgress::default()
         };
         (guard.config.clone(), guard.cancel_flag.clone())
     };
+    on_ui_tick();
 
     thread::spawn(move || {
         let mut last_emit = Instant::now();
         let walk_out = collect_image_entries(&config, &cancel_flag, |count| {
             if last_emit.elapsed() >= Duration::from_millis(80) {
-                if let Ok(mut guard) = shared.lock() {
-                    guard.progress.stage_label = format!("Scanned {count} images...");
-                    guard.progress.scanned_files = count;
-                    guard.progress.percent = 0.35;
-                }
+                let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+                guard.progress.stage_label = format!("Found {count} images...");
+                guard.progress.scanned_files = count;
+                guard.progress.percent = 0.35;
+                drop(guard);
                 on_ui_tick();
                 last_emit = Instant::now();
             }
         });
 
+        let total_entries = walk_out.entries.len().max(1);
         let diagnostics = walk_out.diagnostics;
         let run_out =
             hash_and_group_images(walk_out.entries, &config, &cancel_flag, |stage, hashed| {
-                if last_emit.elapsed() >= Duration::from_millis(80) {
-                    if let Ok(mut guard) = shared.lock() {
-                        guard.progress.stage_label = stage.to_string();
-                        guard.progress.hashed_images = hashed;
-                        guard.progress.percent = 0.75;
-                    }
+                if hashed == 0 || last_emit.elapsed() >= Duration::from_millis(80) {
+                    let frac = (hashed as f32 / total_entries as f32).clamp(0.0, 1.0);
+                    let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+                    guard.progress.stage_label = stage.to_string();
+                    guard.progress.hashed_images = hashed;
+                    guard.progress.percent = 0.40 + 0.50 * frac;
+                    drop(guard);
                     on_ui_tick();
                     last_emit = Instant::now();
                 }
             });
 
-        if let Ok(mut guard) = shared.lock() {
+        {
+            let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
             guard.progress.groups_found = run_out.groups.len();
             guard.progress.percent = 1.0;
             guard.progress.is_complete = true;
             guard.progress.stage_label = if cancel_flag.load(Ordering::Relaxed) {
-                "Scan cancelled".to_string()
+                "Cancelled".to_string()
+            } else if run_out.entries.is_empty() && !diagnostics.permission_or_io_errors.is_empty()
+            {
+                let err_count = diagnostics.permission_or_io_errors.len();
+                format!("{err_count} folder errors")
             } else {
-                format!("Found {} duplicate & similar groups", run_out.groups.len())
+                format!("{} groups found", run_out.groups.len())
             };
             guard.diagnostics = diagnostics;
             guard.selected_group_id = run_out.groups.first().map(|g| g.group_id);
@@ -298,6 +323,51 @@ pub fn spawn_background_scan(shared: Arc<Mutex<AppState>>, on_ui_tick: impl Fn()
                 .map(|m| m.entry.id);
             guard.cached_entries = run_out.entries;
             guard.groups = run_out.groups;
+            guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
+            guard.is_scanning = false;
+        }
+        on_ui_tick();
+    });
+}
+
+pub fn spawn_background_regroup(
+    shared: Arc<Mutex<AppState>>,
+    on_ui_tick: impl Fn() + Send + 'static,
+) {
+    let (mut entries, config, cancel_flag) = {
+        let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.is_scanning || guard.cached_entries.is_empty() {
+            return;
+        }
+        guard.is_scanning = true;
+        guard.cancel_flag = Arc::new(AtomicBool::new(false));
+        guard.progress = ScanProgress {
+            stage_label: "Analyzing similar images...".to_string(),
+            percent: 0.25,
+            ..ScanProgress::default()
+        };
+        (
+            std::mem::take(&mut guard.cached_entries),
+            guard.config.clone(),
+            guard.cancel_flag.clone(),
+        )
+    };
+    on_ui_tick();
+
+    thread::spawn(move || {
+        let groups = regroup_cached_entries(&mut entries, &config, &cancel_flag);
+        {
+            let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+            guard.cached_entries = entries;
+            guard.selected_group_id = groups.first().map(|g| g.group_id);
+            guard.focused_entry_id = groups
+                .first()
+                .and_then(|g| g.members.get(1).or_else(|| g.members.first()))
+                .map(|m| m.entry.id);
+            guard.groups = groups;
+            guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
+            guard.progress.percent = 1.0;
+            guard.progress.stage_label = format!("{} groups found", guard.groups.len());
             guard.is_scanning = false;
         }
         on_ui_tick();

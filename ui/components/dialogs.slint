@@ -33,12 +33,12 @@ export component RecycleConfirmDialog inherits Rectangle {
                 spacing: Theme.space-md;
 
                 SectionHeading {
-                    text: "Move Selected Images to Windows Recycle Bin";
+                    text: "Move to Recycle Bin?";
                     font-weight: 700;
                 }
 
                 Text {
-                    text: root.selected-count + " files (" + root.reclaimable-label + ") will be revalidated for size, modified time, and file identity before moving to the Recycle Bin.";
+                    text: root.selected-count + " file(s) (" + root.reclaimable-label + ") will be moved to the Windows Recycle Bin.";
                     font-size: Theme.font-body;
                     color: Theme.text-secondary;
                     wrap: word-wrap;
@@ -46,20 +46,24 @@ export component RecycleConfirmDialog inherits Rectangle {
 
                 if root.non-recyclable-count > 0 : AlertBanner {
                     tone: AlertTone.Warning;
-                    message: root.non-recyclable-count + " file(s) reside on a network share or removable drive without Recycle Bin support.";
+                    message: root.non-recyclable-count + " file(s) cannot use the Recycle Bin.";
                     AppCheckBox {
-                        label: "Skip non-recyclable files (keep untouched)";
+                        label: "Skip non-recyclable files";
                         checked <=> root.skip-non-recyclable;
                     }
                 }
 
                 if root.has-last-copy-warning : AlertBanner {
                     tone: AlertTone.Danger;
-                    message: "Warning: At least one group has every member selected for removal.";
+                    message: "All copies are selected in at least one group.";
                     AppCheckBox {
-                        label: "Explicit override: move every copy in those groups";
+                        label: "Confirm moving every copy";
                         checked <=> root.override-confirmed;
                     }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
                 }
 
                 HorizontalLayout {
@@ -73,7 +77,7 @@ export component RecycleConfirmDialog inherits Rectangle {
                     }
 
                     AppButton {
-                        label: "Move to Recycle Bin";
+                        label: "Move to Bin";
                         variant: ButtonVariant.Danger;
                         enabled: (!root.has-last-copy-warning || root.override-confirmed)
                             && (root.non-recyclable-count == 0 || root.skip-non-recyclable);

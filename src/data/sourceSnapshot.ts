@@ -8,7 +8,7 @@ export interface SourceFileEntry {
 export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   {
     path: 'ui/theme/tokens.slint',
-    role: 'Shared Light Theme tokens (60-30-10 surface, border, ink & semantic palette)',
+    role: 'Shared Light Theme tokens (surface, hairline border, ink & semantic palette)',
     language: 'slint',
     code: `export global Theme {
     out property <color> bg-canvas: #F6F7F9;
@@ -25,157 +25,130 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'ui/components/common.slint',
-    role: 'Centralized reusable UI primitives (SurfaceCard, SubtleBox, EmptyStateBox, AlertBanner, LabeledRangeSlider)',
-    language: 'slint',
-    code: `export component SurfaceCard inherits Rectangle {
-    background: Theme.bg-surface;
-    border-radius: Theme.radius-lg;
-    border-width: 1px;
-    border-color: Theme.border-hairline;
-}
-
-export component EmptyStateBox inherits Rectangle {
-    in property <string> message;
-    background: Theme.bg-subtle;
-    border-radius: Theme.radius-md;
-    Text { text: root.message; color: Theme.text-muted; wrap: word-wrap; }
-}`,
-  },
-  {
-    path: 'ui/components/titlebar.slint',
-    role: 'Frameless custom window control bar (drag-to-move, double-click maximize, minimize, close)',
-    language: 'slint',
-    code: `export component CustomTitleBar inherits Rectangle {
-    in property <string> app-title: "ClearFrame";
-    in property <bool> is-maximized: false;
-    callback minimize-window();
-    callback toggle-maximize();
-    callback close-window();
-    callback drag-window-by(float, float);
-    // Draggable TouchArea + Windows 11 caption buttons
-}`,
-  },
-  {
     path: 'ui/app.slint',
-    role: 'Frameless (no-frame: true) 3-pane AppWindow with CustomTitleBar, FolderPanel, FilterBar & InspectorPane',
+    role: 'Sidebar-free 2-pane AppWindow with CustomTitleBar, Drag & Drop overlay & modals',
     language: 'slint',
-    code: `import { ListView, ScrollView, Slider } from "std-widgets.slint";
-import { Theme } from "./theme/tokens.slint";
-import { CustomTitleBar } from "./components/titlebar.slint";
-import { FolderItem, FolderPanel } from "./components/folder_panel.slint";
-import { FilterBar } from "./components/filter_bar.slint";
-import { GroupMemberItem, GroupMemberRow, GroupSummaryCard, GroupSummaryItem } from "./components/group_row.slint";
-import { ComparisonMetadata, InspectorPane } from "./components/inspector_pane.slint";
-import { RecycleConfirmDialog } from "./components/dialogs.slint";
-
-export component AppWindow inherits Window {
-    title: "ClearFrame — Duplicate & Similar Image Finder";
+    code: `export component AppWindow inherits Window {
+    title: "ClearFrame";
+    icon: @image-url("../assets/clearframe_icon.png");
     no-frame: true;
     resize-border-width: 6px;
     preferred-width: 1400px;
     preferred-height: 860px;
     background: Theme.bg-canvas;
-    // Full Rust <-> Slint callbacks for window controls, folders, filters, slider & Recycle Bin
+
+    in-out property <bool> is-drag-over: false;
+    in-out property <bool> show-folders-dialog: false;
+    in-out property <bool> show-settings-dialog: false;
+    in-out property <bool> show-confirm-dialog: false;
+    // Wide GroupBrowserPane + InspectorPane + Drag & Drop Overlay
+}`,
+  },
+  {
+    path: 'ui/components/folders_modal.slint',
+    role: 'Dedicated Folders popup modal with drag & drop support and directory toggles',
+    language: 'slint',
+    code: `export component FolderModal inherits Rectangle {
+    in property <bool> visible-dialog: false;
+    in property <[FolderItem]> folders: [];
+    in property <bool> is-scanning: false;
+    callback add-folder();
+    callback toggle-folder(int);
+    callback remove-folder(int);
+    callback start-scan();
+    callback close();
+}`,
+  },
+  {
+    path: 'ui/components/settings_modal.slint',
+    role: 'Unified Settings popup modal (Detection, Hybrid AI, 1–100% threshold & Safety)',
+    language: 'slint',
+    code: `export struct ScanSettingsState {
+    detect_exact: bool,
+    detect_similar: bool,
+    similarity_threshold: int,
+    use_offline_ai: bool,
+    skip_cloud_placeholders: bool,
+    skip_reparse_points: bool,
+    dedupe_hardlinks: bool,
+    exclude_system_paths: bool,
 }`,
   },
   {
     path: 'ui/components/inspector_pane.slint',
-    role: 'Side-by-side Keep vs Candidate previews + tabular metadata comparison table',
+    role: 'Side-by-side Keep vs Compare previews + tabular metadata comparison',
     language: 'slint',
-    code: `export struct ComparisonMetadata {
-    keep_name: string,
-    keep_resolution: string,
-    keep_size: string,
-    keep_modified: string,
-    keep_hash: string,
-    keep_recycle: string,
-    cand_name: string,
-    cand_resolution: string,
-    cand_size: string,
-    cand_modified: string,
-    cand_hash: string,
-    cand_similarity: string,
-    cand_recycle: string,
+    code: `export component InspectorPane inherits SurfaceCard {
+    in property <bool> has-selection: false;
+    in property <string> group-title: "";
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in property <ComparisonMetadata> meta;
 }`,
   },
 ];
 
 export const RUST_SOURCE_FILES: SourceFileEntry[] = [
   {
+    path: 'rust/src/main.rs',
+    role: 'Slint bootstrap, native winit_030 drag-and-drop import & background callbacks',
+    language: 'rust',
+    code: `fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
+    let weak = window.as_weak();
+    let state_ref = Arc::clone(state);
+    window.window().on_winit_window_event(move |_win, event| {
+        match event {
+            WindowEvent::HoveredFile(_) => { /* show drop overlay */ }
+            WindowEvent::HoveredFileCancelled => { /* hide drop overlay */ }
+            WindowEvent::DroppedFile(path) => {
+                // Add dropped folder (or parent folder of dropped image)
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    });
+}`,
+  },
+  {
     path: 'rust/src/hashing/exact.rs',
-    role: '4-stage exact duplicate pipeline: Size -> Head+Tail 16 KiB BLAKE3 -> Full BLAKE3 -> Byte Verify + Hardlink check',
+    role: '4-stage exact duplicate pipeline: Size -> Head+Tail BLAKE3 -> Full BLAKE3 + EXIF dims',
     language: 'rust',
-    code: `fn hash_head_and_tail(path: &Path, size_bytes: u64) -> Option<[u8; 32]> {
-    let mut file = File::open(path).ok()?;
-    let mut hasher = blake3::Hasher::new();
-    let mut buf = vec![0u8; PARTIAL_SLICE_BYTES];
-
-    let head_read = file.read(&mut buf).ok()?;
-    hasher.update(&buf[..head_read]);
-
-    if size_bytes > (PARTIAL_SLICE_BYTES as u64) * 2 {
-        let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
-        if file.seek(SeekFrom::Start(tail_offset)).is_ok() {
-            let tail_read = file.read(&mut buf).ok()?;
-            hasher.update(&buf[..tail_read]);
-        }
+    code: `fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Option<[u8; 32]>) {
+    if size_bytes <= (PARTIAL_SLICE_BYTES as u64) * 2 {
+        let no_cancel = AtomicBool::new(false);
+        let full = hash_full(path, &no_cancel);
+        return (full, full);
     }
-    Some(*hasher.finalize().as_bytes())
+    // Hash first 16 KiB + seek to last 16 KiB with BLAKE3
 }`,
   },
   {
-    path: 'rust/src/hashing/perceptual.rs',
-    role: 'EXIF-aware single-pass 32×32 luma h/v dHash + OnceLock DCT pHash + BK-Tree clustering',
+    path: 'rust/src/hashing/vision_ai.rs',
+    role: 'Pure-Rust offline Vision AI (Sobel HOG edges, 4×4 luma, opponent chroma, hue palette, mirror-symmetric LSH)',
     language: 'rust',
-    code: `pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
-    let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
-    let decoded = reader.decode().ok()?;
-    let orientation = read_jpeg_exif_orientation(path);
-    let normalized = apply_exif_orientation(decoded, orientation);
-
-    let grid = downsample_to_32x32_luma(&normalized);
-    Some(PerceptualSignature {
-        dhash: compute_dhash_from_grid(&grid),
-        v_dhash: compute_v_dhash_from_grid(&grid),
-        phash: compute_phash_from_grid(&grid),
-        width: normalized.width(),
-        height: normalized.height(),
-    })
+    code: `pub fn extract_vision_descriptor(img: &DynamicImage) -> VisionDescriptor {
+    // Single-pass 64×64 RGB planes -> 4×4 mean-centered luma, opponent chroma,
+    // 16-bin Hue-Chroma palette & 2×2×8 Sobel HOG edge orientation descriptor
 }`,
   },
   {
-    path: 'rust/src/fs_walker/mod.rs',
-    role: 'Root deduplication, Windows attributes (reparse/cloud), GetDriveTypeW & NTFS hardlink identity',
+    path: 'rust/src/hashing/hybrid.rs',
+    role: '5-signal Hybrid Model combining 4 BK-Tree perceptual hashes + Offline Vision AI + mirror & flat-image guards',
     language: 'rust',
-    code: `pub fn normalize_scan_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
-    let mut canonical: Vec<PathBuf> = roots
-        .iter()
-        .filter_map(|p| fs::canonicalize(p).ok().or_else(|| Some(p.clone())))
-        .collect();
-    canonical.sort_by_key(|p| p.components().count());
-
-    let mut deduped: Vec<PathBuf> = Vec::new();
-    for path in canonical {
-        if !deduped.iter().any(|parent| path.starts_with(parent)) {
-            deduped.push(path);
-        }
-    }
-    deduped
+    code: `pub fn score_hybrid_pair(
+    anchor: &ImageEntry,
+    cand: &ImageEntry,
+    threshold_pct: u8,
+    use_offline_ai: bool,
+) -> Option<HybridMatch> {
+    // 40% (pHash + h-dHash + v-dHash) + 28% HOG Edges + 14% Luma + 18% Color/Palette
 }`,
   },
   {
     path: 'rust/src/safety/mod.rs',
     role: 'Pre-deletion file revalidation, UNC/removable Recycle Bin guard, last-copy guard & trash::delete',
     language: 'rust',
-    code: `if !report.groups_leaving_zero_copies.is_empty() && !allow_last_copy_override {
-    outcome.errors.push(
-        "Blocked: one or more groups have all members selected without explicit override."
-            .to_string(),
-    );
-    return outcome;
-}
-if !revalidate_member(&member) {
+    code: `if !revalidate_member(&member) {
     outcome.skipped_changed.push(member.entry.path.display().to_string());
     retained.push(member);
     continue;

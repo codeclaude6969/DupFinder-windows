@@ -1,8 +1,8 @@
 import { Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
 import { formatBytes, hasAllMembersSelected } from '../utils/format';
-import { AlertCallout } from './common';
+import { AlertCallout, Button, IconButton } from './common';
 
 interface RecycleModalProps {
   isOpen: boolean;
@@ -19,6 +19,13 @@ export function RecycleModal({
 }: RecycleModalProps) {
   const [overrideLastCopy, setOverrideLastCopy] = useState(false);
   const [excludeUnc, setExcludeUnc] = useState(true);
+
+  useEffect(() => {
+    if (isOpen) {
+      setOverrideLastCopy(false);
+      setExcludeUnc(true);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -64,27 +71,24 @@ export function RecycleModal({
               id="recycle-modal-title"
               className="text-base font-semibold text-[#111827]"
             >
-              Pre-Flight Safety Check &amp; Recycle Bin
+              Move to Recycle Bin?
             </h2>
           </div>
-          <button
-            type="button"
+          <IconButton
+            variant="subtle"
+            size="sm"
             onClick={onClose}
             aria-label="Close confirmation dialog"
-            className="p-1 text-[#6B7280] hover:text-[#111827] rounded-md cursor-pointer"
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X className="w-4 h-4" aria-hidden="true" />
+          </IconButton>
         </div>
 
         <div className="p-6 flex flex-col gap-4 text-xs">
           <div className="p-3.5 rounded-lg bg-[#F6F7F9] border border-[#E2E6EC] flex items-center justify-between">
             <div>
               <div className="font-semibold text-[#111827]">
-                {effectiveItems.length} files queued for Windows Recycle Bin
-              </div>
-              <div className="text-[#6B7280] mt-0.5">
-                Size, mtime, and file identity are revalidated immediately before moving.
+                {effectiveItems.length} file(s) will move to the Windows Recycle Bin
               </div>
             </div>
             <div className="text-right font-mono font-semibold text-sm text-[#0F6CBD] tabular-nums">
@@ -92,17 +96,11 @@ export function RecycleModal({
             </div>
           </div>
 
-          <AlertCallout
-            tone="safe"
-            title="Pre-deletion validation passed"
-            description="All local NTFS volumes support Recycle Bin recovery; hard links will unlink without deleting shared physical data if another link remains."
-          />
-
           {nonRecyclableItems.length > 0 && (
             <AlertCallout
               tone="warning"
-              title={`${nonRecyclableItems.length} file(s) reside on a network share`}
-              description="Windows deletes UNC paths permanently instead of using the Recycle Bin. ClearFrame blocks silent permanent deletion."
+              title={`${nonRecyclableItems.length} file(s) cannot use the Recycle Bin`}
+              description="Network share files would be permanently deleted."
             >
               <label className="flex items-center gap-2 font-medium text-[#111827] cursor-pointer">
                 <input
@@ -111,7 +109,7 @@ export function RecycleModal({
                   onChange={(e) => setExcludeUnc(e.target.checked)}
                   className="h-4 w-4 accent-[#0F6CBD] rounded cursor-pointer"
                 />
-                <span>Skip network-share files and keep them untouched</span>
+                <span>Skip non-recyclable files</span>
               </label>
             </AlertCallout>
           )}
@@ -119,8 +117,8 @@ export function RecycleModal({
           {zeroCopyGroups.length > 0 && (
             <AlertCallout
               tone="danger"
-              title={`${zeroCopyGroups.length} group(s) have every member selected`}
-              description="Proceeding will leave zero copies of those images in your scanned folders."
+              title={`All copies are selected in ${zeroCopyGroups.length} group(s)`}
+              description="No copy of those images will remain."
             >
               <label className="flex items-center gap-2 font-medium text-[#111827] cursor-pointer">
                 <input
@@ -129,7 +127,7 @@ export function RecycleModal({
                   onChange={(e) => setOverrideLastCopy(e.target.checked)}
                   className="h-4 w-4 accent-[#DC2626] rounded cursor-pointer"
                 />
-                <span>Explicit override: move every member in those groups</span>
+                <span>Confirm moving every copy</span>
               </label>
             </AlertCallout>
           )}
@@ -145,9 +143,9 @@ export function RecycleModal({
                 </span>
                 <span className="font-mono text-[11px] text-[#111827] tabular-nums shrink-0">
                   {member.recycleSupport !== 'supported' && excludeUnc
-                    ? 'Skipped (UNC)'
+                    ? 'Skipped'
                     : member.isHardLinkSibling
-                      ? 'Unlink (0 B)'
+                      ? 'Hard link'
                       : formatBytes(member.sizeBytes)}
                 </span>
               </div>
@@ -155,22 +153,19 @@ export function RecycleModal({
           </div>
         </div>
 
-        <div className="px-6 py-4 bg-[#F6F7F9] border-t border-[#E2E6EC] flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-[#111827] bg-white border border-[#CBD5E1] rounded-md hover:bg-[#F0F2F5] transition-colors cursor-pointer"
-          >
+        <div className="px-6 py-4 bg-[#F8FAFC] border-t border-[#E2E6EC] flex items-center justify-end gap-2.5">
+          <Button variant="secondary" size="md" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="danger"
+            size="md"
             disabled={!canProceed}
             onClick={() => onConfirmRecycle(excludeUnc)}
-            className="px-4 py-2 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] disabled:bg-[#CBD5E1] disabled:text-[#6B7280] rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed"
+            icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            Move {effectiveItems.length} to Recycle Bin
-          </button>
+            Move to Bin ({effectiveItems.length})
+          </Button>
         </div>
       </div>
     </div>

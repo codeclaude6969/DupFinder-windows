@@ -1,13 +1,38 @@
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, ButtonVariant } from "./button.slint";
-import { SubtleBox } from "./common.slint";
 
-component SegmentedFilterTab inherits AppButton {
+component SegmentedFilterTab inherits Rectangle {
+    in property <string> label;
     in property <bool> is-active: false;
-    compact: true;
+    callback clicked();
+
     horizontal-stretch: 1;
-    variant: is-active ? ButtonVariant.Secondary : ButtonVariant.Subtle;
+    border-radius: Theme.radius-sm;
+    border-width: root.is-active ? 1px : 0px;
+    border-color: Theme.border-hairline;
+    background: root.is-active
+        ? Theme.bg-surface
+        : (touch.has-hover ? #E5E9F0 : transparent);
+    drop-shadow-blur: root.is-active ? 3px : 0px;
+    drop-shadow-offset-y: root.is-active ? 1px : 0px;
+    drop-shadow-color: root.is-active ? Theme.shadow-subtle : transparent;
+
+    animate background { duration: 110ms; easing: ease-out; }
+
+    Text {
+        text: root.label;
+        font-size: 12px;
+        font-weight: root.is-active ? 600 : 500;
+        color: root.is-active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
 }
 
 export component FilterBar inherits VerticalLayout {
@@ -20,14 +45,14 @@ export component FilterBar inherits VerticalLayout {
 
     spacing: Theme.space-sm;
 
-    SubtleBox {
+    Rectangle {
         height: 36px;
         border-radius: Theme.radius-md;
-        border-width: 0px;
+        background: Theme.bg-subtle;
 
         HorizontalLayout {
-            padding: 4px;
-            spacing: 4px;
+            padding: 3px;
+            spacing: 3px;
 
             SegmentedFilterTab {
                 label: "All";
@@ -54,7 +79,7 @@ export component FilterBar inherits VerticalLayout {
                 }
             }
             SegmentedFilterTab {
-                label: "Warnings";
+                label: "Alerts";
                 is-active: root.active-tab == 3;
                 clicked => {
                     root.active-tab = 3;
@@ -68,8 +93,9 @@ export component FilterBar inherits VerticalLayout {
         spacing: Theme.space-xs;
 
         LineEdit {
+            height: Theme.control-height-sm;
             horizontal-stretch: 1;
-            placeholder-text: "Filter by filename or path...";
+            placeholder-text: "Search files...";
             text <=> root.search-text;
             edited(val) => { root.search-changed(val); }
         }

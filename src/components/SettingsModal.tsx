@@ -1,5 +1,6 @@
 import { Settings, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { ScanConfig } from '../types/simulator';
+import { Button, IconButton } from './common';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -31,32 +32,27 @@ export function SettingsModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-[#E2E6EC] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Settings className="w-4 h-4 text-[#0F6CBD]" aria-hidden="true" />
-            <div>
-              <h2 id="settings-modal-title" className="text-base font-semibold text-[#111827]">
-                Scan &amp; Safety Settings
-              </h2>
-              <p className="text-xs text-[#6B7280]">
-                Detection thresholds, Offline Vision AI, and Windows protections
-              </p>
-            </div>
+            <h2 id="settings-modal-title" className="text-base font-semibold text-[#111827]">
+              Settings
+            </h2>
           </div>
-          <button
-            type="button"
+          <IconButton
+            variant="subtle"
+            size="sm"
             onClick={onClose}
             aria-label="Close settings"
-            className="p-1.5 rounded-md text-[#6B7280] hover:text-[#111827] hover:bg-[#F0F2F5] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="p-5 flex flex-col gap-4 overflow-y-auto">
           <section className="p-4 rounded-lg bg-[#F6F7F9] border border-[#E2E6EC] flex flex-col gap-3">
             <div className="flex items-center gap-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#4B5563]" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-[#111827]">Detection Engine</h3>
+              <h3 className="text-sm font-semibold text-[#111827]">Detection</h3>
             </div>
 
             <label className="flex items-center gap-2.5 text-xs text-[#111827] cursor-pointer">
@@ -66,7 +62,7 @@ export function SettingsModal({
                 onChange={(e) => onUpdateConfig({ detectExact: e.target.checked })}
                 className="h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer"
               />
-              <span>Exact duplicates (BLAKE3 cryptographic match)</span>
+              <span>Exact duplicates (BLAKE3)</span>
             </label>
 
             <label className="flex items-center gap-2.5 text-xs text-[#111827] cursor-pointer">
@@ -76,7 +72,7 @@ export function SettingsModal({
                 onChange={(e) => onUpdateConfig({ detectSimilar: e.target.checked })}
                 className="h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer"
               />
-              <span>Similar images (Offline AI + Perceptual)</span>
+              <span>Similar images (Hybrid AI)</span>
             </label>
 
             <div
@@ -85,7 +81,7 @@ export function SettingsModal({
               }`}
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#4B5563]">Similarity threshold (1–100%)</span>
+                <span className="font-medium text-[#4B5563]">Similarity threshold</span>
                 <span className="font-mono font-semibold text-[#0F6CBD] tabular-nums">
                   {config.similarityThreshold}%
                 </span>
@@ -100,18 +96,13 @@ export function SettingsModal({
                 aria-label="Perceptual similarity threshold percentage"
                 className="w-full accent-[#0F6CBD] cursor-pointer"
               />
-              <div className="flex items-center justify-between text-[11px] text-[#6B7280] tabular-nums">
-                <span>1% Broad</span>
-                <span>88% Balanced</span>
-                <span>100% Exact</span>
-              </div>
             </div>
           </section>
 
           <section className="p-4 rounded-lg bg-[#F6F7F9] border border-[#E2E6EC] flex flex-col gap-2.5">
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-[#111827]">Windows Safety Guards</h3>
+              <h3 className="text-sm font-semibold text-[#111827]">Safety</h3>
             </div>
 
             <label className="flex items-start gap-2.5 text-xs text-[#4B5563] cursor-pointer">
@@ -121,7 +112,7 @@ export function SettingsModal({
                 onChange={(e) => onUpdateConfig({ skipCloudPlaceholders: e.target.checked })}
                 className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer"
               />
-              <span>Skip OneDrive offline placeholders</span>
+              <span>Skip cloud-only files</span>
             </label>
 
             <label className="flex items-start gap-2.5 text-xs text-[#4B5563] cursor-pointer">
@@ -131,7 +122,7 @@ export function SettingsModal({
                 onChange={(e) => onUpdateConfig({ skipReparsePoints: e.target.checked })}
                 className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer"
               />
-              <span>Skip NTFS junctions &amp; symlinks</span>
+              <span>Skip links &amp; junctions</span>
             </label>
 
             <label className="flex items-start gap-2.5 text-xs text-[#4B5563] cursor-pointer">
@@ -141,7 +132,7 @@ export function SettingsModal({
                 onChange={(e) => onUpdateConfig({ dedupeHardLinks: e.target.checked })}
                 className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer"
               />
-              <span>Treat NTFS hard links as one physical file</span>
+              <span>Ignore hard-link duplicates</span>
             </label>
 
             <label className="flex items-start gap-2.5 text-xs text-[#4B5563] cursor-pointer">
@@ -151,26 +142,18 @@ export function SettingsModal({
                 onChange={(e) => onUpdateConfig({ excludeSystemPaths: e.target.checked })}
                 className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer"
               />
-              <span>Exclude Windows, Program Files &amp; Recycle Bin</span>
+              <span>Protect system folders</span>
             </label>
           </section>
         </div>
 
-        <div className="px-5 py-3.5 bg-[#F6F7F9] border-t border-[#E2E6EC] flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onResetDefaults}
-            className="px-3 py-1.5 text-xs font-medium text-[#4B5563] bg-white hover:bg-[#E9ECEF] border border-[#E2E6EC] rounded-md cursor-pointer"
-          >
-            Reset Defaults
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 text-xs font-semibold text-white bg-[#0F6CBD] hover:bg-[#0B5AA0] rounded-md cursor-pointer"
-          >
+        <div className="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E6EC] flex items-center justify-between gap-3">
+          <Button variant="secondary" size="sm" onClick={onResetDefaults}>
+            Reset
+          </Button>
+          <Button variant="primary" size="sm" onClick={onClose}>
             Done
-          </button>
+          </Button>
         </div>
       </div>
     </div>

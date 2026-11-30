@@ -1,4 +1,12 @@
-import { Image as ImageIcon, Link2, Search } from 'lucide-react';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  Image as ImageIcon,
+  Link2,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import {
   AutoSelectRule,
   DuplicateGroup,
@@ -10,7 +18,7 @@ import {
   getGroupReclaimableBytes,
   hasAllMembersSelected,
 } from '../utils/format';
-import { AlertCallout, SafeImage, SegmentedTabs } from './common';
+import { AlertCallout, Button, SafeImage, SegmentedTabs } from './common';
 
 interface GroupListPaneProps {
   groups: DuplicateGroup[];
@@ -31,7 +39,7 @@ const FILTER_TABS: { id: GroupFilterTab; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'exact', label: 'Exact' },
   { id: 'similar', label: 'Similar' },
-  { id: 'warnings', label: 'Warnings' },
+  { id: 'warnings', label: 'Alerts' },
 ];
 
 export function GroupListPane({
@@ -50,67 +58,98 @@ export function GroupListPane({
 }: GroupListPaneProps) {
   return (
     <section className="flex-1 min-w-[380px] bg-white border border-[#E2E6EC] rounded-xl flex flex-col overflow-hidden">
-      <div className="p-4 border-b border-[#E2E6EC] flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="p-3.5 border-b border-[#E2E6EC] flex flex-col gap-2.5 bg-white">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
           <SegmentedTabs
             items={FILTER_TABS}
             value={filterTab}
             onChange={onFilterTabChange}
           />
 
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-groups" className="text-xs text-[#6B7280] whitespace-nowrap">
-              Sort
-            </label>
+          <div className="relative inline-flex items-center shrink-0">
+            <ArrowUpDown
+              className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 pointer-events-none"
+              aria-hidden="true"
+            />
             <select
               id="sort-groups"
+              aria-label="Sort duplicate groups"
               value={sortBy}
               onChange={(e) => onSortChange(e.target.value as SortOption)}
-              className="text-xs font-medium text-[#111827] bg-[#F6F7F9] border border-[#E2E6EC] rounded-md px-2.5 py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0F6CBD]"
+              className="appearance-none h-8 pl-8 pr-7 text-xs font-medium text-[#0F172A] bg-white border border-[#E2E6EC] hover:border-[#CBD5E1] rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#0F6CBD]"
             >
-              <option value="reclaimable">Reclaimable Space</option>
-              <option value="similarity">Similarity %</option>
-              <option value="count">File Count</option>
+              <option value="reclaimable">Sort: Space</option>
+              <option value="similarity">Sort: Match %</option>
+              <option value="count">Sort: Copies</option>
             </select>
+            <ChevronDown
+              className="w-3.5 h-3.5 text-[#64748B] absolute right-2 pointer-events-none"
+              aria-hidden="true"
+            />
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[180px]">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-[160px]">
             <Search
-              className="w-3.5 h-3.5 text-[#6B7280] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Filter by filename or folder path..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F6F7F9] border border-[#E2E6EC] rounded-md text-[#111827] placeholder:text-[#6B7280] focus:bg-white focus:border-[#0F6CBD] focus:outline-none"
+              placeholder="Search files..."
+              className="w-full h-8 pl-8 pr-7 text-xs bg-[#F8FAFC] border border-[#E2E6EC] rounded-lg text-[#0F172A] placeholder:text-[#64748B] focus:bg-white focus:border-[#0F6CBD] focus:outline-none transition-colors"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <select
-            aria-label="Apply auto-select rule"
-            defaultValue=""
-            onChange={(e) => {
-              const val = e.target.value as AutoSelectRule | '';
-              if (val) {
-                onApplyAutoSelect(val);
-                e.target.value = '';
-              }
-            }}
-            className="text-xs font-medium text-[#0F6CBD] bg-[#EAF3FC] border border-[#0F6CBD]/25 rounded-md px-2.5 py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#0F6CBD]"
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => onApplyAutoSelect('keep_highest_resolution')}
+            icon={<Sparkles className="w-3.5 h-3.5 text-[#0F6CBD]" aria-hidden="true" />}
           >
-            <option value="" disabled>
-              Auto-Select Rule...
-            </option>
-            <option value="keep_highest_resolution">Keep Highest Resolution</option>
-            <option value="keep_oldest">Keep Oldest Modified</option>
-            <option value="keep_newest">Keep Newest Modified</option>
-            <option value="keep_largest_file">Keep Largest File Size</option>
-            <option value="clear_all">Clear All Selections</option>
-          </select>
+            Keep Best
+          </Button>
+
+          <div className="relative inline-flex items-center shrink-0">
+            <select
+              aria-label="More auto-select rules"
+              defaultValue=""
+              onChange={(e) => {
+                const val = e.target.value as AutoSelectRule | '';
+                if (val) {
+                  onApplyAutoSelect(val);
+                  e.target.value = '';
+                }
+              }}
+              className="appearance-none h-8 pl-2.5 pr-6 text-xs font-medium text-[#475569] bg-white border border-[#E2E6EC] hover:border-[#CBD5E1] hover:text-[#0F172A] rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#0F6CBD]"
+            >
+              <option value="" disabled>
+                Rules
+              </option>
+              <option value="keep_highest_resolution">Keep Highest Resolution</option>
+              <option value="keep_oldest">Keep Oldest Modified</option>
+              <option value="keep_newest">Keep Newest Modified</option>
+              <option value="keep_largest_file">Keep Largest Size</option>
+              <option value="clear_all">Clear All</option>
+            </select>
+            <ChevronDown
+              className="w-3.5 h-3.5 text-[#64748B] absolute right-2 pointer-events-none"
+              aria-hidden="true"
+            />
+          </div>
         </div>
       </div>
 
@@ -119,10 +158,10 @@ export function GroupListPane({
           <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-6">
             <ImageIcon className="w-8 h-8 text-[#9CA3AF] mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold text-[#111827]">
-              No matching image groups
+              No matches found
             </p>
-            <p className="text-xs text-[#6B7280] mt-1 max-w-xs">
-              Adjust your similarity threshold slider, enable a detection mode, or clear your search filter.
+            <p className="text-xs text-[#6B7280] mt-1">
+              Drop folders anywhere to add &amp; scan
             </p>
           </div>
         ) : (
@@ -157,14 +196,12 @@ export function GroupListPane({
                             : 'font-medium text-[#4B5563]'
                         }
                       >
-                        {group.kind === 'exact'
-                          ? 'Exact BLAKE3 match'
-                          : 'Perceptual dHash'}
+                        {group.kind === 'exact' ? 'Exact' : 'Hybrid AI'}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>{group.similarityPct}% similarity</span>
+                      <span>{group.similarityPct}%</span>
                       <span aria-hidden="true">·</span>
-                      <span>{group.members.length} files</span>
+                      <span>{group.members.length} copies</span>
                     </div>
                   </div>
 
@@ -172,7 +209,6 @@ export function GroupListPane({
                     <div className="text-xs font-mono font-semibold text-[#0F6CBD] tabular-nums">
                       {formatBytes(reclaimBytes)}
                     </div>
-                    <div className="text-[11px] text-[#6B7280]">reclaimable</div>
                   </div>
                 </div>
 
@@ -255,17 +291,15 @@ export function GroupListPane({
                             <span aria-hidden="true">·</span>
                             <span>
                               {member.isHardLinkSibling
-                                ? '0 B extra (hard link)'
+                                ? 'Hard link'
                                 : formatBytes(member.sizeBytes)}
                             </span>
-                            <span aria-hidden="true">·</span>
-                            <span>{member.modifiedIso}</span>
                             {member.isHardLinkSibling && (
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span className="inline-flex items-center gap-1 text-[#0F6CBD]">
                                   <Link2 className="w-3 h-3" aria-hidden="true" />
-                                  NTFS hard link
+                                  Shared
                                 </span>
                               </>
                             )}
@@ -273,7 +307,7 @@ export function GroupListPane({
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span className="text-[#D97706] font-medium">
-                                  No Recycle Bin
+                                  No Bin
                                 </span>
                               </>
                             )}

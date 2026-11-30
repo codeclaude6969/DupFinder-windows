@@ -25,10 +25,16 @@ pub struct WalkOutput {
 
 /// Removes duplicate or nested roots (e.g. `C:\Pics` and `C:\Pics\Trips`) so files
 /// are never scanned twice and falsely matched against themselves.
+/// Strips Windows `\\?\` extended-length prefixes so local drives retain Recycle Bin support.
 pub fn normalize_scan_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
     let mut canonical: Vec<PathBuf> = roots
         .iter()
-        .filter_map(|p| fs::canonicalize(p).ok().or_else(|| Some(p.clone())))
+        .filter_map(|p| {
+            fs::canonicalize(p)
+                .ok()
+                .map(strip_windows_verbatim_prefix)
+                .or_else(|| Some(strip_windows_verbatim_prefix(p.clone())))
+        })
         .collect();
     canonical.sort_by_key(|p| p.components().count());
 
@@ -39,6 +45,17 @@ pub fn normalize_scan_roots(roots: &[PathBuf]) -> Vec<PathBuf> {
         }
     }
     deduped
+}
+
+fn strip_windows_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let raw = path.to_string_lossy();
+    if let Some(unc_tail) = raw.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{unc_tail}"));
+    }
+    if let Some(local_tail) = raw.strip_prefix(r"\\?\") {
+        return PathBuf::from(local_tail);
+    }
+    path
 }
 
 pub fn collect_image_entries(
@@ -290,8 +307,17 @@ fn detect_recycle_support_cached(
     size_bytes: u64,
     drive_cache: &mut HashMap<OsString, bool>,
 ) -> RecycleSupport {
+    let is_unc_prefix = matches!(
+        path.components().next(),
+        Some(std::path::Component::Prefix(p))
+            if matches!(
+                p.kind(),
+                std::path::Prefix::UNC(_, _) | std::path::Prefix::VerbatimUNC(_, _)
+            )
+    );
     let raw = path.to_string_lossy();
-    if raw.starts_with(r"\\") {
+    let looks_unc = is_unc_prefix || (raw.starts_with(r"\\") && !raw.starts_with(r"\\?\"));
+    if looks_unc {
         return RecycleSupport::NetworkSharePermanent;
     }
     if is_remote_or_removable_drive_cached(path, drive_cache) {
@@ -413,5 +439,14 @@ mod tests {
         let res = normalize_scan_roots(&[child.clone(), tmp.clone()]);
         assert_eq!(res.len(), 1);
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn verbatim_prefix_stripped_without_marking_local_as_unc() {
+        let stripped = strip_windows_verbatim_prefix(PathBuf::from(r"\\?\C:\Pictures\a.jpg"));
+        assert_eq!(stripped, PathBuf::from(r"C:\Pictures\a.jpg"));
+
+        let unc = strip_windows_verbatim_prefix(PathBuf::from(r"\\?\UNC\nas\photos\a.jpg"));
+        assert_eq!(unc, PathBuf::from(r"\\nas\photos\a.jpg"));
     }
 }

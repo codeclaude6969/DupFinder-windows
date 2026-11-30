@@ -55,6 +55,14 @@ component PreviewFrame inherits SubtleBox {
                 height: 100%;
                 image-fit: contain;
             }
+
+            if root.preview.width == 0 : Text {
+                text: "No preview";
+                font-size: Theme.font-caption;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
         }
     }
 }
@@ -64,6 +72,7 @@ component SpecTableRow inherits Rectangle {
     in property <string> left-value;
     in property <string> right-value;
     in property <color> right-color: Theme.text-primary;
+    in property <bool> show-divider: true;
 
     height: 30px;
     background: transparent;
@@ -99,7 +108,7 @@ component SpecTableRow inherits Rectangle {
                 overflow: elide;
             }
         }
-        HairlineDivider {}
+        if root.show-divider : HairlineDivider {}
     }
 }
 
@@ -130,7 +139,7 @@ export component InspectorPane inherits SurfaceCard {
 
         HorizontalLayout {
             alignment: space-between;
-            SectionHeading { text: "Visual Comparison"; }
+            SectionHeading { text: "Preview"; }
             if root.has-selection : Text {
                 text: root.group-title;
                 font-size: Theme.font-caption;
@@ -141,7 +150,7 @@ export component InspectorPane inherits SurfaceCard {
 
         if !root.has-selection : EmptyStateBox {
             vertical-stretch: 1;
-            message: "Select a duplicate or similar image group to compare resolution, BLAKE3 / dHash similarity, and Recycle Bin safety.";
+            message: "Select a group to compare images";
         }
 
         if root.has-selection : VerticalLayout {
@@ -159,7 +168,7 @@ export component InspectorPane inherits SurfaceCard {
                 }
 
                 PreviewFrame {
-                    header-text: "Candidate · " + root.meta.cand_name;
+                    header-text: "Compare · " + root.meta.cand_name;
                     header-color: Theme.status-danger;
                     preview: root.candidate-preview;
                 }
@@ -169,28 +178,17 @@ export component InspectorPane inherits SurfaceCard {
                 border-radius: Theme.radius-md;
 
                 VerticalLayout {
-                    Rectangle {
-                        height: 28px;
-                        background: Theme.bg-subtle;
-                        HorizontalLayout {
-                            padding-left: Theme.space-sm;
-                            padding-right: Theme.space-sm;
-                            spacing: Theme.space-sm;
-                            Text { width: 84px; text: "Attribute"; font-size: Theme.font-caption; font-weight: 600; color: Theme.text-secondary; vertical-alignment: center; }
-                            Text { horizontal-stretch: 1; text: "Primary"; font-size: Theme.font-caption; font-weight: 600; color: Theme.text-secondary; vertical-alignment: center; }
-                            Text { horizontal-stretch: 1; text: "Candidate"; font-size: Theme.font-caption; font-weight: 600; color: Theme.text-secondary; vertical-alignment: center; }
-                        }
-                    }
                     SpecTableRow { label: "Resolution"; left-value: root.meta.keep_resolution; right-value: root.meta.cand_resolution; }
-                    SpecTableRow { label: "File Size"; left-value: root.meta.keep_size; right-value: root.meta.cand_size; }
+                    SpecTableRow { label: "Size"; left-value: root.meta.keep_size; right-value: root.meta.cand_size; }
                     SpecTableRow { label: "Modified"; left-value: root.meta.keep_modified; right-value: root.meta.cand_modified; }
-                    SpecTableRow { label: "BLAKE3"; left-value: root.meta.keep_hash; right-value: root.meta.cand_hash; }
-                    SpecTableRow { label: "Similarity"; left-value: "100% anchor"; right-value: root.meta.cand_similarity; }
+                    SpecTableRow { label: "Hash"; left-value: root.meta.keep_hash; right-value: root.meta.cand_hash; }
+                    SpecTableRow { label: "Match"; left-value: "Anchor"; right-value: root.meta.cand_similarity; }
                     SpecTableRow {
                         label: "Recycle Bin";
                         left-value: root.meta.keep_recycle;
                         right-value: root.meta.cand_recycle;
                         right-color: root.meta.cand_recycle == "Supported" ? Theme.status-safe : Theme.status-warn;
+                        show-divider: false;
                     }
                 }
             }

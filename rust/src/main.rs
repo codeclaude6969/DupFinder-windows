@@ -6,9 +6,11 @@ mod fs_walker;
 mod hashing;
 mod safety;
 
-use app::controller::{spawn_background_scan, AppState, FilterMode};
+use app::controller::{spawn_background_regroup, spawn_background_scan, AppState, FilterMode};
 use app::presenter::sync_window_from_state;
 use domain::AutoSelectRule;
+use slint::winit_030::winit::event::WindowEvent;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{SharedString, Weak};
 use std::sync::{Arc, Mutex};
 
@@ -40,9 +42,54 @@ fn main() -> Result<(), slint::PlatformError> {
     sync_window_from_state(&window, &state);
 
     wire_window_controls(&window);
+    wire_drag_and_drop(&window, &state);
     wire_app_callbacks(&window, &state);
 
     window.run()
+}
+
+fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
+    let weak = window.as_weak();
+    let state_ref = Arc::clone(state);
+    window.window().on_winit_window_event(move |_win, event| {
+        match event {
+            WindowEvent::HoveredFile(_) => {
+                if let Some(win) = weak.upgrade() {
+                    win.set_is_drag_over(true);
+                }
+            }
+            WindowEvent::HoveredFileCancelled => {
+                if let Some(win) = weak.upgrade() {
+                    win.set_is_drag_over(false);
+                }
+            }
+            WindowEvent::DroppedFile(path) => {
+                if let Some(win) = weak.upgrade() {
+                    win.set_is_drag_over(false);
+                }
+                let target_dir = if path.is_dir() {
+                    Some(path.clone())
+                } else if path.is_file() {
+                    path.parent().map(|p| p.to_path_buf())
+                } else {
+                    None
+                };
+                if let Some(dir) = target_dir {
+                    with_state_and_sync(&weak, &state_ref, |guard| {
+                        guard.add_folder(dir.clone());
+                        let name = dir
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| dir.display().to_string());
+                        guard.progress.stage_label = format!("Added {name}");
+                        true
+                    });
+                }
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    });
 }
 
 fn wire_window_controls(window: &AppWindow) {
@@ -91,6 +138,16 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_start_scan(move || {
+            let has_enabled = state_ref
+                .lock()
+                .map(|g| g.folders.iter().any(|f| f.enabled))
+                .unwrap_or(false);
+            if !has_enabled {
+                if let Some(win) = weak.upgrade() {
+                    win.set_show_folders_dialog(true);
+                }
+                return;
+            }
             let weak_ui = weak.clone();
             let state_inner = Arc::clone(&state_ref);
             spawn_background_scan(Arc::clone(&state_ref), move || {
@@ -164,7 +221,20 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 guard.config.dedupe_hardlinks = s.dedupe_hardlinks;
                 guard.config.exclude_system_paths = s.exclude_system_paths;
 
+                let need_bg_extract = s.detect_similar && !guard.perceptual_ready;
                 if cluster_changed && !guard.cached_entries.is_empty() && !guard.is_scanning {
+                    if need_bg_extract {
+                        drop(guard);
+                        let weak_ui = weak.clone();
+                        let state_inner = Arc::clone(&state_ref);
+                        spawn_background_regroup(Arc::clone(&state_ref), move || {
+                            let state_tick = Arc::clone(&state_inner);
+                            let _ = weak_ui.upgrade_in_event_loop(move |win| {
+                                sync_window_from_state(&win, &state_tick);
+                            });
+                        });
+                        return false;
+                    }
                     guard.regroup_from_cache();
                     true
                 } else {

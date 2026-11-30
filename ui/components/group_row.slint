@@ -65,9 +65,8 @@ export component GroupSummaryCard inherits Rectangle {
             spacing: Theme.space-xs;
 
             Text {
-                text: root.item.has_warning
-                    ? root.item.kind_label + " · " + root.item.similarity_pct + "% · Warning"
-                    : root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " files";
+                text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies"
+                    + (root.item.has_warning ? " · Alert" : "");
                 font-size: Theme.font-caption;
                 color: root.item.has_warning ? Theme.status-warn : Theme.text-secondary;
                 overflow: elide;
@@ -153,9 +152,8 @@ export component GroupMemberRow inherits Rectangle {
 
             Text {
                 text: root.member.resolution_label
-                    + " · " + (root.member.is_hardlink_sibling ? "0 B extra (Hard link)" : root.member.size_label)
-                    + " · " + root.member.modified_label
-                    + (root.member.recycle_supported ? "" : " · No Recycle Bin");
+                    + " · " + (root.member.is_hardlink_sibling ? "Hard link" : root.member.size_label)
+                    + (root.member.recycle_supported ? "" : " · No Bin");
                 font-size: 10px;
                 color: root.member.recycle_supported ? Theme.text-secondary : Theme.status-warn;
                 overflow: elide;

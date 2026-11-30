@@ -1,7 +1,8 @@
 import { Theme } from "../theme/tokens.slint";
-import { AppButton, ButtonVariant } from "./button.slint";
+import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
 import { EmptyStateBox, SectionHeading } from "./common.slint";
+import { CloseIcon } from "./icons.slint";
 
 export struct FolderItem {
     id: int,
@@ -22,12 +23,12 @@ export component FolderPanel inherits VerticalLayout {
     HorizontalLayout {
         alignment: space-between;
         SectionHeading {
-            text: "Scan Folders";
+            text: "Directories";
             vertical-alignment: center;
         }
 
         AppButton {
-            label: "+ Add Folder";
+            label: "+ Add";
             variant: ButtonVariant.Subtle;
             compact: true;
             clicked => { root.add-folder(); }
@@ -35,9 +36,9 @@ export component FolderPanel inherits VerticalLayout {
     }
 
     if root.folders.length == 0 : EmptyStateBox {
-        height: 48px;
+        height: 54px;
         corner-radius: Theme.radius-sm;
-        message: "No folders selected. Click + Add Folder.";
+        message: "Drop folders anywhere or click + Add";
     }
 
     for folder in root.folders : Rectangle {
@@ -79,12 +80,20 @@ export component FolderPanel inherits VerticalLayout {
                 }
             }
 
-            AppButton {
-                label: "×";
-                variant: ButtonVariant.Subtle;
-                compact: true;
+            rm-btn := AppIconButton {
+                subtle: true;
+                width: 28px;
+                height: 28px;
                 y: (parent.height - self.height) / 2;
                 clicked => { root.remove-folder(folder.id); }
+
+                CloseIcon {
+                    width: 10px;
+                    height: 10px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: rm-btn.hovered ? Theme.status-danger : Theme.text-muted;
+                }
             }
         }
     }

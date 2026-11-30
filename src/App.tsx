@@ -1,11 +1,12 @@
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeInspectorView } from './components/CodeInspectorView';
+import { Button } from './components/common';
 import { ComparisonInspector } from './components/ComparisonInspector';
+import { FoldersModal } from './components/FoldersModal';
 import { GroupListPane } from './components/GroupListPane';
 import { RecycleModal } from './components/RecycleModal';
 import { SettingsModal } from './components/SettingsModal';
-import { SidebarControls } from './components/SidebarControls';
 import { TopBar } from './components/TopBar';
 import {
   EXTRA_FOLDER_PRESETS,
@@ -25,9 +26,9 @@ import {
   WorkspaceView,
 } from './types/simulator';
 import {
+  applyAutoSelectRule,
   formatBytes,
   getGroupReclaimableBytes,
-  getMemberResolutionPixels,
   hasAllMembersSelected,
 } from './utils/format';
 
@@ -57,12 +58,14 @@ export default function App() {
   const [activeMemberId, setActiveMemberId] = useState<string | null>(
     INITIAL_GROUPS[0]?.members[1]?.id ?? null
   );
+  const [showFoldersModal, setShowFoldersModal] = useState(false);
   const [showRecycleModal, setShowRecycleModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const [scanState, setScanState] = useState<ScanProgressState>({
     phase: 'complete',
-    label: 'Simulated scan complete · 4,490 files checked',
+    label: 'Ready · 4,490 files checked',
     percent: 100,
     scannedCount: 4490,
     skippedCloud: 184,
@@ -93,12 +96,13 @@ export default function App() {
     if (totalEnabledFiles === 0) {
       setScanState({
         phase: 'complete',
-        label: 'Select at least one folder to scan',
+        label: 'Add a folder to scan',
         percent: 0,
         scannedCount: 0,
         skippedCloud: 0,
         skippedReparse: 0,
       });
+      setShowFoldersModal(true);
       return;
     }
 
@@ -159,11 +163,37 @@ export default function App() {
     );
   };
 
+  const handleRemoveFolder = (id: string) => {
+    setFolders((prev) => prev.filter((f) => f.id !== id));
+  };
+
   const handleAddPresetFolder = () => {
     if (extraIndex >= EXTRA_FOLDER_PRESETS.length) return;
     const next = EXTRA_FOLDER_PRESETS[extraIndex];
     setFolders((prev) => [...prev, next]);
     setExtraIndex((i) => i + 1);
+  };
+
+  const handleDropImport = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const items = Array.from(e.dataTransfer.files);
+    const droppedName = items[0]?.name;
+    const label = droppedName
+      ? droppedName.replace(/\.[^.]+$/, '') || 'Dropped Folder'
+      : `Imported Folder ${folders.length + 1}`;
+    const newFolder: ScanFolder = {
+      id: `dropped-${Date.now()}`,
+      label,
+      path: `C:\\Users\\Demo\\${label}`,
+      enabled: true,
+      estimatedImages: Math.max(12, items.length * 25),
+      isCloudSynced: false,
+    };
+    setFolders((prev) =>
+      prev.some((f) => f.label === newFolder.label) ? prev : [...prev, newFolder]
+    );
+    setScanState((prev) => ({ ...prev, label: `Added ${label}` }));
   };
 
   const handleUpdateConfig = (patch: Partial<ScanConfig>) => {
@@ -205,47 +235,7 @@ export default function App() {
   };
 
   const handleApplyAutoSelect = (rule: AutoSelectRule) => {
-    setGroups((prev) =>
-      prev.map((group) => {
-        if (rule === 'clear_all') {
-          return {
-            ...group,
-            members: group.members.map((m) => ({
-              ...m,
-              selectedForRemoval: false,
-            })),
-          };
-        }
-
-        let keepId = group.members[0]?.id;
-        if (rule === 'keep_highest_resolution') {
-          keepId = [...group.members].sort(
-            (a, b) => getMemberResolutionPixels(b) - getMemberResolutionPixels(a)
-          )[0]?.id;
-        } else if (rule === 'keep_oldest') {
-          keepId = [...group.members].sort(
-            (a, b) => a.modifiedEpoch - b.modifiedEpoch
-          )[0]?.id;
-        } else if (rule === 'keep_newest') {
-          keepId = [...group.members].sort(
-            (a, b) => b.modifiedEpoch - a.modifiedEpoch
-          )[0]?.id;
-        } else if (rule === 'keep_largest_file') {
-          keepId = [...group.members].sort(
-            (a, b) => b.sizeBytes - a.sizeBytes
-          )[0]?.id;
-        }
-
-        return {
-          ...group,
-          members: group.members.map((m) => ({
-            ...m,
-            selectedForRemoval:
-              m.id !== keepId && !(config.dedupeHardLinks && m.isHardLinkSibling),
-          })),
-        };
-      })
-    );
+    setGroups((prev) => applyAutoSelectRule(prev, rule, config.dedupeHardLinks));
   };
 
   const handleConfirmRecycle = (excludeUnc: boolean) => {
@@ -368,71 +358,79 @@ export default function App() {
     scanState.phase === 'grouping';
 
   return (
-    <div className="min-h-screen h-screen bg-[#F6F7F9] text-[#111827] flex flex-col overflow-hidden">
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isDragOver) setIsDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+        setIsDragOver(false);
+      }}
+      onDrop={handleDropImport}
+      className="relative min-h-screen h-screen bg-[#F6F7F9] text-[#111827] flex flex-col overflow-hidden"
+    >
       <TopBar
         activeView={activeView}
         onChangeView={setActiveView}
         isScanning={isScanning}
+        folderCount={folders.length}
         onStartScan={handleStartScan}
         onCancelScan={handleCancelScan}
+        onOpenFolders={() => setShowFoldersModal(true)}
         onOpenSettings={() => setShowSettingsModal(true)}
       />
 
       {activeView === 'slint' ? (
         <CodeInspectorView
-          title="Slint Production UI & Light Theme Tokens"
-          subtitle="Production Slint 1.9 files compiled via build.rs with fluent-light styling"
+          title="Slint Production UI"
+          subtitle="Production Slint 1.9 components"
           files={SLINT_SOURCE_FILES}
         />
       ) : activeView === 'rust' ? (
         <CodeInspectorView
-          title="Rust Scanning, Hashing & Safety Engine"
-          subtitle="Windows-aware filesystem traversal, BLAKE3 exact verification, 64-bit dHash, and Recycle Bin guards"
+          title="Rust Engine"
+          subtitle="Scanner, BLAKE3, Hybrid AI & Recycle Bin safety"
           files={RUST_SOURCE_FILES}
         />
       ) : (
         <main className="flex-1 min-h-0 flex flex-col">
-          {/* Sub-Toolbar Summary Strip */}
           <div className="px-6 py-2.5 bg-[#F6F7F9] border-b border-[#E2E6EC] flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-3 text-xs text-[#4B5563] tabular-nums flex-wrap">
-              <span className="font-semibold text-[#111827]">
-                {visibleGroups.length} groups
+            <div className="flex items-center gap-2.5 text-xs text-[#475569] tabular-nums flex-wrap">
+              <span className="font-semibold text-[#0F172A]">
+                {summary.exactGroups} Exact · {summary.similarGroups} Similar
               </span>
               <span aria-hidden="true">·</span>
-              <span>{summary.exactGroups} exact</span>
-              <span aria-hidden="true">·</span>
-              <span>{summary.similarGroups} similar (≥{config.similarityThreshold}%)</span>
-              <span aria-hidden="true">·</span>
               <span>{scanState.label}</span>
-              {config.skipCloudPlaceholders && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{scanState.skippedCloud} cloud placeholders skipped</span>
-                </>
-              )}
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <Button variant="subtle" size="sm" onClick={handleResetSimulator}>
+                Reset
+              </Button>
               {recycledLog.length > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={handleUndoRecycled}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0F6CBD] bg-white border border-[#E2E6EC] rounded-md hover:bg-[#EAF3FC] transition-colors cursor-pointer whitespace-nowrap"
+                  icon={<RotateCcw className="w-3.5 h-3.5 text-[#0F6CBD]" aria-hidden="true" />}
                 >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  Restore {recycledLog.length} Recycled
-                </button>
+                  Restore ({recycledLog.length})
+                </Button>
               )}
 
-              <button
-                type="button"
+              <Button
+                variant="soft-danger"
+                size="sm"
                 disabled={summary.selectedFiles === 0}
                 onClick={() => setShowRecycleModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] disabled:bg-[#CBD5E1] disabled:text-[#6B7280] rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap tabular-nums"
+                icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                className="tabular-nums"
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                Move Selected ({summary.selectedFiles}) · {formatBytes(summary.reclaimableBytes)}
-              </button>
+                {summary.selectedFiles > 0
+                  ? `Recycle (${summary.selectedFiles}) · ${formatBytes(summary.reclaimableBytes)}`
+                  : 'Recycle'}
+              </Button>
             </div>
           </div>
 
@@ -446,18 +444,8 @@ export default function App() {
             </div>
           )}
 
-          {/* 3-Pane Desktop Simulator Layout */}
+          {/* 2-Pane Wide Preview Layout */}
           <div className="flex-1 min-h-0 p-4 flex gap-4 overflow-hidden">
-            <SidebarControls
-              folders={folders}
-              extraPresetsAvailable={extraIndex < EXTRA_FOLDER_PRESETS.length}
-              onToggleFolder={handleToggleFolder}
-              onAddPresetFolder={handleAddPresetFolder}
-              config={config}
-              onOpenSettings={() => setShowSettingsModal(true)}
-              onResetSimulator={handleResetSimulator}
-            />
-
             <GroupListPane
               groups={visibleGroups}
               activeGroupId={activeGroup?.id ?? null}
@@ -520,6 +508,27 @@ export default function App() {
         }
         onClose={() => setShowSettingsModal(false)}
       />
+
+      <FoldersModal
+        isOpen={showFoldersModal}
+        folders={folders}
+        extraPresetsAvailable={extraIndex < EXTRA_FOLDER_PRESETS.length}
+        isScanning={isScanning}
+        onToggleFolder={handleToggleFolder}
+        onRemoveFolder={handleRemoveFolder}
+        onAddPresetFolder={handleAddPresetFolder}
+        onStartScan={handleStartScan}
+        onClose={() => setShowFoldersModal(false)}
+      />
+
+      {isDragOver && (
+        <div className="fixed inset-0 z-50 bg-[#F6F7F9]/85 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
+          <div className="px-10 py-8 rounded-2xl bg-white border-2 border-dashed border-[#0F6CBD] shadow-xl text-center">
+            <p className="text-base font-bold text-[#0F6CBD]">Drop to Add Folders</p>
+            <p className="text-xs text-[#4B5563] mt-1">Folders or image files will be added to your scan list</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

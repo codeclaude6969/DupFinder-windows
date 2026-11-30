@@ -1,5 +1,7 @@
 use crate::domain::ImageEntry;
-use crate::hashing::perceptual::{aspect_ratio_compatible, combined_similarity_percent};
+use crate::hashing::perceptual::{
+    aspect_ratio_compatible, combined_similarity_percent, mirrored_horizontal_hashes,
+};
 use crate::hashing::vision_ai::{
     flipped_horizontal_descriptor, vision_component_scores, vision_similarity_ratio,
 };
@@ -37,9 +39,18 @@ pub fn score_hybrid_pair(
     let v_b = cand.v_dhash?;
     let p_b = cand.phash?;
 
+    let both_zero_hashes = d_a == 0 && v_a == 0 && p_a == 0 && d_b == 0 && v_b == 0 && p_b == 0;
     let (percep_sim, avg_dist) = combined_similarity_percent(d_a, v_a, p_a, d_b, v_b, p_b);
 
     if !use_offline_ai {
+        // Guard flat/uniform images whose perceptual hashes collapse to 0x0.
+        if let (true, Some(va), Some(vb)) = (both_zero_hashes, anchor.vision, cand.vision) {
+            let s = vision_component_scores(&va, &vb);
+            let palette_diff = va.color_palette != vb.color_palette && s.palette_sim < 0.70;
+            if s.chroma_sim < 0.70 || palette_diff {
+                return None;
+            }
+        }
         return (percep_sim >= threshold_pct).then_some(HybridMatch {
             similarity_pct: percep_sim,
             hamming_distance: avg_dist,
@@ -57,35 +68,67 @@ pub fn score_hybrid_pair(
     let direct_ai = vision_similarity_ratio(&va, &vb);
 
     // Check horizontally mirrored match when palette matches well and threshold allows near-matches
-    let (best_ai, best_scores) = if threshold_pct <= 94 && direct_scores.palette_sim >= 0.78 {
-        let vb_flip = flipped_horizontal_descriptor(&vb);
-        let flip_ai = vision_similarity_ratio(&va, &vb_flip);
-        if flip_ai > direct_ai + 0.08 {
-            // Discount mirrored copy slightly so non-mirrored duplicates rank higher
-            (flip_ai * 0.94, vision_component_scores(&va, &vb_flip))
+    let (best_ai, best_scores, eff_percep, eff_dist) =
+        if threshold_pct <= 94 && direct_scores.palette_sim >= 0.78 {
+            let vb_flip = flipped_horizontal_descriptor(&vb);
+            let flip_ai = vision_similarity_ratio(&va, &vb_flip);
+            if flip_ai > direct_ai + 0.08 {
+                let (md, mv, mp) = mirrored_horizontal_hashes(d_b, v_b, p_b);
+                let (flip_p, flip_d) = combined_similarity_percent(d_a, v_a, p_a, md, mv, mp);
+                // Discount mirrored copy slightly so un-mirrored copies rank higher
+                (
+                    flip_ai * 0.94,
+                    vision_component_scores(&va, &vb_flip),
+                    (flip_p.max(percep_sim) as f32 * 0.95) as u8,
+                    flip_d.min(avg_dist),
+                )
+            } else {
+                (direct_ai, direct_scores, percep_sim, avg_dist)
+            }
         } else {
-            (direct_ai, direct_scores)
-        }
-    } else {
-        (direct_ai, direct_scores)
-    };
+            (direct_ai, direct_scores, percep_sim, avg_dist)
+        };
+
+    // Guard flat/uniform images (e.g., solid black vs solid white, solid red vs solid blue)
+    // whose perceptual hashes are identically 0x0 despite having unrelated colors/brightness.
+    let flat_luma_a = va.luma_structure.iter().all(|&v| v == 0);
+    let flat_luma_b = vb.luma_structure.iter().all(|&v| v == 0);
+    if both_zero_hashes && flat_luma_a && flat_luma_b && best_scores.edge_sim < 0.1 {
+        let color_score = (0.50 * best_scores.chroma_sim + 0.50 * best_scores.palette_sim) * 100.0;
+        let flat_pct = color_score.round().clamp(1.0, 100.0) as u8;
+        return (flat_pct >= threshold_pct).then_some(HybridMatch {
+            similarity_pct: flat_pct,
+            hamming_distance: eff_dist,
+        });
+    }
 
     // Hybrid blend: 60% Offline Vision AI + 40% Multi-hash Perceptual
-    let mut hybrid_pct = (0.40 * (percep_sim as f32)
+    let mut hybrid_pct = (0.40 * (eff_percep as f32)
         + 0.28 * (best_scores.edge_sim * 100.0)
         + 0.14 * (best_scores.luma_sim * 100.0)
         + 0.18 * (0.55 * best_scores.chroma_sim + 0.45 * best_scores.palette_sim) * 100.0)
-        .max(0.55 * (best_ai * 100.0) + 0.45 * (percep_sim as f32));
+        .max(0.55 * (best_ai * 100.0) + 0.45 * (eff_percep as f32));
 
     // Structural mismatch guard prevents unrelated neutral-background scenes from false matches
-    if threshold_pct >= 75 && best_scores.edge_sim < 0.28 && percep_sim < 68 {
+    if threshold_pct >= 75 && best_scores.edge_sim < 0.28 && eff_percep < 68 {
+        hybrid_pct *= 0.72;
+    }
+
+    // Opposite-color guard prevents strongly mismatched color palettes from falsely grouping
+    let both_colorful =
+        va.color_palette.iter().any(|&v| v != 0) && vb.color_palette.iter().any(|&v| v != 0);
+    if both_colorful
+        && threshold_pct >= 50
+        && best_scores.palette_sim < 0.20
+        && best_scores.chroma_sim < 0.25
+    {
         hybrid_pct *= 0.72;
     }
 
     let final_pct = hybrid_pct.round().clamp(1.0, 100.0) as u8;
     (final_pct >= threshold_pct).then_some(HybridMatch {
         similarity_pct: final_pct,
-        hamming_distance: avg_dist,
+        hamming_distance: eff_dist,
     })
 }
 
@@ -120,11 +163,12 @@ mod tests {
     }
 
     #[test]
-    fn hybrid_model_matches_bright_resize_and_rejects_different_scene() {
+    fn hybrid_model_matches_bright_resize_mirror_and_rejects_different_scene() {
         let tmp = std::env::temp_dir().join("clearframe_hybrid_test");
         let _ = std::fs::create_dir_all(&tmp);
         let p_orig = tmp.join("orig.png");
         let p_edit = tmp.join("edit.png");
+        let p_mir = tmp.join("mirror.png");
         let p_diff = tmp.join("diff.png");
 
         let mut img_orig = RgbImage::new(96, 96);
@@ -160,19 +204,34 @@ mod tests {
                 img_edit.put_pixel(x, y, px);
             }
         }
+        let img_mir = image::imageops::flip_horizontal(&img_orig);
 
         img_orig.save(&p_orig).unwrap();
         img_edit.save(&p_edit).unwrap();
+        img_mir.save(&p_mir).unwrap();
         img_diff.save(&p_diff).unwrap();
 
         let e_orig = entry_from_sig(1, p_orig);
         let e_edit = entry_from_sig(2, p_edit);
-        let e_diff = entry_from_sig(3, p_diff);
+        let e_mir = entry_from_sig(3, p_mir);
+        let e_diff = entry_from_sig(4, p_diff);
 
-        let matched = score_hybrid_pair(&e_orig, &e_edit, 85, true);
-        assert!(matched.is_some(), "expected brightened resize >= 85%");
-        let rejected = score_hybrid_pair(&e_orig, &e_diff, 80, true);
-        assert!(rejected.is_none(), "expected different scene rejected");
+        assert!(score_hybrid_pair(&e_orig, &e_edit, 85, true).is_some());
+        assert!(score_hybrid_pair(&e_orig, &e_mir, 88, true).is_some());
+        assert!(score_hybrid_pair(&e_orig, &e_diff, 80, true).is_none());
+
+        let p_red = tmp.join("red.png");
+        let p_blue = tmp.join("blue.png");
+        RgbImage::from_pixel(64, 64, Rgb([230, 25, 25]))
+            .save(&p_red)
+            .unwrap();
+        RgbImage::from_pixel(64, 64, Rgb([25, 45, 235]))
+            .save(&p_blue)
+            .unwrap();
+        let e_red = entry_from_sig(5, p_red);
+        let e_blue = entry_from_sig(6, p_blue);
+        assert!(score_hybrid_pair(&e_red, &e_blue, 50, true).is_none());
+        assert!(score_hybrid_pair(&e_red, &e_blue, 80, false).is_none());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

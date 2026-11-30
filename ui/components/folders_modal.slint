@@ -1,0 +1,119 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
+import { HairlineDivider, SectionHeading, SubtleBox, SurfaceCard } from "./common.slint";
+import { FolderItem, FolderPanel } from "./folder_panel.slint";
+import { CloseIcon } from "./icons.slint";
+
+export component FolderModal inherits Rectangle {
+    in property <bool> visible-dialog: false;
+    in property <[FolderItem]> folders: [];
+    in property <bool> is-scanning: false;
+
+    callback add-folder();
+    callback toggle-folder(int);
+    callback remove-folder(int);
+    callback start-scan();
+    callback close();
+
+    if root.visible-dialog : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #11182766;
+
+        TouchArea {
+            clicked => { root.close(); }
+        }
+
+        SurfaceCard {
+            width: 540px;
+            height: 500px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+
+            // Block click-through to backdrop
+            TouchArea {}
+
+            VerticalLayout {
+                padding: Theme.space-xl;
+                spacing: Theme.space-md;
+
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    SectionHeading {
+                        text: "Folders";
+                        font-size: 16px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    close-btn := AppIconButton {
+                        subtle: true;
+                        width: 30px;
+                        height: 30px;
+                        clicked => { root.close(); }
+
+                        CloseIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-color: close-btn.hovered ? Theme.text-primary : Theme.text-muted;
+                        }
+                    }
+                }
+
+                HairlineDivider {}
+
+                SubtleBox {
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        padding: Theme.space-md;
+
+                        ScrollView {
+                            vertical-stretch: 1;
+
+                            FolderPanel {
+                                folders: root.folders;
+                                add-folder => { root.add-folder(); }
+                                toggle-folder(fid) => { root.toggle-folder(fid); }
+                                remove-folder(fid) => { root.remove-folder(fid); }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    Text {
+                        text: root.folders.length + " folders · Drag & drop supported";
+                        font-size: Theme.font-caption;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+
+                        AppButton {
+                            label: "Done";
+                            variant: ButtonVariant.Secondary;
+                            clicked => { root.close(); }
+                        }
+
+                        AppButton {
+                            label: "Scan";
+                            variant: ButtonVariant.Primary;
+                            enabled: !root.is-scanning && root.folders.length > 0;
+                            clicked => {
+                                root.close();
+                                root.start-scan();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

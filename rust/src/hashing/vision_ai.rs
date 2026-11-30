@@ -77,7 +77,9 @@ pub fn extract_vision_descriptor(img: &DynamicImage) -> VisionDescriptor {
 
 /// Encodes sign/activity bits from luma structure (16), spatial chroma (32), and edge bins (16)
 /// into a 64-bit Locality-Sensitive Hash (LSH) for BK-Tree indexing.
+/// Edge pairs `(0,4), (1,7), (2,6), (3,5)` per quadrant are mirror-symmetric under horizontal flip.
 pub fn vision_lsh_hash(v: &VisionDescriptor) -> u64 {
+    const EDGE_PAIRS: [(usize, usize); 4] = [(0, 4), (1, 7), (2, 6), (3, 5)];
     let mut h: u64 = 0;
     for (i, &val) in v.luma_structure.iter().enumerate() {
         if val > 0 {
@@ -89,9 +91,14 @@ pub fn vision_lsh_hash(v: &VisionDescriptor) -> u64 {
             h |= 1u64 << (16 + i);
         }
     }
-    for i in 0..16 {
-        if v.edge_structure[i * 2] > 18 {
-            h |= 1u64 << (48 + i);
+    for quad in 0..4 {
+        for (p_idx, &(b1, b2)) in EDGE_PAIRS.iter().enumerate() {
+            let base = quad * 8;
+            let pair_energy =
+                v.edge_structure[base + b1] as i16 + v.edge_structure[base + b2] as i16;
+            if pair_energy > 28 {
+                h |= 1u64 << (48 + quad * 4 + p_idx);
+            }
         }
     }
     h
@@ -305,7 +312,7 @@ fn compute_hog_quadrants(luma: &[f32; PIXELS]) -> [f32; 32] {
             let gx = luma[y * GRID + x + 1] - luma[y * GRID + x - 1];
             let gy = luma[(y + 1) * GRID + x] - luma[(y - 1) * GRID + x];
             let mag = (gx * gx + gy * gy).sqrt();
-            if mag <= 1.0 {
+            if mag <= 0.5 {
                 continue;
             }
             let mut angle = gy.atan2(gx);
@@ -419,5 +426,10 @@ mod tests {
 
         let sim = vision_similarity_ratio(&d_orig, &d_mir_flipped);
         assert!(sim >= 0.90, "expected flipped match >= 0.90, got {sim}");
+
+        let lsh_orig = vision_lsh_hash(&d_orig);
+        let lsh_flip = vision_lsh_hash(&d_mir_flipped);
+        let lsh_dist = (lsh_orig ^ lsh_flip).count_ones();
+        assert!(lsh_dist <= 4, "expected tight mirror LSH, got {lsh_dist}");
     }
 }

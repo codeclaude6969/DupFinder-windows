@@ -1,7 +1,8 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { AppButton, ButtonVariant } from "./button.slint";
+import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
+import { CloseIcon } from "./icons.slint";
 import {
     HairlineDivider,
     LabeledRangeSlider,
@@ -9,7 +10,16 @@ import {
     SubtleBox,
     SurfaceCard,
 } from "./common.slint";
-import { ScanSettingsState } from "./sidebar_settings.slint";
+export struct ScanSettingsState {
+    detect_exact: bool,
+    detect_similar: bool,
+    similarity_threshold: int,
+    use_offline_ai: bool,
+    skip_cloud_placeholders: bool,
+    skip_reparse_points: bool,
+    dedupe_hardlinks: bool,
+    exclude_system_paths: bool,
+}
 
 export component SettingsModal inherits Rectangle {
     in property <bool> visible-dialog: false;
@@ -52,26 +62,24 @@ export component SettingsModal inherits Rectangle {
                 HorizontalLayout {
                     alignment: space-between;
 
-                    VerticalLayout {
-                        spacing: 2px;
-                        SectionHeading {
-                            text: "Scan & Safety Settings";
-                            font-size: 16px;
-                            font-weight: 700;
-                        }
-                        Text {
-                            text: "Configure detection thresholds, Offline Vision AI, and Windows protections";
-                            font-size: Theme.font-caption;
-                            color: Theme.text-muted;
-                        }
+                    SectionHeading {
+                        text: "Settings";
+                        font-size: 16px;
+                        font-weight: 700;
+                        vertical-alignment: center;
                     }
 
-                    AppButton {
-                        label: "✕";
-                        variant: ButtonVariant.Subtle;
-                        compact: true;
-                        y: (parent.height - self.height) / 2;
+                    close-btn := AppIconButton {
+                        subtle: true;
+                        width: 30px;
+                        height: 30px;
                         clicked => { root.close(); }
+
+                        CloseIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            icon-color: close-btn.hovered ? Theme.text-primary : Theme.text-muted;
+                        }
                     }
                 }
 
@@ -88,29 +96,29 @@ export component SettingsModal inherits Rectangle {
                                 padding: Theme.space-md;
                                 spacing: Theme.space-sm;
 
-                                SectionHeading { text: "Detection Engine"; }
+                                SectionHeading { text: "Detection"; }
 
                                 AppCheckBox {
-                                    label: "Exact duplicates (BLAKE3 cryptographic match)";
+                                    label: "Exact duplicates (BLAKE3)";
                                     checked <=> root.settings.detect_exact;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
 
                                 AppCheckBox {
-                                    label: "Similar images (Perceptual + AI matching)";
+                                    label: "Similar images";
                                     checked <=> root.settings.detect_similar;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
 
                                 AppCheckBox {
-                                    label: "Offline Vision AI (HOG edges + spatial color)";
+                                    label: "Offline Hybrid AI";
                                     checked <=> root.settings.use_offline_ai;
                                     enabled: root.settings.detect_similar;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
 
                                 LabeledRangeSlider {
-                                    label: "Similarity threshold (1–100%)";
+                                    label: "Similarity threshold";
                                     minimum: 1;
                                     maximum: 100;
                                     enabled: root.settings.detect_similar;
@@ -125,28 +133,28 @@ export component SettingsModal inherits Rectangle {
                                 padding: Theme.space-md;
                                 spacing: Theme.space-sm;
 
-                                SectionHeading { text: "Windows Safety Guards"; }
+                                SectionHeading { text: "Safety"; }
 
                                 AppCheckBox {
-                                    label: "Skip OneDrive / cloud offline placeholders";
+                                    label: "Skip cloud-only files";
                                     checked <=> root.settings.skip_cloud_placeholders;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
 
                                 AppCheckBox {
-                                    label: "Skip NTFS junctions & symlinks";
+                                    label: "Skip links & junctions";
                                     checked <=> root.settings.skip_reparse_points;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
 
                                 AppCheckBox {
-                                    label: "Group NTFS hard links as one physical file";
+                                    label: "Ignore hard-link duplicates";
                                     checked <=> root.settings.dedupe_hardlinks;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
 
                                 AppCheckBox {
-                                    label: "Exclude Windows, Program Files & Recycle Bin";
+                                    label: "Protect system folders";
                                     checked <=> root.settings.exclude_system_paths;
                                     toggled => { root.settings-changed(root.settings); }
                                 }
@@ -159,7 +167,7 @@ export component SettingsModal inherits Rectangle {
                     alignment: space-between;
 
                     AppButton {
-                        label: "Reset Defaults";
+                        label: "Reset";
                         variant: ButtonVariant.Secondary;
                         clicked => {
                             root.settings = {
