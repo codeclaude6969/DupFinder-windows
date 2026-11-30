@@ -1,10 +1,11 @@
 use crate::app::controller::{group_has_warning, AppState};
-use crate::app::image_cache::with_ui_image_cache;
+use crate::app::image_cache::{with_ui_image_cache, ImageSlotKind};
 use crate::domain::{DuplicateGroup, GroupMember, MatchKind, RecycleSupport};
 use crate::{
     AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
 };
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
@@ -129,8 +130,14 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
             .unwrap_or("");
         window.set_active_group_title(SharedString::from(group_title));
 
+        let weak = window.as_weak();
+        let focused_id = guard.focused_entry_id;
+        let hybrid_active = guard.config.use_offline_ai;
+        let cache_epoch = guard.cache_epoch;
+        drop(guard);
+
         with_ui_image_cache(|cache| {
-            cache.sync_epoch(guard.cache_epoch);
+            cache.sync_epoch(cache_epoch);
 
             let member_rows: Vec<GroupMemberItem> = group
                 .members
@@ -157,31 +164,19 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                     selected_for_removal: m.selected_for_removal,
                     is_hardlink_sibling: m.is_hardlink_sibling,
                     recycle_supported: m.entry.recycle_support == RecycleSupport::Supported,
-                    thumbnail: cache.load_thumbnail(&m.entry.path),
+                    thumbnail: cache.load_or_queue_thumbnail(&m.entry.path, &weak, state),
                 })
                 .collect();
             window.set_active_group_members(ModelRc::from(Rc::new(VecModel::from(member_rows))));
 
-            let keep = group
-                .members
-                .iter()
-                .find(|m| !m.selected_for_removal)
-                .or_else(|| group.members.first());
-            let cand = guard
-                .focused_entry_id
-                .and_then(|eid| group.members.iter().find(|m| m.entry.id == eid))
-                .or_else(|| {
-                    let keep_id = keep.map(|k| k.entry.id);
-                    group.members.iter().find(|m| Some(m.entry.id) != keep_id)
-                })
-                .or(keep);
-
-            let hybrid_active = guard.config.use_offline_ai;
+            let (keep, cand) = resolve_keep_and_candidate(&group, focused_id);
             let group_kind = group.kind;
             if let (Some(k), Some(c)) = (keep, cand) {
+                let keep_img = cache.load_or_queue_preview(&k.entry.path, &weak, state);
+                let cand_img = cache.load_or_queue_preview(&c.entry.path, &weak, state);
                 window.set_focused_entry_id(c.entry.id as i32);
-                window.set_keep_preview(cache.load_preview(&k.entry.path));
-                window.set_candidate_preview(cache.load_preview(&c.entry.path));
+                window.set_keep_preview(keep_img);
+                window.set_candidate_preview(cand_img);
                 window.set_comparison_meta(build_comparison_meta(k, c, group_kind, hybrid_active));
             }
         });
@@ -195,6 +190,81 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
             VecModel::<GroupMemberItem>::default(),
         )));
     }
+}
+
+pub fn apply_decoded_image_to_window(
+    window: &AppWindow,
+    state: &Arc<Mutex<AppState>>,
+    kind: ImageSlotKind,
+    path: &Path,
+    img: Image,
+) {
+    let (keep_match, cand_match, matching_entry_ids) = {
+        let Ok(guard) = state.lock() else {
+            return;
+        };
+        let visible = guard.filtered_groups();
+        let Some(active) = guard
+            .selected_group_id
+            .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
+            .or_else(|| visible.first().copied())
+        else {
+            return;
+        };
+        let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
+        let keep_match = keep.is_some_and(|k| k.entry.path == path);
+        let cand_match = cand.is_some_and(|c| c.entry.path == path);
+        let ids: Vec<i32> = active
+            .members
+            .iter()
+            .filter(|m| m.entry.path == path)
+            .map(|m| m.entry.id as i32)
+            .collect();
+        (keep_match, cand_match, ids)
+    };
+
+    match kind {
+        ImageSlotKind::Preview => {
+            if keep_match {
+                window.set_keep_preview(img.clone());
+            }
+            if cand_match {
+                window.set_candidate_preview(img);
+            }
+        }
+        ImageSlotKind::Thumbnail if !matching_entry_ids.is_empty() => {
+            let model = window.get_active_group_members();
+            for row_idx in 0..model.row_count() {
+                let Some(mut row) = model.row_data(row_idx) else {
+                    continue;
+                };
+                if matching_entry_ids.contains(&row.entry_id) {
+                    row.thumbnail = img.clone();
+                    model.set_row_data(row_idx, row);
+                }
+            }
+        }
+        ImageSlotKind::Thumbnail => {}
+    }
+}
+
+fn resolve_keep_and_candidate<'a>(
+    group: &'a DuplicateGroup,
+    focused_entry_id: Option<u64>,
+) -> (Option<&'a GroupMember>, Option<&'a GroupMember>) {
+    let keep = group
+        .members
+        .iter()
+        .find(|m| !m.selected_for_removal)
+        .or_else(|| group.members.first());
+    let cand = focused_entry_id
+        .and_then(|eid| group.members.iter().find(|m| m.entry.id == eid))
+        .or_else(|| {
+            let keep_id = keep.map(|k| k.entry.id);
+            group.members.iter().find(|m| Some(m.entry.id) != keep_id)
+        })
+        .or(keep);
+    (keep, cand)
 }
 
 fn build_comparison_meta(

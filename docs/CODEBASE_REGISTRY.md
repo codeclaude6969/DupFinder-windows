@@ -9,16 +9,18 @@
 | `clearframe/src/domain/types.rs` | Shared domain models, folder entries, diagnostics | Domain |
 | `clearframe/src/fs_walker/mod.rs` | Parallel `jwalk` traversal, directory pruning, root normalization, drive/hardlink checks | Filesystem |
 | `clearframe/src/hashing/exact.rs` | Size -> head+tail BLAKE3 -> full BLAKE3 (128 KiB) -> byte-verify + lazy hardlink check | Hashing |
-| `clearframe/src/hashing/exif_orient.rs` | Pure-Rust JPEG EXIF orientation parser & normalizer | Hashing |
-| `clearframe/src/hashing/perceptual.rs` | Single-pass 32×32 luma, h/v dHash + `OnceLock` DCT pHash, aspect guard & BK-Tree | Hashing |
+| `clearframe/src/hashing/exif_orient.rs` | Pure-Rust JPEG EXIF orientation, IFD1 thumbnail & SOF0..2 dimension parser | Hashing |
+| `clearframe/src/hashing/bktree.rs` | Burkhard-Keller (BK) Tree for sub-quadratic Hamming range queries | Hashing |
+| `clearframe/src/hashing/perceptual.rs` | EXIF-thumbnail fast path, single-pass 32×32 luma, h/v dHash, DCT pHash & aspect guard | Hashing |
 | `clearframe/src/hashing/vision_ai.rs` | Pure-Rust offline Vision AI (HOG edge descriptor, Vision-LSH, mirror check, chroma, palette) | Hashing |
 | `clearframe/src/hashing/hybrid.rs` | 5-signal Hybrid Model scoring (DCT pHash + H/V dHash + HOG + Luma + Color) | Hashing |
+| `clearframe/src/hashing/cache.rs` | Binary disk signature cache (`%LOCALAPPDATA%\ClearFrame\signature_cache.bin`) | Hashing |
 | `clearframe/src/hashing/cluster.rs` | O(N log N) 4-BK-Tree multi-index candidate retrieval & cluster builder | Hashing |
-| `clearframe/src/hashing/mod.rs` | Exact + Hybrid AI coordinator, chunked progress & 1%–100% cached re-grouping | Hashing |
+| `clearframe/src/hashing/mod.rs` | Exact + Hybrid AI coordinator, disk cache hit/upsert & 1%–100% live re-grouping | Hashing |
 | `clearframe/src/safety/mod.rs` | Pre-deletion revalidation, Recycle Bin checks, last-copy guard | Safety |
 | `clearframe/src/app/controller.rs` | Background scan threads, entry cache & filter state | Orchestration |
-| `clearframe/src/app/image_cache.rs` | UI-thread EXIF-aware cached thumbnail & preview loader (`image` crate) | Presentation |
-| `clearframe/src/app/presenter.rs` | Reusable Rust-to-Slint view-model mapper & formatters | Presentation |
+| `clearframe/src/app/image_cache.rs` | Async mpsc-backed EXIF-aware thumbnail & preview decoder with SharedPixelBuffer UI callbacks | Presentation |
+| `clearframe/src/app/presenter.rs` | Reusable Rust-to-Slint view-model mapper, async image applier & formatters | Presentation |
 | `clearframe/ui/theme/tokens.slint` | Authoritative Slint Light Theme design tokens | UI Theme |
 | `clearframe/ui/components/button.slint` | Unified Slint `AppButton` & `AppIconButton` controls (`Primary`, `Secondary`, `SoftDanger`, `Danger`, `Subtle`) | Slint UI |
 | `clearframe/ui/components/icons.slint` | Crisp vector `Path` icons (`FolderIcon`, `SettingsIcon`, `TrashIcon`, `PlayIcon`, `StopIcon`, `CloseIcon`) | Slint UI |

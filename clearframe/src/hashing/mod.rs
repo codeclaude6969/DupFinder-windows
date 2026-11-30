@@ -1,3 +1,5 @@
+pub mod bktree;
+pub mod cache;
 pub mod cluster;
 pub mod exact;
 pub mod exif_orient;
@@ -8,7 +10,9 @@ pub mod vision_ai;
 use crate::domain::{AutoSelectRule, DuplicateGroup, GroupMember, ImageEntry, ScanConfig};
 use rayon::prelude::*;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 pub struct HashRunOutput {
     pub entries: Vec<ImageEntry>,
@@ -19,13 +23,22 @@ pub fn hash_and_group_images(
     mut entries: Vec<ImageEntry>,
     config: &ScanConfig,
     cancel: &AtomicBool,
-    mut on_progress: impl FnMut(&str, usize),
+    mut on_progress: impl FnMut(&str, usize) + Send,
 ) -> HashRunOutput {
     if cancel.load(Ordering::Relaxed) || entries.is_empty() {
         return HashRunOutput {
             entries,
             groups: Vec::new(),
         };
+    }
+
+    let mut disk_cache = cache::SignatureCache::load_default();
+    let cache_hits = disk_cache.apply_to_entries(&mut entries);
+    if cache_hits > 0 {
+        on_progress(
+            &format!("Loaded {cache_hits} cached signatures..."),
+            cache_hits,
+        );
     }
 
     let mut groups = Vec::new();
@@ -61,6 +74,10 @@ pub fn hash_and_group_images(
             cancel,
             &mut next_group_id,
         ));
+    }
+
+    if disk_cache.upsert_from_entries(&entries) > 0 {
+        let _ = disk_cache.save_default();
     }
 
     apply_auto_select(&mut groups, AutoSelectRule::KeepHighestResolution);
@@ -103,6 +120,11 @@ pub fn regroup_cached_entries(
         groups.extend(similar_groups);
     }
 
+    let mut disk_cache = cache::SignatureCache::load_default();
+    if disk_cache.upsert_from_entries(entries) > 0 {
+        let _ = disk_cache.save_default();
+    }
+
     apply_auto_select(&mut groups, AutoSelectRule::KeepHighestResolution);
     groups.sort_by_key(|a| std::cmp::Reverse(a.reclaimable_bytes));
     groups
@@ -110,10 +132,11 @@ pub fn regroup_cached_entries(
 
 /// Computes perceptual + offline Vision AI signatures once per unique `full_blake3` hash and
 /// propagates results to exact-duplicate siblings so identical files are never decoded twice.
+/// Uses LPT scheduling (largest files first) across an unbounded `par_iter` to avoid stragglers.
 fn compute_missing_perceptual_signatures(
     entries: &mut [ImageEntry],
     cancel: &AtomicBool,
-    on_batch_done: &mut impl FnMut(usize),
+    on_batch_done: &mut (impl FnMut(usize) + Send),
 ) {
     let mut decode_indices: Vec<usize> = Vec::new();
     let mut by_full_hash: HashMap<[u8; 32], Vec<usize>> = HashMap::new();
@@ -137,49 +160,60 @@ fn compute_missing_perceptual_signatures(
         }
     }
 
-    let mut processed = 0usize;
-    for chunk in decode_indices.chunks(128) {
-        if cancel.load(Ordering::Relaxed) {
-            break;
-        }
-        let computed: Vec<(usize, Option<perceptual::PerceptualSignature>)> = chunk
-            .par_iter()
-            .filter(|_| !cancel.load(Ordering::Relaxed))
-            .map(|&idx| {
-                (
-                    idx,
-                    perceptual::compute_perceptual_signature(&entries[idx].path),
-                )
-            })
-            .collect();
+    if decode_indices.is_empty() {
+        return;
+    }
 
-        for (idx, res) in computed {
-            let Some(sig) = res else {
-                continue;
-            };
-            if let Some(full) = entries[idx].full_blake3 {
-                if let Some(siblings) = by_full_hash.get(&full) {
-                    for &sib_idx in siblings {
-                        entries[sib_idx].dhash = Some(sig.dhash);
-                        entries[sib_idx].v_dhash = Some(sig.v_dhash);
-                        entries[sib_idx].phash = Some(sig.phash);
-                        entries[sib_idx].vision = Some(sig.vision);
-                        entries[sib_idx].width = sig.width;
-                        entries[sib_idx].height = sig.height;
-                    }
-                    continue;
+    // LPT scheduling: process largest images first so tail worker threads stay balanced.
+    decode_indices.sort_unstable_by_key(|&idx| std::cmp::Reverse(entries[idx].size_bytes));
+
+    let done_count = AtomicUsize::new(0);
+    let progress_gate = Mutex::new((Instant::now(), on_batch_done));
+    let entries_ref: &[ImageEntry] = entries;
+
+    let computed: Vec<(usize, Option<perceptual::PerceptualSignature>)> = decode_indices
+        .par_iter()
+        .filter(|_| !cancel.load(Ordering::Relaxed))
+        .map(|&idx| {
+            let sig = perceptual::compute_perceptual_signature(&entries_ref[idx].path);
+            let done = done_count.fetch_add(1, Ordering::Relaxed) + 1;
+            if let Ok(mut gate) = progress_gate.try_lock() {
+                if gate.0.elapsed() >= Duration::from_millis(80) {
+                    gate.0 = Instant::now();
+                    (gate.1)(done);
                 }
             }
-            entries[idx].dhash = Some(sig.dhash);
-            entries[idx].v_dhash = Some(sig.v_dhash);
-            entries[idx].phash = Some(sig.phash);
-            entries[idx].vision = Some(sig.vision);
-            entries[idx].width = sig.width;
-            entries[idx].height = sig.height;
-        }
+            (idx, sig)
+        })
+        .collect();
 
-        processed += chunk.len();
-        on_batch_done(processed);
+    if let Ok(mut gate) = progress_gate.lock() {
+        (gate.1)(done_count.load(Ordering::Relaxed));
+    }
+
+    for (idx, res) in computed {
+        let Some(sig) = res else {
+            continue;
+        };
+        if let Some(full) = entries[idx].full_blake3 {
+            if let Some(siblings) = by_full_hash.get(&full) {
+                for &sib_idx in siblings {
+                    entries[sib_idx].dhash = Some(sig.dhash);
+                    entries[sib_idx].v_dhash = Some(sig.v_dhash);
+                    entries[sib_idx].phash = Some(sig.phash);
+                    entries[sib_idx].vision = Some(sig.vision);
+                    entries[sib_idx].width = sig.width;
+                    entries[sib_idx].height = sig.height;
+                }
+                continue;
+            }
+        }
+        entries[idx].dhash = Some(sig.dhash);
+        entries[idx].v_dhash = Some(sig.v_dhash);
+        entries[idx].phash = Some(sig.phash);
+        entries[idx].vision = Some(sig.vision);
+        entries[idx].width = sig.width;
+        entries[idx].height = sig.height;
     }
 }
 

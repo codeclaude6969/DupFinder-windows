@@ -1,8 +1,10 @@
 use crate::domain::VisionDescriptor;
-use crate::hashing::exif_orient::{apply_exif_orientation, read_jpeg_exif_orientation};
+use crate::hashing::exif_orient::{
+    apply_exif_orientation, read_jpeg_exif_orientation, read_jpeg_fast_info, JpegFastInfo,
+};
 use crate::hashing::vision_ai::extract_vision_descriptor;
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageReader, Limits};
+use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use std::f32::consts::PI;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -34,27 +36,65 @@ fn dct_table() -> &'static [[f32; 32]; 8] {
     })
 }
 
-/// Decodes an image once using content-guessed format, downsamples directly to a 64x64 RGB buffer
-/// before applying EXIF orientation (avoiding multi-megapixel rotation allocations), and extracts
-/// horizontal dHash, vertical dHash, 2D-DCT pHash, and Vision AI descriptors in a single pass.
-pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
-    let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
-    let is_jpeg = reader.format() == Some(image::ImageFormat::Jpeg);
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(MAX_DECODE_DIM);
-    limits.max_image_height = Some(MAX_DECODE_DIM);
-    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
-    reader.limits(limits);
+fn is_jpeg_extension(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("jpg")
+            || ext.eq_ignore_ascii_case("jpeg")
+            || ext.eq_ignore_ascii_case("jpe")
+    })
+}
 
-    let decoded = reader.decode().ok()?;
-    let orientation = if is_jpeg {
-        read_jpeg_exif_orientation(path)
+fn try_decode_exif_thumbnail(info: &JpegFastInfo) -> Option<(u32, u32, DynamicImage)> {
+    let (raw_w, raw_h) = info.main_dims?;
+    let thumb_bytes = info.exif_thumbnail.as_deref()?;
+    let thumb = image::load_from_memory_with_format(thumb_bytes, ImageFormat::Jpeg).ok()?;
+    let (tw, th) = (thumb.width(), thumb.height());
+    if tw.max(th) < 128 || tw.min(th) < 96 || raw_w == 0 || raw_h == 0 {
+        return None;
+    }
+    let main_ratio = raw_w as f32 / raw_h as f32;
+    let thumb_ratio = tw as f32 / th as f32;
+    let rel_diff = (main_ratio - thumb_ratio).abs() / main_ratio;
+    if rel_diff > 0.02 {
+        return None;
+    }
+    Some((raw_w, raw_h, thumb))
+}
+
+/// Decodes an image for signature extraction: for JPEGs, prefers a verified embedded EXIF
+/// thumbnail matching the main SOF0..SOF2 aspect ratio within ±2%; otherwise falls back to
+/// `ImageReader::decode()`, downsampling once to 64x64 RGB before applying EXIF orientation.
+pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
+    let jpeg_info = if is_jpeg_extension(path) {
+        read_jpeg_fast_info(path)
     } else {
-        1
+        None
     };
 
-    let raw_w = decoded.width();
-    let raw_h = decoded.height();
+    let (raw_w, raw_h, orientation, decoded) =
+        if let Some((mw, mh, thumb)) = jpeg_info.as_ref().and_then(try_decode_exif_thumbnail) {
+            let orient = jpeg_info.as_ref().map_or(1, |i| i.orientation);
+            (mw, mh, orient, thumb)
+        } else {
+            let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+            let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
+            let mut limits = Limits::default();
+            limits.max_image_width = Some(MAX_DECODE_DIM);
+            limits.max_image_height = Some(MAX_DECODE_DIM);
+            limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+            reader.limits(limits);
+
+            let img = reader.decode().ok()?;
+            let orient = if let Some(ref info) = jpeg_info {
+                info.orientation
+            } else if is_jpeg {
+                read_jpeg_exif_orientation(path)
+            } else {
+                1
+            };
+            (img.width(), img.height(), orient, img)
+        };
+
     let (width, height) = if matches!(orientation, 5..=8) {
         (raw_h, raw_w)
     } else {
@@ -367,100 +407,51 @@ pub fn combined_similarity_percent(
     (combined, avg_dist)
 }
 
-/// Burkhard-Keller (BK) Tree for sub-quadratic perceptual hash range queries.
-pub struct BkTree {
-    root: Option<BkNode>,
-}
-
-struct BkNode {
-    index: usize,
-    hash: u64,
-    children: Vec<(u8, BkNode)>,
-}
-
-impl Default for BkTree {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl BkTree {
-    pub fn new() -> Self {
-        Self { root: None }
-    }
-
-    pub fn insert(&mut self, index: usize, hash: u64) {
-        match &mut self.root {
-            None => {
-                self.root = Some(BkNode {
-                    index,
-                    hash,
-                    children: Vec::new(),
-                });
-            }
-            Some(node) => insert_node(node, index, hash),
-        }
-    }
-
-    pub fn query(&self, target: u64, max_dist: u8) -> Vec<usize> {
-        let mut results = Vec::new();
-        if let Some(root) = &self.root {
-            query_node(root, target, max_dist, &mut results);
-        }
-        results
-    }
-}
-
-fn insert_node(node: &mut BkNode, index: usize, hash: u64) {
-    let d = hamming_distance(node.hash, hash);
-    if let Some((_, child)) = node.children.iter_mut().find(|(edge, _)| *edge == d) {
-        insert_node(child, index, hash);
-    } else {
-        node.children.push((
-            d,
-            BkNode {
-                index,
-                hash,
-                children: Vec::new(),
-            },
-        ));
-    }
-}
-
-fn query_node(node: &BkNode, target: u64, max_dist: u8, out: &mut Vec<usize>) {
-    let d = hamming_distance(node.hash, target);
-    if d <= max_dist {
-        out.push(node.index);
-    }
-    let min_edge = d.saturating_sub(max_dist);
-    let max_edge = d.saturating_add(max_dist);
-    for (edge, child) in &node.children {
-        if *edge >= min_edge && *edge <= max_edge {
-            query_node(child, target, max_dist, out);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
+    use std::io::Cursor;
+
+    fn encode_test_jpeg(w: u32, h: u32) -> Vec<u8> {
+        let img = RgbImage::from_fn(w, h, |x, y| Rgb([(x % 255) as u8, (y % 255) as u8, 128]));
+        let mut bytes = Vec::new();
+        DynamicImage::ImageRgb8(img)
+            .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Jpeg)
+            .unwrap();
+        bytes
+    }
 
     #[test]
-    fn bktree_matches_bruteforce_within_radius() {
-        let hashes = [
-            0x0000_0000_0000_0000u64,
-            0x0000_0000_0000_000Fu64, // dist 4
-            0x0000_0000_FFFF_0000u64, // dist 16
-            0x0000_0000_0000_00FFu64, // dist 8
-        ];
-        let mut tree = BkTree::new();
-        for (i, &h) in hashes.iter().enumerate() {
-            tree.insert(i, h);
-        }
-        let mut found = tree.query(0, 8);
-        found.sort();
-        assert_eq!(found, vec![0, 1, 3]);
+    fn exif_thumbnail_guard_accepts_matching_aspect_and_rejects_mismatch() {
+        let thumb_bytes = encode_test_jpeg(160, 120);
+
+        let matching = JpegFastInfo {
+            orientation: 6,
+            main_dims: Some((4000, 3000)),
+            exif_thumbnail: Some(thumb_bytes.clone()),
+        };
+        let decoded =
+            try_decode_exif_thumbnail(&matching).expect("4:3 thumbnail matches 4000x3000");
+        assert_eq!((decoded.0, decoded.1), (4000, 3000));
+
+        let letterboxed = JpegFastInfo {
+            orientation: 1,
+            main_dims: Some((4000, 2250)),
+            exif_thumbnail: Some(thumb_bytes),
+        };
+        assert!(
+            try_decode_exif_thumbnail(&letterboxed).is_none(),
+            "4:3 letterboxed thumbnail must be rejected for 16:9 main frame"
+        );
+
+        let tiny_bytes = encode_test_jpeg(96, 72);
+        let tiny = JpegFastInfo {
+            orientation: 1,
+            main_dims: Some((4000, 3000)),
+            exif_thumbnail: Some(tiny_bytes),
+        };
+        assert!(try_decode_exif_thumbnail(&tiny).is_none());
     }
 
     #[test]

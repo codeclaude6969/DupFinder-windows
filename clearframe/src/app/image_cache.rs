@@ -1,36 +1,79 @@
+use crate::app::controller::AppState;
+use crate::app::presenter::apply_decoded_image_to_window;
 use crate::hashing::exif_orient::{apply_exif_orientation, read_jpeg_exif_orientation};
+use crate::AppWindow;
 use image::{ImageReader, Limits};
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{Image, Rgba8Pixel, SharedPixelBuffer, Weak};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
 
 const MAX_THUMBS_CACHED: usize = 300;
 const MAX_PREVIEWS_CACHED: usize = 24;
 const MAX_DECODE_DIM: u32 = 20_000;
 const MAX_DECODE_ALLOC_BYTES: u64 = 160 * 1024 * 1024;
+const THUMB_MAX_DIM: u32 = 220;
+const PREVIEW_MAX_DIM: u32 = 1100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ImageSlotKind {
+    Thumbnail,
+    Preview,
+}
+
+struct DecodeRequest {
+    epoch: u64,
+    kind: ImageSlotKind,
+    path: PathBuf,
+    weak: Weak<AppWindow>,
+    state: Arc<Mutex<AppState>>,
+}
 
 thread_local! {
-    static UI_IMAGE_CACHE: RefCell<ImageCache> = RefCell::new(ImageCache::default());
+    static UI_IMAGE_CACHE: RefCell<ImageCache> = RefCell::new(ImageCache::new());
 }
 
 pub fn with_ui_image_cache<R>(f: impl FnOnce(&mut ImageCache) -> R) -> R {
     UI_IMAGE_CACHE.with(|cell| f(&mut cell.borrow_mut()))
 }
 
-#[derive(Default)]
 pub struct ImageCache {
     epoch: u64,
+    shared_epoch: Arc<AtomicU64>,
     thumbs: HashMap<PathBuf, Image>,
     previews: HashMap<PathBuf, Image>,
     failed: HashSet<PathBuf>,
+    in_flight: HashSet<(ImageSlotKind, PathBuf)>,
+    sender: Option<mpsc::Sender<DecodeRequest>>,
+}
+
+impl Default for ImageCache {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ImageCache {
+    pub fn new() -> Self {
+        Self {
+            epoch: 0,
+            shared_epoch: Arc::new(AtomicU64::new(0)),
+            thumbs: HashMap::new(),
+            previews: HashMap::new(),
+            failed: HashSet::new(),
+            in_flight: HashSet::new(),
+            sender: None,
+        }
+    }
+
     pub fn sync_epoch(&mut self, epoch: u64) {
         if self.epoch != epoch {
             self.clear();
             self.epoch = epoch;
+            self.shared_epoch.store(epoch, Ordering::Relaxed);
         }
     }
 
@@ -38,55 +81,169 @@ impl ImageCache {
         self.thumbs.clear();
         self.previews.clear();
         self.failed.clear();
+        self.in_flight.clear();
     }
 
-    pub fn load_thumbnail(&mut self, path: &Path) -> Image {
+    pub fn load_or_queue_thumbnail(
+        &mut self,
+        path: &Path,
+        weak: &Weak<AppWindow>,
+        state: &Arc<Mutex<AppState>>,
+    ) -> Image {
         if self.failed.contains(path) {
             return Image::default();
         }
         if let Some(cached) = self.thumbs.get(path) {
             return cached.clone();
         }
-        if self.thumbs.len() >= MAX_THUMBS_CACHED {
-            self.thumbs.clear();
-        }
-        match decode_scaled_slint_image(path, 220) {
-            Some(img) => {
-                self.thumbs.insert(path.to_path_buf(), img.clone());
-                img
-            }
-            None => {
-                self.failed.insert(path.to_path_buf());
-                Image::default()
-            }
-        }
+        self.enqueue(ImageSlotKind::Thumbnail, path, weak, state);
+        Image::default()
     }
 
-    pub fn load_preview(&mut self, path: &Path) -> Image {
+    pub fn load_or_queue_preview(
+        &mut self,
+        path: &Path,
+        weak: &Weak<AppWindow>,
+        state: &Arc<Mutex<AppState>>,
+    ) -> Image {
         if self.failed.contains(path) {
             return Image::default();
         }
         if let Some(cached) = self.previews.get(path) {
             return cached.clone();
         }
-        if self.previews.len() >= MAX_PREVIEWS_CACHED {
-            self.previews.clear();
+        self.enqueue(ImageSlotKind::Preview, path, weak, state);
+        Image::default()
+    }
+
+    fn finish_decode(
+        &mut self,
+        req_epoch: u64,
+        kind: ImageSlotKind,
+        path: &Path,
+        decoded: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    ) -> Option<Image> {
+        let key = (kind, path.to_path_buf());
+        self.in_flight.remove(&key);
+        if req_epoch != self.epoch {
+            return None;
         }
-        match decode_scaled_slint_image(path, 1100) {
-            Some(img) => {
+        let Some(buffer) = decoded else {
+            self.failed.insert(path.to_path_buf());
+            return None;
+        };
+        let img = Image::from_rgba8(buffer);
+        match kind {
+            ImageSlotKind::Thumbnail => {
+                if self.thumbs.len() >= MAX_THUMBS_CACHED {
+                    self.thumbs.clear();
+                }
+                self.thumbs.insert(path.to_path_buf(), img.clone());
+            }
+            ImageSlotKind::Preview => {
+                if self.previews.len() >= MAX_PREVIEWS_CACHED {
+                    self.previews.clear();
+                }
                 self.previews.insert(path.to_path_buf(), img.clone());
-                img
             }
-            None => {
-                self.failed.insert(path.to_path_buf());
-                Image::default()
+        }
+        Some(img)
+    }
+
+    fn enqueue(
+        &mut self,
+        kind: ImageSlotKind,
+        path: &Path,
+        weak: &Weak<AppWindow>,
+        state: &Arc<Mutex<AppState>>,
+    ) {
+        let key = (kind, path.to_path_buf());
+        if !self.in_flight.insert(key) {
+            return;
+        }
+        let req = DecodeRequest {
+            epoch: self.epoch,
+            kind,
+            path: path.to_path_buf(),
+            weak: weak.clone(),
+            state: Arc::clone(state),
+        };
+        if self.ensure_worker().send(req).is_err() {
+            self.sender = None;
+            self.in_flight.remove(&(kind, path.to_path_buf()));
+        }
+    }
+
+    fn ensure_worker(&mut self) -> &mpsc::Sender<DecodeRequest> {
+        if self.sender.is_none() {
+            let (tx, rx) = mpsc::channel::<DecodeRequest>();
+            let epoch_ref = Arc::clone(&self.shared_epoch);
+            thread::spawn(move || run_decode_worker(rx, epoch_ref));
+            self.sender = Some(tx);
+        }
+        self.sender.as_ref().expect("worker sender initialized")
+    }
+}
+
+fn run_decode_worker(rx: mpsc::Receiver<DecodeRequest>, epoch_ref: Arc<AtomicU64>) {
+    while let Ok(first) = rx.recv() {
+        let mut queue: VecDeque<DecodeRequest> = VecDeque::new();
+        let mut seen: HashSet<(ImageSlotKind, PathBuf)> = HashSet::new();
+
+        push_deduped_request(&mut queue, &mut seen, first, &epoch_ref);
+        while let Ok(next) = rx.try_recv() {
+            push_deduped_request(&mut queue, &mut seen, next, &epoch_ref);
+        }
+
+        while let Some(req) = queue.pop_front() {
+            if req.epoch != epoch_ref.load(Ordering::Relaxed) {
+                continue;
             }
+            let max_dim = match req.kind {
+                ImageSlotKind::Thumbnail => THUMB_MAX_DIM,
+                ImageSlotKind::Preview => PREVIEW_MAX_DIM,
+            };
+            let decoded = decode_scaled_rgba_buffer(&req.path, max_dim);
+            let weak = req.weak.clone();
+            let state = Arc::clone(&req.state);
+            let path = req.path;
+            let kind = req.kind;
+            let req_epoch = req.epoch;
+
+            let _ = weak.upgrade_in_event_loop(move |win| {
+                let img_opt = with_ui_image_cache(|cache| {
+                    cache.finish_decode(req_epoch, kind, &path, decoded)
+                });
+                if let Some(img) = img_opt {
+                    apply_decoded_image_to_window(&win, &state, kind, &path, img);
+                }
+            });
         }
     }
 }
 
-fn decode_scaled_slint_image(path: &Path, max_dim: u32) -> Option<Image> {
+fn push_deduped_request(
+    queue: &mut VecDeque<DecodeRequest>,
+    seen: &mut HashSet<(ImageSlotKind, PathBuf)>,
+    req: DecodeRequest,
+    epoch_ref: &AtomicU64,
+) {
+    if req.epoch != epoch_ref.load(Ordering::Relaxed) {
+        return;
+    }
+    if !seen.insert((req.kind, req.path.clone())) {
+        return;
+    }
+    if req.kind == ImageSlotKind::Preview {
+        queue.push_front(req);
+    } else {
+        queue.push_back(req);
+    }
+}
+
+fn decode_scaled_rgba_buffer(path: &Path, max_dim: u32) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
     let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let is_jpeg = reader.format() == Some(image::ImageFormat::Jpeg);
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODE_DIM);
     limits.max_image_height = Some(MAX_DECODE_DIM);
@@ -94,7 +251,11 @@ fn decode_scaled_slint_image(path: &Path, max_dim: u32) -> Option<Image> {
     reader.limits(limits);
 
     let decoded = reader.decode().ok()?;
-    let orientation = read_jpeg_exif_orientation(path);
+    let orientation = if is_jpeg {
+        read_jpeg_exif_orientation(path)
+    } else {
+        1
+    };
     let normalized = apply_exif_orientation(decoded, orientation);
     let resized = normalized.thumbnail(max_dim, max_dim);
     let rgba = resized.to_rgba8();
@@ -103,6 +264,40 @@ fn decode_scaled_slint_image(path: &Path, max_dim: u32) -> Option<Image> {
     if w == 0 || h == 0 || rgba.as_raw().len() != expected_len {
         return None;
     }
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), w, h);
-    Some(Image::from_rgba8(buffer))
+    Some(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+        rgba.as_raw(),
+        w,
+        h,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use image::{Rgb, RgbImage};
+
+    #[test]
+    fn decode_scaled_rgba_buffer_downscales_and_sync_epoch_resets_cache() {
+        let tmp = std::env::temp_dir().join("clearframe_async_img_cache_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let img_path = tmp.join("big.png");
+
+        let img = RgbImage::from_fn(400, 200, |x, y| Rgb([(x % 255) as u8, (y % 255) as u8, 80]));
+        img.save(&img_path).unwrap();
+
+        let thumb = decode_scaled_rgba_buffer(&img_path, THUMB_MAX_DIM).unwrap();
+        assert_eq!((thumb.width(), thumb.height()), (220, 110));
+
+        let mut cache = ImageCache::new();
+        cache.sync_epoch(3);
+        cache.failed.insert(img_path.clone());
+        cache.in_flight.insert((ImageSlotKind::Thumbnail, img_path));
+        cache.sync_epoch(4);
+        assert!(cache.failed.is_empty());
+        assert!(cache.in_flight.is_empty());
+        assert_eq!(cache.shared_epoch.load(Ordering::Relaxed), 4);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

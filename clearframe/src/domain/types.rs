@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -144,6 +145,7 @@ pub struct ScanProgress {
 pub struct CleanupOutcome {
     pub moved_to_recycle_bin: usize,
     pub reclaimed_bytes: u64,
+    pub deleted_paths: HashSet<PathBuf>,
     pub skipped_changed: Vec<String>,
     pub blocked_permanent_delete: Vec<String>,
     pub errors: Vec<String>,

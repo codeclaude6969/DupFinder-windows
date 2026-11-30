@@ -216,8 +216,11 @@ impl AppState {
         let outcome =
             execute_safe_recycle(&mut self.groups, override_last_copy, skip_non_recyclable);
         self.cache_epoch = self.cache_epoch.wrapping_add(1);
-        // Prune deleted paths from cached_entries so slider adjustments stay consistent
-        self.cached_entries.retain(|e| e.path.exists());
+        // Prune deleted paths from cached_entries in memory (zero disk stat syscalls)
+        if !outcome.deleted_paths.is_empty() {
+            self.cached_entries
+                .retain(|e| !outcome.deleted_paths.contains(&e.path));
+        }
         if self
             .selected_group_id
             .is_some_and(|id| !self.groups.iter().any(|g| g.group_id == id))

@@ -1,7 +1,8 @@
 use crate::domain::{FileIdentity, ImageEntry, RecycleSupport, ScanConfig, ScanDiagnostics};
 use jwalk::WalkDir;
-use std::collections::{HashMap, HashSet};
-use std::ffi::{OsStr, OsString};
+use rayon::prelude::*;
+use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -58,22 +59,33 @@ fn strip_windows_verbatim_prefix(path: PathBuf) -> PathBuf {
     path
 }
 
+enum CandidateInspectOutcome {
+    Valid {
+        path: PathBuf,
+        dedup_key: PathBuf,
+        size_bytes: u64,
+        modified_epoch_secs: u64,
+    },
+    SkippedSystem,
+    SkippedReparse,
+    SkippedCloud,
+    SkippedZeroByte,
+    IoError(String),
+    Ignored,
+}
+
 pub fn collect_image_entries(
     config: &ScanConfig,
     cancel: &AtomicBool,
     mut on_batch: impl FnMut(usize),
 ) -> WalkOutput {
-    let mut entries = Vec::new();
     let mut diagnostics = ScanDiagnostics::default();
-    let mut seen_paths: HashSet<PathBuf> = HashSet::new();
-    let mut drive_recycle_cache: HashMap<OsString, bool> = HashMap::new();
-    let mut next_id: u64 = 1;
-
     let skipped_system = Arc::new(AtomicUsize::new(0));
     let skipped_reparse = Arc::new(AtomicUsize::new(0));
     let skipped_cloud = Arc::new(AtomicUsize::new(0));
 
     let clean_roots = normalize_scan_roots(&config.roots);
+    let mut candidate_paths: Vec<PathBuf> = Vec::new();
 
     for root in &clean_roots {
         if cancel.load(Ordering::Relaxed) {
@@ -170,100 +182,119 @@ pub fn collect_image_entries(
                     continue;
                 }
             };
-
-            if !dir_entry.file_type.is_file() {
-                continue;
+            if dir_entry.file_type.is_file() {
+                candidate_paths.push(dir_entry.path());
+                if candidate_paths.len() % 256 == 0 {
+                    on_batch(candidate_paths.len());
+                }
             }
+        }
+    }
 
-            let path = dir_entry.path();
-            if config.exclude_system_paths && is_protected_path(&path) {
-                diagnostics.skipped_system_paths += 1;
-                continue;
+    let exclude_sys = config.exclude_system_paths;
+    let skip_rep = config.skip_reparse_points;
+    let skip_cloud = config.skip_cloud_placeholders;
+    let skip_zero = config.skip_zero_byte_files;
+
+    let outcomes: Vec<CandidateInspectOutcome> = candidate_paths
+        .into_par_iter()
+        .map(|path| {
+            if cancel.load(Ordering::Relaxed) {
+                return CandidateInspectOutcome::Ignored;
             }
-
+            if exclude_sys && is_protected_path(&path) {
+                return CandidateInspectOutcome::SkippedSystem;
+            }
             let meta = match fs::symlink_metadata(&path) {
                 Ok(m) => m,
                 Err(err) => {
-                    diagnostics
-                        .permission_or_io_errors
-                        .push(format!("{}: {err}", path.display()));
-                    continue;
+                    return CandidateInspectOutcome::IoError(format!("{}: {err}", path.display()));
                 }
             };
-
             let attrs = windows_attributes(&meta);
-            if config.skip_reparse_points && (meta.file_type().is_symlink() || attrs.is_reparse) {
-                diagnostics.skipped_reparse_points += 1;
-                continue;
+            if skip_rep && (meta.file_type().is_symlink() || attrs.is_reparse) {
+                return CandidateInspectOutcome::SkippedReparse;
             }
-
-            if config.skip_cloud_placeholders && attrs.is_cloud_placeholder {
-                diagnostics.skipped_cloud_placeholders += 1;
-                continue;
+            if skip_cloud && attrs.is_cloud_placeholder {
+                return CandidateInspectOutcome::SkippedCloud;
             }
-
             if !meta.is_file() {
-                continue;
+                return CandidateInspectOutcome::Ignored;
             }
-
-            let dedup_key = if config.skip_reparse_points {
-                path.clone()
-            } else {
-                fs::canonicalize(&path).unwrap_or_else(|_| path.clone())
-            };
-            if !seen_paths.insert(dedup_key) {
-                continue;
-            }
-
             let size_bytes = meta.len();
-            if config.skip_zero_byte_files && size_bytes == 0 {
-                diagnostics.skipped_zero_byte += 1;
-                continue;
+            if skip_zero && size_bytes == 0 {
+                return CandidateInspectOutcome::SkippedZeroByte;
             }
-
             let modified_epoch_secs = meta
                 .modified()
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-
-            let file_name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.display().to_string());
-
-            let format_label = path
-                .extension()
-                .map(|e| e.to_string_lossy().to_ascii_uppercase())
-                .unwrap_or_else(|| "IMG".to_string());
-
-            let recycle_support =
-                detect_recycle_support_cached(&path, size_bytes, &mut drive_recycle_cache);
-
-            entries.push(ImageEntry {
-                id: next_id,
+                .map_or(0, |d| d.as_secs());
+            let dedup_key = if skip_rep {
+                path.clone()
+            } else {
+                fs::canonicalize(&path).unwrap_or_else(|_| path.clone())
+            };
+            CandidateInspectOutcome::Valid {
                 path,
-                file_name,
+                dedup_key,
                 size_bytes,
                 modified_epoch_secs,
-                width: 0,
-                height: 0,
-                format_label,
-                identity: None,
-                partial_hash: None,
-                full_blake3: None,
-                dhash: None,
-                v_dhash: None,
-                phash: None,
-                vision: None,
-                recycle_support,
-            });
-            next_id += 1;
-
-            if entries.len() % 128 == 0 {
-                on_batch(entries.len());
             }
+        })
+        .collect();
+
+    let mut entries = Vec::with_capacity(outcomes.len());
+    let mut seen_paths: HashSet<PathBuf> = HashSet::with_capacity(outcomes.len());
+    let mut next_id: u64 = 1;
+
+    for outcome in outcomes {
+        match outcome {
+            CandidateInspectOutcome::Valid {
+                path,
+                dedup_key,
+                size_bytes,
+                modified_epoch_secs,
+            } => {
+                if !seen_paths.insert(dedup_key) {
+                    continue;
+                }
+                let file_name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| path.display().to_string());
+                let format_label = path
+                    .extension()
+                    .map(|e| e.to_string_lossy().to_ascii_uppercase())
+                    .unwrap_or_else(|| "IMG".to_string());
+                entries.push(ImageEntry {
+                    id: next_id,
+                    path,
+                    file_name,
+                    size_bytes,
+                    modified_epoch_secs,
+                    width: 0,
+                    height: 0,
+                    format_label,
+                    identity: None,
+                    partial_hash: None,
+                    full_blake3: None,
+                    dhash: None,
+                    v_dhash: None,
+                    phash: None,
+                    vision: None,
+                    recycle_support: RecycleSupport::Supported,
+                });
+                next_id += 1;
+            }
+            CandidateInspectOutcome::SkippedSystem => diagnostics.skipped_system_paths += 1,
+            CandidateInspectOutcome::SkippedReparse => diagnostics.skipped_reparse_points += 1,
+            CandidateInspectOutcome::SkippedCloud => {
+                diagnostics.skipped_cloud_placeholders += 1;
+            }
+            CandidateInspectOutcome::SkippedZeroByte => diagnostics.skipped_zero_byte += 1,
+            CandidateInspectOutcome::IoError(err) => diagnostics.permission_or_io_errors.push(err),
+            CandidateInspectOutcome::Ignored => {}
         }
     }
 
@@ -276,6 +307,27 @@ pub fn collect_image_entries(
         entries,
         diagnostics,
     }
+}
+
+/// Lazily populates NTFS FileIdentity, modified timestamp, and Recycle Bin support only for
+/// images that matched into a duplicate or similar group.
+pub fn populate_matched_entry_metadata(entry: &mut ImageEntry) {
+    if entry.identity.is_none() {
+        entry.identity = read_file_identity(&entry.path);
+    }
+    if entry.modified_epoch_secs == 0 {
+        entry.modified_epoch_secs = read_modified_epoch_secs(&entry.path);
+    }
+    entry.recycle_support = detect_recycle_support(&entry.path, entry.size_bytes);
+}
+
+fn read_modified_epoch_secs(path: &Path) -> u64 {
+    fs::symlink_metadata(path)
+        .ok()
+        .and_then(|meta| meta.modified().ok())
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn is_supported_image_os(file_name: &OsStr) -> bool {
@@ -302,11 +354,7 @@ fn is_protected_path(path: &Path) -> bool {
         .any(|comp| is_protected_dir_name(comp.as_os_str()))
 }
 
-fn detect_recycle_support_cached(
-    path: &Path,
-    size_bytes: u64,
-    drive_cache: &mut HashMap<OsString, bool>,
-) -> RecycleSupport {
+pub fn detect_recycle_support(path: &Path, size_bytes: u64) -> RecycleSupport {
     let is_unc_prefix = matches!(
         path.components().next(),
         Some(std::path::Component::Prefix(p))
@@ -320,7 +368,7 @@ fn detect_recycle_support_cached(
     if looks_unc {
         return RecycleSupport::NetworkSharePermanent;
     }
-    if is_remote_or_removable_drive_cached(path, drive_cache) {
+    if is_remote_or_removable_drive(path) {
         return RecycleSupport::RemovableOrUnsupported;
     }
     if size_bytes > 4 * 1024 * 1024 * 1024 {
@@ -330,21 +378,23 @@ fn detect_recycle_support_cached(
 }
 
 #[cfg(windows)]
-fn is_remote_or_removable_drive_cached(
-    path: &Path,
-    drive_cache: &mut HashMap<OsString, bool>,
-) -> bool {
+fn is_remote_or_removable_drive(path: &Path) -> bool {
+    use std::collections::HashMap;
+    use std::ffi::OsString;
     use std::os::windows::ffi::OsStrExt;
+    use std::sync::{Mutex, OnceLock};
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
 
     const DRIVE_REMOVABLE: u32 = 2;
     const DRIVE_REMOTE: u32 = 4;
+    static DRIVE_CACHE: OnceLock<Mutex<HashMap<OsString, bool>>> = OnceLock::new();
 
     let Some(std::path::Component::Prefix(prefix)) = path.components().next() else {
         return false;
     };
     let key = prefix.as_os_str().to_os_string();
-    if let Some(&cached) = drive_cache.get(&key) {
+    let cache = DRIVE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(cached) = cache.lock().ok().and_then(|g| g.get(&key).copied()) {
         return cached;
     }
 
@@ -353,15 +403,14 @@ fn is_remote_or_removable_drive_cached(
     let wide: Vec<u16> = root.encode_wide().chain(Some(0)).collect();
     let kind = unsafe { GetDriveTypeW(wide.as_ptr()) };
     let unsupported = kind == DRIVE_REMOVABLE || kind == DRIVE_REMOTE;
-    drive_cache.insert(key, unsupported);
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(key, unsupported);
+    }
     unsupported
 }
 
 #[cfg(not(windows))]
-fn is_remote_or_removable_drive_cached(
-    _path: &Path,
-    _drive_cache: &mut HashMap<OsString, bool>,
-) -> bool {
+fn is_remote_or_removable_drive(_path: &Path) -> bool {
     false
 }
 
@@ -448,5 +497,35 @@ mod tests {
 
         let unc = strip_windows_verbatim_prefix(PathBuf::from(r"\\?\UNC\nas\photos\a.jpg"));
         assert_eq!(unc, PathBuf::from(r"\\nas\photos\a.jpg"));
+    }
+
+    #[test]
+    fn parallel_walker_collects_images_and_defers_matched_metadata() {
+        let tmp = std::env::temp_dir().join("clearframe_parallel_walk_test");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let valid_img = tmp.join("photo.jpg");
+        let zero_img = tmp.join("empty.png");
+        let text_file = tmp.join("notes.txt");
+        fs::write(&valid_img, b"fake jpeg bytes").unwrap();
+        fs::write(&zero_img, b"").unwrap();
+        fs::write(&text_file, b"ignored").unwrap();
+
+        let cfg = ScanConfig {
+            roots: vec![tmp.clone()],
+            ..ScanConfig::default()
+        };
+        let cancel = AtomicBool::new(false);
+        let mut out = collect_image_entries(&cfg, &cancel, |_| {});
+
+        assert_eq!(out.entries.len(), 1);
+        assert_eq!(out.diagnostics.skipped_zero_byte, 1);
+        assert!(out.entries[0].modified_epoch_secs > 0);
+        assert!(out.entries[0].identity.is_none());
+
+        populate_matched_entry_metadata(&mut out.entries[0]);
+        assert_eq!(out.entries[0].recycle_support, RecycleSupport::Supported);
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

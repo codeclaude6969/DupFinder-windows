@@ -1,6 +1,6 @@
 use crate::domain::{DuplicateGroup, FileIdentity, GroupMember, ImageEntry, MatchKind};
-use crate::fs_walker::read_file_identity;
-use crate::hashing::perceptual::BkTree;
+use crate::fs_walker::populate_matched_entry_metadata;
+use crate::hashing::bktree::BkTree;
 use crate::hashing::{compute_reclaimable_bytes, hybrid, vision_ai};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,7 +74,8 @@ pub fn cluster_similar_hybrid(
     }
 
     let mut visited = vec![false; hashed_indices.len()];
-    let mut candidate_set: HashSet<usize> = HashSet::new();
+    let mut candidate_stamp = vec![0usize; hashed_indices.len()];
+    let mut query_buf: Vec<usize> = Vec::new();
     let mut groups = Vec::new();
 
     for i in 0..hashed_indices.len() {
@@ -87,39 +88,31 @@ pub fn cluster_similar_hybrid(
         let d_a = anchor.dhash.unwrap_or(0);
         let v_a = anchor.v_dhash.unwrap_or(0);
 
-        candidate_set.clear();
-        for pos in phash_tree.query(p_a, max_candidate_dist) {
-            candidate_set.insert(pos);
-        }
-        for pos in dhash_tree.query(d_a, max_candidate_dist) {
-            candidate_set.insert(pos);
-        }
-        for pos in vdhash_tree.query(v_a, max_candidate_dist) {
-            candidate_set.insert(pos);
-        }
+        query_buf.clear();
+        phash_tree.query_into(p_a, max_candidate_dist, &mut query_buf);
+        dhash_tree.query_into(d_a, max_candidate_dist, &mut query_buf);
+        vdhash_tree.query_into(v_a, max_candidate_dist, &mut query_buf);
         if use_offline_ai {
             if let Some(lsh_a) = lsh_hashes[i] {
-                for pos in lsh_tree.query(lsh_a, max_candidate_dist) {
-                    candidate_set.insert(pos);
-                }
+                lsh_tree.query_into(lsh_a, max_candidate_dist, &mut query_buf);
             }
             if threshold_pct <= 94 {
                 if let Some(vis) = anchor.vision {
                     let flip_lsh =
                         vision_ai::vision_lsh_hash(&vision_ai::flipped_horizontal_descriptor(&vis));
-                    for pos in lsh_tree.query(flip_lsh, max_candidate_dist) {
-                        candidate_set.insert(pos);
-                    }
+                    lsh_tree.query_into(flip_lsh, max_candidate_dist, &mut query_buf);
                 }
             }
         }
 
+        let stamp = i + 1;
         let mut cluster = vec![(hashed_indices[i], 100u8, 0u8)];
 
-        for &cand_pos in &candidate_set {
-            if cand_pos == i || visited[cand_pos] {
+        for &cand_pos in &query_buf {
+            if cand_pos == i || visited[cand_pos] || candidate_stamp[cand_pos] == stamp {
                 continue;
             }
+            candidate_stamp[cand_pos] = stamp;
             let cand = &entries[hashed_indices[cand_pos]];
             if detect_exact
                 && anchor.full_blake3.is_some()
@@ -149,9 +142,7 @@ pub fn cluster_similar_hybrid(
             let mut members = Vec::with_capacity(cluster.len());
 
             for (idx, sim, dist) in cluster {
-                if entries[idx].identity.is_none() {
-                    entries[idx].identity = read_file_identity(&entries[idx].path);
-                }
+                populate_matched_entry_metadata(&mut entries[idx]);
                 let entry = entries[idx].clone();
                 let is_hardlink_sibling = if dedupe_hardlinks {
                     match entry.identity {

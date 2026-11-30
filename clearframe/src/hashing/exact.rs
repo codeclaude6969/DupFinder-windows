@@ -1,12 +1,13 @@
 use crate::domain::{DuplicateGroup, FileIdentity, GroupMember, ImageEntry, MatchKind};
-use crate::fs_walker::read_file_identity;
+use crate::fs_walker::populate_matched_entry_metadata;
 use crate::hashing::compute_reclaimable_bytes;
-use crate::hashing::exif_orient::read_jpeg_exif_orientation;
-use image::ImageReader;
+use crate::hashing::exif_orient::{read_jpeg_exif_orientation, read_jpeg_fast_info};
+use image::{ImageFormat, ImageReader};
 use rayon::prelude::*;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -14,7 +15,12 @@ const PARTIAL_SLICE_BYTES: usize = 16 * 1024;
 const FULL_HASH_BUF_BYTES: usize = 128 * 1024;
 
 type PartialHashResult = (usize, Option<[u8; 32]>, Option<[u8; 32]>);
-type FullHashResult = (usize, Option<[u8; 32]>, Option<(u32, u32)>);
+type FullHashResult = (usize, Option<[u8; 32]>);
+
+thread_local! {
+    static HASH_IO_BUF: RefCell<Vec<u8>> = RefCell::new(vec![0u8; FULL_HASH_BUF_BYTES]);
+    static CMP_IO_BUF: RefCell<Vec<u8>> = RefCell::new(vec![0u8; FULL_HASH_BUF_BYTES]);
+}
 
 pub fn find_exact_groups(
     entries: &mut [ImageEntry],
@@ -70,28 +76,20 @@ pub fn find_exact_groups(
         .flatten()
         .collect();
 
-    // Stage 3: Full-content streaming BLAKE3 (128 KiB buffer) + image dimension read
+    // Stage 3: Full-content streaming BLAKE3 using thread-local 128 KiB I/O buffers
     let fulls: Vec<FullHashResult> = full_candidates
         .par_iter()
         .filter(|_| !cancel.load(Ordering::Relaxed))
         .map(|&idx| {
-            let path = &entries[idx].path;
-            let full = entries[idx].full_blake3.or_else(|| hash_full(path, cancel));
-            let dims = if entries[idx].width > 0 {
-                Some((entries[idx].width, entries[idx].height))
-            } else {
-                read_oriented_dimensions(path)
-            };
-            (idx, full, dims)
+            let full = entries[idx]
+                .full_blake3
+                .or_else(|| hash_full(&entries[idx].path, cancel));
+            (idx, full)
         })
         .collect();
 
     let mut by_full: HashMap<[u8; 32], Vec<usize>> = HashMap::new();
-    for (idx, full, dims) in fulls {
-        if let Some((w, h)) = dims {
-            entries[idx].width = w;
-            entries[idx].height = h;
-        }
+    for (idx, full) in fulls {
         if let Some(h) = full {
             entries[idx].full_blake3 = Some(h);
             by_full.entry(h).or_default().push(idx);
@@ -122,11 +120,26 @@ pub fn find_exact_groups(
             continue;
         }
 
-        // Lazy NTFS FileIdentity lookup ONLY on confirmed exact-duplicate candidates
-        for &idx in &verified_idxs {
-            if entries[idx].identity.is_none() {
-                entries[idx].identity = read_file_identity(&entries[idx].path);
+        // Read image dimensions & EXIF orientation once per unique full_blake3 group and copy
+        let group_dims = verified_idxs
+            .iter()
+            .find_map(|&idx| {
+                (entries[idx].width > 0 && entries[idx].height > 0)
+                    .then_some((entries[idx].width, entries[idx].height))
+            })
+            .or_else(|| read_oriented_dimensions(&entries[verified_idxs[0]].path));
+
+        // Lazy FileIdentity, mtime, and Recycle Bin lookup ONLY on confirmed duplicates
+        if let Some((w, h)) = group_dims {
+            for &idx in &verified_idxs {
+                if entries[idx].width == 0 || entries[idx].height == 0 {
+                    entries[idx].width = w;
+                    entries[idx].height = h;
+                }
             }
+        }
+        for &idx in &verified_idxs {
+            populate_matched_entry_metadata(&mut entries[idx]);
         }
 
         let mut seen_identities: HashSet<(u32, u64)> = HashSet::new();
@@ -187,10 +200,42 @@ fn read_up_to(file: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(total)
 }
 
+fn is_jpeg_extension(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
+        ext.eq_ignore_ascii_case("jpg")
+            || ext.eq_ignore_ascii_case("jpeg")
+            || ext.eq_ignore_ascii_case("jpe")
+    })
+}
+
 fn read_oriented_dimensions(path: &Path) -> Option<(u32, u32)> {
+    let jpeg_info = if is_jpeg_extension(path) {
+        read_jpeg_fast_info(path)
+    } else {
+        None
+    };
+    if let Some((orient, (w, h))) = jpeg_info
+        .as_ref()
+        .and_then(|i| i.main_dims.map(|d| (i.orientation, d)))
+    {
+        return Some(if matches!(orient, 5..=8) {
+            (h, w)
+        } else {
+            (w, h)
+        });
+    }
+
     let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
     let (w, h) = reader.into_dimensions().ok()?;
-    if matches!(read_jpeg_exif_orientation(path), 5..=8) {
+    let orient = if let Some(info) = jpeg_info {
+        info.orientation
+    } else if is_jpeg {
+        read_jpeg_exif_orientation(path)
+    } else {
+        1
+    };
+    if matches!(orient, 5..=8) {
         Some((h, w))
     } else {
         Some((w, h))
@@ -207,62 +252,71 @@ fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Opt
     let Ok(mut file) = File::open(path) else {
         return (None, None);
     };
-    let mut hasher = blake3::Hasher::new();
-    let mut buf = vec![0u8; PARTIAL_SLICE_BYTES];
 
-    let Ok(head_read) = read_up_to(&mut file, &mut buf) else {
-        return (None, None);
-    };
-    hasher.update(&buf[..head_read]);
+    HASH_IO_BUF.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        let buf = &mut guard[..PARTIAL_SLICE_BYTES];
+        let mut hasher = blake3::Hasher::new();
 
-    let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
-    if file.seek(SeekFrom::Start(tail_offset)).is_err() {
-        return (None, None);
-    }
-    let Ok(tail_read) = read_up_to(&mut file, &mut buf) else {
-        return (None, None);
-    };
-    hasher.update(&buf[..tail_read]);
+        let Ok(head_read) = read_up_to(&mut file, buf) else {
+            return (None, None);
+        };
+        hasher.update(&buf[..head_read]);
 
-    (Some(*hasher.finalize().as_bytes()), None)
+        let tail_offset = size_bytes - PARTIAL_SLICE_BYTES as u64;
+        if file.seek(SeekFrom::Start(tail_offset)).is_err() {
+            return (None, None);
+        }
+        let Ok(tail_read) = read_up_to(&mut file, buf) else {
+            return (None, None);
+        };
+        hasher.update(&buf[..tail_read]);
+
+        (Some(*hasher.finalize().as_bytes()), None)
+    })
 }
 
 fn hash_full(path: &Path, cancel: &AtomicBool) -> Option<[u8; 32]> {
     let mut file = File::open(path).ok()?;
-    let mut hasher = blake3::Hasher::new();
-    let mut buf = vec![0u8; FULL_HASH_BUF_BYTES];
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            return None;
+    HASH_IO_BUF.with(|cell| {
+        let mut buf = cell.borrow_mut();
+        let mut hasher = blake3::Hasher::new();
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return None;
+            }
+            let n = file.read(&mut buf).ok()?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
         }
-        let n = file.read(&mut buf).ok()?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
-    Some(*hasher.finalize().as_bytes())
+        Some(*hasher.finalize().as_bytes())
+    })
 }
 
 fn files_byte_identical(a: &Path, b: &Path) -> bool {
-    let (Ok(fa), Ok(fb)) = (File::open(a), File::open(b)) else {
+    let (Ok(mut fa), Ok(mut fb)) = (File::open(a), File::open(b)) else {
         return false;
     };
-    let mut ra = BufReader::with_capacity(FULL_HASH_BUF_BYTES, fa);
-    let mut rb = BufReader::with_capacity(FULL_HASH_BUF_BYTES, fb);
-    let mut ba = vec![0u8; FULL_HASH_BUF_BYTES];
-    let mut bb = vec![0u8; FULL_HASH_BUF_BYTES];
-    loop {
-        let (Ok(na), Ok(nb)) = (ra.read(&mut ba), rb.read(&mut bb)) else {
-            return false;
-        };
-        if na != nb || ba[..na] != bb[..nb] {
-            return false;
-        }
-        if na == 0 {
-            return true;
-        }
-    }
+    HASH_IO_BUF.with(|cell_a| {
+        CMP_IO_BUF.with(|cell_b| {
+            let mut ba = cell_a.borrow_mut();
+            let mut bb = cell_b.borrow_mut();
+            loop {
+                let (Ok(na), Ok(nb)) = (read_up_to(&mut fa, &mut ba), read_up_to(&mut fb, &mut bb))
+                else {
+                    return false;
+                };
+                if na != nb || ba[..na] != bb[..nb] {
+                    return false;
+                }
+                if na == 0 {
+                    return true;
+                }
+            }
+        })
+    })
 }
 
 #[cfg(test)]
@@ -330,6 +384,39 @@ mod tests {
 
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].members.len(), 2);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn exact_group_populates_dimensions_from_first_copy() {
+        let tmp = std::env::temp_dir().join("clearframe_exact_dims_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let p1 = tmp.join("a.png");
+        let p2 = tmp.join("b.png");
+
+        let img = image::RgbImage::new(48, 32);
+        img.save(&p1).unwrap();
+        std::fs::copy(&p1, &p2).unwrap();
+        let size = std::fs::metadata(&p1).unwrap().len();
+
+        let mut e1 = make_entry(1, p1, size);
+        let mut e2 = make_entry(2, p2, size);
+        e1.width = 0;
+        e1.height = 0;
+        e2.width = 0;
+        e2.height = 0;
+
+        let mut entries = vec![e1, e2];
+        let cancel = AtomicBool::new(false);
+        let mut next_id = 1;
+        let groups = find_exact_groups(&mut entries, true, false, &cancel, &mut next_id);
+
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].members[0].entry.width, 48);
+        assert_eq!(groups[0].members[0].entry.height, 32);
+        assert_eq!(groups[0].members[1].entry.width, 48);
+        assert_eq!(groups[0].members[1].entry.height, 32);
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

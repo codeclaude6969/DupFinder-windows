@@ -97,6 +97,7 @@ pub fn execute_safe_recycle(
                     if !member.is_hardlink_sibling {
                         outcome.reclaimed_bytes += member.entry.size_bytes;
                     }
+                    outcome.deleted_paths.insert(member.entry.path);
                 }
                 Err(err) => {
                     outcome
