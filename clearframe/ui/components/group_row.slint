@@ -97,6 +97,11 @@ export component GroupMemberRow inherits Rectangle {
 
     animate background, border-color { duration: 100ms; easing: ease-out; }
 
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.inspect(); }
+    }
+
     HorizontalLayout {
         padding-left: Theme.space-sm;
         padding-right: Theme.space-md;
@@ -166,10 +171,5 @@ export component GroupMemberRow inherits Rectangle {
                 overflow: elide;
             }
         }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.inspect(); }
     }
 }
