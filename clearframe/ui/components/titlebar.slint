@@ -7,6 +7,7 @@ component CaptionButton inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
+    horizontal-stretch: 0;
     width: 44px;
     height: 100%;
     background: touch.has-hover
@@ -15,7 +16,13 @@ component CaptionButton inherits Rectangle {
 
     animate background { duration: 100ms; easing: ease-out; }
 
-    @children
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            @children
+        }
+    }
 
     touch := TouchArea {
         mouse-cursor: pointer;
@@ -43,15 +50,16 @@ export component CustomTitleBar inherits Rectangle {
     callback drag-window-by(float, float);
 
     height: Theme.topbar-height;
+    vertical-stretch: 0;
     background: Theme.bg-surface;
 
     VerticalLayout {
         HorizontalLayout {
             vertical-stretch: 1;
             padding-left: Theme.space-lg;
-            spacing: Theme.space-sm;
+            spacing: Theme.space-md;
 
-            // Draggable Brand + Status Region
+            // Draggable Brand + Status Region (takes remaining flexible width)
             Rectangle {
                 horizontal-stretch: 1;
                 background: transparent;
@@ -85,6 +93,7 @@ export component CustomTitleBar inherits Rectangle {
                     spacing: Theme.space-md;
 
                     VerticalLayout {
+                        horizontal-stretch: 0;
                         alignment: center;
                         Image {
                             source: @image-url("../../assets/clearframe_icon.png");
@@ -99,10 +108,12 @@ export component CustomTitleBar inherits Rectangle {
                         font-size: Theme.font-title;
                         font-weight: 700;
                         color: Theme.text-primary;
+                        horizontal-stretch: 0;
                         vertical-alignment: center;
                     }
 
                     VerticalLayout {
+                        horizontal-stretch: 0;
                         alignment: center;
                         Rectangle {
                             width: 1px;
@@ -122,8 +133,9 @@ export component CustomTitleBar inherits Rectangle {
                 }
             }
 
-            // Polished Action Cluster
+            // Compact Non-Stretching Action Cluster
             VerticalLayout {
+                horizontal-stretch: 0;
                 alignment: center;
                 HorizontalLayout {
                     spacing: Theme.space-sm;
@@ -131,6 +143,7 @@ export component CustomTitleBar inherits Rectangle {
                     AppButton {
                         label: "Folders (" + root.folder-count + ")";
                         variant: ButtonVariant.Secondary;
+                        has-icon: true;
                         clicked => { root.open-folders(); }
 
                         FolderIcon {
@@ -142,8 +155,6 @@ export component CustomTitleBar inherits Rectangle {
                         clicked => { root.open-settings(); }
 
                         SettingsIcon {
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
                             icon-color: settings-btn.hovered ? Theme.text-primary : Theme.text-secondary;
                         }
                     }
@@ -154,6 +165,7 @@ export component CustomTitleBar inherits Rectangle {
                             : "Recycle";
                         variant: ButtonVariant.SoftDanger;
                         enabled: root.selected-file-count > 0;
+                        has-icon: true;
                         clicked => { root.request-recycle(); }
 
                         TrashIcon {
@@ -164,6 +176,7 @@ export component CustomTitleBar inherits Rectangle {
                     AppButton {
                         label: root.is-scanning ? "Stop" : "Scan";
                         variant: root.is-scanning ? ButtonVariant.Secondary : ButtonVariant.Primary;
+                        has-icon: true;
                         clicked => {
                             if root.is-scanning {
                                 root.cancel-scan();
@@ -183,6 +196,7 @@ export component CustomTitleBar inherits Rectangle {
             }
 
             VerticalLayout {
+                horizontal-stretch: 0;
                 alignment: center;
                 Rectangle {
                     width: 1px;
@@ -193,6 +207,7 @@ export component CustomTitleBar inherits Rectangle {
 
             // Minimal Window Caption Controls
             HorizontalLayout {
+                horizontal-stretch: 0;
                 spacing: 0px;
 
                 CaptionButton {
@@ -201,8 +216,6 @@ export component CustomTitleBar inherits Rectangle {
                         width: 10px;
                         height: 1.5px;
                         background: Theme.text-secondary;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
                     }
                 }
 
@@ -215,8 +228,6 @@ export component CustomTitleBar inherits Rectangle {
                         border-color: Theme.text-secondary;
                         border-radius: 2px;
                         background: transparent;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
                     }
                 }
 
@@ -226,8 +237,6 @@ export component CustomTitleBar inherits Rectangle {
                     CloseIcon {
                         width: 11px;
                         height: 11px;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
                         icon-color: close-cap.hovered ? Theme.text-on-accent : Theme.text-secondary;
                     }
                 }

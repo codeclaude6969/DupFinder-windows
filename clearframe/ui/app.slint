@@ -143,7 +143,8 @@ export component AppWindow inherits Window {
 
             // Studio Summary & Smart Rules Ribbon
             Rectangle {
-                height: 50px;
+                height: 48px;
+                vertical-stretch: 0;
                 background: Theme.bg-surface;
 
                 VerticalLayout {
@@ -154,14 +155,17 @@ export component AppWindow inherits Window {
                         spacing: Theme.space-md;
 
                         HorizontalLayout {
+                            horizontal-stretch: 0;
                             spacing: Theme.space-lg;
 
                             HorizontalLayout {
+                                horizontal-stretch: 0;
                                 spacing: 6px;
                                 Text {
                                     text: "Reclaimable";
                                     font-size: 12px;
                                     color: Theme.text-muted;
+                                    horizontal-stretch: 0;
                                     vertical-alignment: center;
                                 }
                                 Text {
@@ -169,11 +173,13 @@ export component AppWindow inherits Window {
                                     font-size: 14px;
                                     font-weight: 700;
                                     color: Theme.accent-primary;
+                                    horizontal-stretch: 0;
                                     vertical-alignment: center;
                                 }
                             }
 
                             VerticalLayout {
+                                horizontal-stretch: 0;
                                 alignment: center;
                                 Rectangle { width: 1px; height: 18px; background: Theme.border-hairline; }
                             }
@@ -183,10 +189,12 @@ export component AppWindow inherits Window {
                                 font-size: 13px;
                                 font-weight: 600;
                                 color: Theme.text-primary;
+                                horizontal-stretch: 0;
                                 vertical-alignment: center;
                             }
 
                             VerticalLayout {
+                                horizontal-stretch: 0;
                                 alignment: center;
                                 Rectangle { width: 1px; height: 18px; background: Theme.border-hairline; }
                             }
@@ -196,6 +204,7 @@ export component AppWindow inherits Window {
                                 font-size: 13px;
                                 font-weight: 600;
                                 color: root.selected-file-count > 0 ? Theme.status-danger : Theme.text-muted;
+                                horizontal-stretch: 0;
                                 vertical-alignment: center;
                             }
 
@@ -203,6 +212,7 @@ export component AppWindow inherits Window {
                                 text: "· " + root.diagnostics-label;
                                 font-size: 12px;
                                 color: Theme.text-muted;
+                                horizontal-stretch: 0;
                                 vertical-alignment: center;
                             }
                         }
@@ -210,8 +220,10 @@ export component AppWindow inherits Window {
                         Rectangle { horizontal-stretch: 1; }
 
                         VerticalLayout {
+                            horizontal-stretch: 0;
                             alignment: center;
                             HorizontalLayout {
+                                horizontal-stretch: 0;
                                 spacing: 8px;
 
                                 AppButton {
@@ -236,7 +248,11 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    Rectangle { height: 1px; background: Theme.border-hairline; }
+                    Rectangle {
+                        height: 1px;
+                        vertical-stretch: 0;
+                        background: Theme.border-hairline;
+                    }
                 }
             }
 

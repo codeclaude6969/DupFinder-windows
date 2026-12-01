@@ -14,18 +14,20 @@ export component GroupBrowserPane inherits SurfaceCard {
     callback select-group(int);
 
     width: Theme.sidebar-width;
+    horizontal-stretch: 0;
     clip: true;
 
     VerticalLayout {
         HorizontalLayout {
+            height: 44px;
+            vertical-stretch: 0;
             padding-left: Theme.space-lg;
             padding-right: Theme.space-lg;
-            padding-top: Theme.space-md;
-            padding-bottom: Theme.space-sm;
             alignment: space-between;
 
             SectionHeading {
                 text: "Groups";
+                horizontal-stretch: 0;
                 vertical-alignment: center;
             }
 
@@ -34,11 +36,13 @@ export component GroupBrowserPane inherits SurfaceCard {
                 font-size: 12px;
                 font-weight: 600;
                 color: Theme.text-muted;
+                horizontal-stretch: 0;
                 vertical-alignment: center;
             }
         }
 
         VerticalLayout {
+            vertical-stretch: 0;
             padding-left: Theme.space-lg;
             padding-right: Theme.space-lg;
             padding-bottom: Theme.space-md;

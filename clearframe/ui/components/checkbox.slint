@@ -9,29 +9,34 @@ export component AppCheckBox inherits Rectangle {
     callback toggled(bool);
 
     height: 26px;
+    horizontal-stretch: root.label == "" ? 0 : 1;
+    min-width: 18px;
     background: transparent;
 
     HorizontalLayout {
-        spacing: Theme.space-sm;
+        spacing: root.label == "" ? 0px : Theme.space-sm;
         alignment: start;
 
-        box := Rectangle {
-            width: 17px;
-            height: 17px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 5px;
-            border-width: root.checked ? 0px : 1.5px;
-            border-color: touch.has-hover ? Theme.accent-primary : Theme.border-strong;
-            background: root.checked
-                ? (root.danger ? Theme.status-danger : Theme.accent-primary)
-                : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            box := Rectangle {
+                width: 17px;
+                height: 17px;
+                border-radius: 5px;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: touch.has-hover ? Theme.accent-primary : Theme.border-strong;
+                background: root.checked
+                    ? (root.danger ? Theme.status-danger : Theme.accent-primary)
+                    : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
 
-            animate background, border-color { duration: 110ms; easing: ease-out; }
+                animate background, border-color { duration: 110ms; easing: ease-out; }
 
-            if root.checked : CheckIcon {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                icon-color: Theme.text-on-accent;
+                if root.checked : CheckIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    icon-color: Theme.text-on-accent;
+                }
             }
         }
 

@@ -77,8 +77,6 @@ export component SettingsModal inherits Rectangle {
                         clicked => { root.close(); }
 
                         CloseIcon {
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
                             icon-color: close-btn.hovered ? Theme.text-primary : Theme.text-muted;
                         }
                     }
@@ -165,6 +163,7 @@ export component SettingsModal inherits Rectangle {
 
                 Rectangle {
                     height: 60px;
+                    vertical-stretch: 0;
                     background: Theme.bg-subtle;
 
                     HorizontalLayout {
@@ -172,30 +171,36 @@ export component SettingsModal inherits Rectangle {
                         padding-right: Theme.space-xl;
                         alignment: space-between;
 
-                        AppButton {
-                            label: "Reset";
-                            variant: ButtonVariant.Secondary;
-                            y: (parent.height - self.height) / 2;
-                            clicked => {
-                                root.settings = {
-                                    detect_exact: true,
-                                    detect_similar: true,
-                                    similarity_threshold: 88,
-                                    use_offline_ai: true,
-                                    skip_cloud_placeholders: true,
-                                    skip_reparse_points: true,
-                                    dedupe_hardlinks: true,
-                                    exclude_system_paths: true,
-                                };
-                                root.settings-changed(root.settings);
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Reset";
+                                variant: ButtonVariant.Secondary;
+                                clicked => {
+                                    root.settings = {
+                                        detect_exact: true,
+                                        detect_similar: true,
+                                        similarity_threshold: 88,
+                                        use_offline_ai: true,
+                                        skip_cloud_placeholders: true,
+                                        skip_reparse_points: true,
+                                        dedupe_hardlinks: true,
+                                        exclude_system_paths: true,
+                                    };
+                                    root.settings-changed(root.settings);
+                                }
                             }
                         }
 
-                        AppButton {
-                            label: "Done";
-                            variant: ButtonVariant.Primary;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.close(); }
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Done";
+                                variant: ButtonVariant.Primary;
+                                clicked => { root.close(); }
+                            }
                         }
                     }
                 }

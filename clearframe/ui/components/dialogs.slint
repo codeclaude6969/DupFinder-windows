@@ -76,6 +76,7 @@ export component RecycleConfirmDialog inherits Rectangle {
 
                 Rectangle {
                     height: 60px;
+                    vertical-stretch: 0;
                     background: Theme.bg-subtle;
 
                     HorizontalLayout {
@@ -84,21 +85,27 @@ export component RecycleConfirmDialog inherits Rectangle {
                         alignment: end;
                         spacing: Theme.space-sm;
 
-                        AppButton {
-                            label: "Cancel";
-                            variant: ButtonVariant.Secondary;
-                            y: (parent.height - self.height) / 2;
-                            clicked => { root.cancel(); }
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Cancel";
+                                variant: ButtonVariant.Secondary;
+                                clicked => { root.cancel(); }
+                            }
                         }
 
-                        AppButton {
-                            label: "Move to Bin";
-                            variant: ButtonVariant.Danger;
-                            enabled: (!root.has-last-copy-warning || root.override-confirmed)
-                                && (root.non-recyclable-count == 0 || root.skip-non-recyclable);
-                            y: (parent.height - self.height) / 2;
-                            clicked => {
-                                root.confirm(root.override-confirmed, root.skip-non-recyclable);
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Move to Bin";
+                                variant: ButtonVariant.Danger;
+                                enabled: (!root.has-last-copy-warning || root.override-confirmed)
+                                    && (root.non-recyclable-count == 0 || root.skip-non-recyclable);
+                                clicked => {
+                                    root.confirm(root.override-confirmed, root.skip-non-recyclable);
+                                }
                             }
                         }
                     }

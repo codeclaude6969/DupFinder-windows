@@ -30,7 +30,8 @@ export component GroupSummaryCard inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    height: 68px;
+    height: 64px;
+    vertical-stretch: 0;
     background: root.selected
         ? Theme.bg-selected
         : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
@@ -67,6 +68,7 @@ export component GroupSummaryCard inherits Rectangle {
                 color: Theme.text-primary;
                 overflow: elide;
                 horizontal-stretch: 1;
+                vertical-alignment: center;
             }
 
             Text {
@@ -74,6 +76,8 @@ export component GroupSummaryCard inherits Rectangle {
                 font-size: 12px;
                 font-weight: 700;
                 color: root.selected ? Theme.accent-primary : Theme.text-secondary;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
             }
         }
 
@@ -86,6 +90,7 @@ export component GroupSummaryCard inherits Rectangle {
                 color: Theme.text-muted;
                 overflow: elide;
                 horizontal-stretch: 1;
+                vertical-alignment: center;
             }
 
             if root.item.has_warning : Text {
@@ -93,6 +98,8 @@ export component GroupSummaryCard inherits Rectangle {
                 font-size: 11px;
                 font-weight: 600;
                 color: Theme.status-warn;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
             }
         }
     }
@@ -110,8 +117,10 @@ export component CopyFilmstripCard inherits Rectangle {
     callback toggle-remove();
     callback inspect();
 
-    width: 196px;
+    width: 204px;
     height: 142px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
     border-radius: Theme.radius-lg;
     border-width: root.focused ? 2px : 1px;
     border-color: root.focused
@@ -133,9 +142,10 @@ export component CopyFilmstripCard inherits Rectangle {
         padding: 8px;
         spacing: 8px;
 
-        // Clean Visual Preview Thumbnail (no noisy floating pills over photo)
+        // Clean Visual Preview Thumbnail
         Rectangle {
             height: 76px;
+            vertical-stretch: 0;
             border-radius: Theme.radius-md;
             background: Theme.bg-subtle;
             clip: true;
@@ -151,8 +161,10 @@ export component CopyFilmstripCard inherits Rectangle {
         // Clean File Info & Checkbox Row
         HorizontalLayout {
             spacing: 8px;
+            vertical-stretch: 1;
 
             VerticalLayout {
+                horizontal-stretch: 0;
                 alignment: center;
                 AppCheckBox {
                     checked: root.member.selected_for_removal;
@@ -175,12 +187,15 @@ export component CopyFilmstripCard inherits Rectangle {
                         color: Theme.text-primary;
                         overflow: elide;
                         horizontal-stretch: 1;
+                        vertical-alignment: center;
                     }
                     Text {
                         text: root.member.selected_for_removal ? "Remove" : "Keep";
                         font-size: 11px;
                         font-weight: 700;
                         color: root.member.selected_for_removal ? Theme.status-danger : Theme.status-safe;
+                        horizontal-stretch: 0;
+                        vertical-alignment: center;
                     }
                 }
 
