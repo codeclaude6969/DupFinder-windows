@@ -30,15 +30,20 @@ export component GroupSummaryCard inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    height: 66px;
+    height: 60px;
     border-radius: Theme.radius-md;
     border-width: 1px;
-    border-color: root.selected ? Theme.accent-primary : Theme.border-hairline;
-    background: root.selected ? Theme.bg-selected : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+    border-color: root.selected ? #BFDBFE : transparent;
+    background: root.selected
+        ? Theme.bg-selected
+        : (touch.has-hover ? Theme.bg-subtle : transparent);
+
+    animate background, border-color { duration: 100ms; easing: ease-out; }
 
     VerticalLayout {
-        padding: Theme.space-md;
-        spacing: Theme.space-xs;
+        padding-left: Theme.space-md;
+        padding-right: Theme.space-md;
+        spacing: 3px;
         alignment: center;
 
         HorizontalLayout {
@@ -46,7 +51,7 @@ export component GroupSummaryCard inherits Rectangle {
 
             Text {
                 text: root.item.title;
-                font-size: Theme.font-section;
+                font-size: Theme.font-body;
                 font-weight: 600;
                 color: Theme.text-primary;
                 overflow: elide;
@@ -55,22 +60,18 @@ export component GroupSummaryCard inherits Rectangle {
 
             Text {
                 text: root.item.reclaimable_label;
-                font-size: Theme.font-body;
+                font-size: 12px;
                 font-weight: 600;
-                color: Theme.accent-primary;
+                color: root.selected ? Theme.accent-primary : Theme.text-secondary;
             }
         }
 
-        HorizontalLayout {
-            spacing: Theme.space-xs;
-
-            Text {
-                text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies"
-                    + (root.item.has_warning ? " · Alert" : "");
-                font-size: Theme.font-caption;
-                color: root.item.has_warning ? Theme.status-warn : Theme.text-secondary;
-                overflow: elide;
-            }
+        Text {
+            text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies"
+                + (root.item.has_warning ? " · Alert" : "");
+            font-size: Theme.font-caption;
+            color: root.item.has_warning ? Theme.status-warn : Theme.text-muted;
+            overflow: elide;
         }
     }
 
@@ -86,27 +87,33 @@ export component GroupMemberRow inherits Rectangle {
     callback toggle-remove();
     callback inspect();
 
-    height: 62px;
-    border-radius: Theme.radius-sm;
+    height: 58px;
+    border-radius: Theme.radius-md;
     border-width: 1px;
-    border-color: root.focused ? Theme.accent-primary : Theme.border-hairline;
-    background: root.focused ? Theme.bg-selected : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+    border-color: root.focused ? #BFDBFE : transparent;
+    background: root.focused
+        ? Theme.bg-selected
+        : (touch.has-hover ? Theme.bg-subtle : transparent);
+
+    animate background, border-color { duration: 100ms; easing: ease-out; }
 
     HorizontalLayout {
-        padding: Theme.space-sm;
+        padding-left: Theme.space-sm;
+        padding-right: Theme.space-md;
         spacing: Theme.space-sm;
 
         AppCheckBox {
             checked: root.member.selected_for_removal;
+            danger: true;
             y: (parent.height - self.height) / 2;
             toggled => { root.toggle-remove(); }
         }
 
         Rectangle {
-            width: 48px;
-            height: 40px;
+            width: 46px;
+            height: 38px;
             y: (parent.height - self.height) / 2;
-            border-radius: 4px;
+            border-radius: Theme.radius-sm;
             border-width: 1px;
             border-color: Theme.border-hairline;
             background: Theme.bg-subtle;
@@ -129,7 +136,7 @@ export component GroupMemberRow inherits Rectangle {
                 spacing: Theme.space-xs;
                 Text {
                     text: root.member.file_name;
-                    font-size: Theme.font-body;
+                    font-size: 12px;
                     font-weight: 600;
                     color: Theme.text-primary;
                     overflow: elide;

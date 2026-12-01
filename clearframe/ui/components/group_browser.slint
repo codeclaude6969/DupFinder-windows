@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { EmptyStateBox, SubtleBox, SurfaceCard } from "./common.slint";
+import { EmptyStateBox, HairlineDivider, SurfaceCard } from "./common.slint";
 import { FilterBar } from "./filter_bar.slint";
 import {
     GroupMemberItem,
@@ -23,62 +23,87 @@ export component GroupBrowserPane inherits SurfaceCard {
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
 
-    width: 470px;
+    width: 450px;
+    clip: true;
 
     VerticalLayout {
-        padding: Theme.space-lg;
-        spacing: Theme.space-md;
+        VerticalLayout {
+            padding: Theme.space-lg;
 
-        FilterBar {
-            filter-changed(tab) => { root.filter-changed(tab); }
-            search-changed(q) => { root.search-changed(q); }
-            auto-select-rule(rule) => { root.apply-auto-select(rule); }
+            FilterBar {
+                filter-changed(tab) => { root.filter-changed(tab); }
+                search-changed(q) => { root.search-changed(q); }
+                auto-select-rule(rule) => { root.apply-auto-select(rule); }
+            }
         }
 
-        if root.group-items.length == 0 : EmptyStateBox {
+        HairlineDivider {}
+
+        if root.group-items.length == 0 : VerticalLayout {
+            padding: Theme.space-lg;
             vertical-stretch: 1;
-            message: root.is-scanning
-                ? "Scanning..."
-                : "Drop folders anywhere to add & scan";
+
+            EmptyStateBox {
+                vertical-stretch: 1;
+                message: root.is-scanning
+                    ? "Scanning..."
+                    : "Drop folders anywhere to add & scan";
+            }
         }
 
-        if root.group-items.length > 0 : ListView {
+        if root.group-items.length > 0 : VerticalLayout {
+            padding: Theme.space-sm;
             vertical-stretch: 1;
-            for item[idx] in root.group-items : GroupSummaryCard {
-                item: item;
-                selected: idx == root.active-group-index;
-                clicked => {
-                    root.active-group-index = idx;
-                    root.select-group(item.group_id);
+
+            ListView {
+                vertical-stretch: 1;
+                for item[idx] in root.group-items : GroupSummaryCard {
+                    item: item;
+                    selected: idx == root.active-group-index;
+                    clicked => {
+                        root.active-group-index = idx;
+                        root.select-group(item.group_id);
+                    }
                 }
             }
         }
 
-        if root.active-group-members.length > 0 : SubtleBox {
-            height: 220px;
+        if root.active-group-members.length > 0 : VerticalLayout {
+            HairlineDivider {}
 
-            VerticalLayout {
-                padding: Theme.space-sm;
-                spacing: Theme.space-xs;
+            Rectangle {
+                height: 214px;
+                background: Theme.bg-subtle;
 
-                Text {
-                    text: "Copies (" + root.active-group-members.length + ")";
-                    font-size: Theme.font-caption;
-                    font-weight: 600;
-                    color: Theme.text-secondary;
-                }
+                VerticalLayout {
+                    padding: Theme.space-sm;
+                    spacing: Theme.space-xs;
 
-                ListView {
-                    vertical-stretch: 1;
-                    for member in root.active-group-members : GroupMemberRow {
-                        member: member;
-                        focused: member.entry_id == root.focused-entry-id;
-                        toggle-remove => {
-                            root.toggle-member-selection(member.group_id, member.entry_id);
+                    HorizontalLayout {
+                        padding-left: Theme.space-xs;
+                        padding-right: Theme.space-xs;
+                        alignment: space-between;
+
+                        Text {
+                            text: "Copies (" + root.active-group-members.length + ")";
+                            font-size: Theme.font-caption;
+                            font-weight: 600;
+                            color: Theme.text-secondary;
                         }
-                        inspect => {
-                            root.focused-entry-id = member.entry_id;
-                            root.select-candidate(member.entry_id);
+                    }
+
+                    ListView {
+                        vertical-stretch: 1;
+                        for member in root.active-group-members : GroupMemberRow {
+                            member: member;
+                            focused: member.entry_id == root.focused-entry-id;
+                            toggle-remove => {
+                                root.toggle-member-selection(member.group_id, member.entry_id);
+                            }
+                            inspect => {
+                                root.focused-entry-id = member.entry_id;
+                                root.select-candidate(member.entry_id);
+                            }
                         }
                     }
                 }

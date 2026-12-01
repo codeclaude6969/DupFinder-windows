@@ -7,9 +7,9 @@ import {
     HairlineDivider,
     LabeledRangeSlider,
     SectionHeading,
-    SubtleBox,
     SurfaceCard,
 } from "./common.slint";
+
 export struct ScanSettingsState {
     detect_exact: bool,
     detect_similar: bool,
@@ -40,26 +40,27 @@ export component SettingsModal inherits Rectangle {
     if root.visible-dialog : Rectangle {
         width: 100%;
         height: 100%;
-        background: #11182766;
+        background: #0B0F1955;
 
         TouchArea {
             clicked => { root.close(); }
         }
 
         SurfaceCard {
-            width: 520px;
-            height: 560px;
+            width: 500px;
+            height: 550px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
+            clip: true;
 
-            // Block click-through to backdrop
             TouchArea {}
 
             VerticalLayout {
-                padding: Theme.space-xl;
-                spacing: Theme.space-md;
-
                 HorizontalLayout {
+                    padding-left: Theme.space-xl;
+                    padding-right: Theme.space-lg;
+                    padding-top: Theme.space-lg;
+                    padding-bottom: Theme.space-md;
                     alignment: space-between;
 
                     SectionHeading {
@@ -89,105 +90,113 @@ export component SettingsModal inherits Rectangle {
                     vertical-stretch: 1;
 
                     VerticalLayout {
-                        spacing: Theme.space-md;
+                        padding: Theme.space-xl;
+                        spacing: Theme.space-lg;
 
-                        SubtleBox {
-                            VerticalLayout {
-                                padding: Theme.space-md;
-                                spacing: Theme.space-sm;
+                        VerticalLayout {
+                            spacing: Theme.space-sm;
 
-                                SectionHeading { text: "Detection"; }
+                            SectionHeading { text: "Detection"; }
 
-                                AppCheckBox {
-                                    label: "Exact duplicates (BLAKE3)";
-                                    checked <=> root.settings.detect_exact;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            AppCheckBox {
+                                label: "Exact duplicates (BLAKE3)";
+                                checked <=> root.settings.detect_exact;
+                                toggled => { root.settings-changed(root.settings); }
+                            }
 
-                                AppCheckBox {
-                                    label: "Similar images";
-                                    checked <=> root.settings.detect_similar;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            AppCheckBox {
+                                label: "Similar images";
+                                checked <=> root.settings.detect_similar;
+                                toggled => { root.settings-changed(root.settings); }
+                            }
 
-                                AppCheckBox {
-                                    label: "Offline Hybrid AI";
-                                    checked <=> root.settings.use_offline_ai;
-                                    enabled: root.settings.detect_similar;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            AppCheckBox {
+                                label: "Offline Hybrid AI";
+                                checked <=> root.settings.use_offline_ai;
+                                enabled: root.settings.detect_similar;
+                                toggled => { root.settings-changed(root.settings); }
+                            }
 
-                                LabeledRangeSlider {
-                                    label: "Similarity threshold";
-                                    minimum: 1;
-                                    maximum: 100;
-                                    enabled: root.settings.detect_similar;
-                                    value <=> root.settings.similarity_threshold;
-                                    value-changed => { root.settings-changed(root.settings); }
-                                }
+                            LabeledRangeSlider {
+                                label: "Similarity threshold";
+                                minimum: 1;
+                                maximum: 100;
+                                enabled: root.settings.detect_similar;
+                                value <=> root.settings.similarity_threshold;
+                                value-changed => { root.settings-changed(root.settings); }
                             }
                         }
 
-                        SubtleBox {
-                            VerticalLayout {
-                                padding: Theme.space-md;
-                                spacing: Theme.space-sm;
+                        HairlineDivider {}
 
-                                SectionHeading { text: "Safety"; }
+                        VerticalLayout {
+                            spacing: Theme.space-sm;
 
-                                AppCheckBox {
-                                    label: "Skip cloud-only files";
-                                    checked <=> root.settings.skip_cloud_placeholders;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            SectionHeading { text: "Safety Guards"; }
 
-                                AppCheckBox {
-                                    label: "Skip links & junctions";
-                                    checked <=> root.settings.skip_reparse_points;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            AppCheckBox {
+                                label: "Skip cloud-only placeholders";
+                                checked <=> root.settings.skip_cloud_placeholders;
+                                toggled => { root.settings-changed(root.settings); }
+                            }
 
-                                AppCheckBox {
-                                    label: "Ignore hard-link duplicates";
-                                    checked <=> root.settings.dedupe_hardlinks;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            AppCheckBox {
+                                label: "Skip symbolic links & junctions";
+                                checked <=> root.settings.skip_reparse_points;
+                                toggled => { root.settings-changed(root.settings); }
+                            }
 
-                                AppCheckBox {
-                                    label: "Protect system folders";
-                                    checked <=> root.settings.exclude_system_paths;
-                                    toggled => { root.settings-changed(root.settings); }
-                                }
+                            AppCheckBox {
+                                label: "Ignore NTFS hard-link duplicates";
+                                checked <=> root.settings.dedupe_hardlinks;
+                                toggled => { root.settings-changed(root.settings); }
+                            }
+
+                            AppCheckBox {
+                                label: "Protect Windows system folders";
+                                checked <=> root.settings.exclude_system_paths;
+                                toggled => { root.settings-changed(root.settings); }
                             }
                         }
                     }
                 }
 
-                HorizontalLayout {
-                    alignment: space-between;
+                HairlineDivider {}
 
-                    AppButton {
-                        label: "Reset";
-                        variant: ButtonVariant.Secondary;
-                        clicked => {
-                            root.settings = {
-                                detect_exact: true,
-                                detect_similar: true,
-                                similarity_threshold: 88,
-                                use_offline_ai: true,
-                                skip_cloud_placeholders: true,
-                                skip_reparse_points: true,
-                                dedupe_hardlinks: true,
-                                exclude_system_paths: true,
-                            };
-                            root.settings-changed(root.settings);
+                Rectangle {
+                    height: 60px;
+                    background: Theme.bg-subtle;
+
+                    HorizontalLayout {
+                        padding-left: Theme.space-xl;
+                        padding-right: Theme.space-xl;
+                        alignment: space-between;
+
+                        AppButton {
+                            label: "Reset";
+                            variant: ButtonVariant.Secondary;
+                            y: (parent.height - self.height) / 2;
+                            clicked => {
+                                root.settings = {
+                                    detect_exact: true,
+                                    detect_similar: true,
+                                    similarity_threshold: 88,
+                                    use_offline_ai: true,
+                                    skip_cloud_placeholders: true,
+                                    skip_reparse_points: true,
+                                    dedupe_hardlinks: true,
+                                    exclude_system_paths: true,
+                                };
+                                root.settings-changed(root.settings);
+                            }
                         }
-                    }
 
-                    AppButton {
-                        label: "Done";
-                        variant: ButtonVariant.Primary;
-                        clicked => { root.close(); }
+                        AppButton {
+                            label: "Done";
+                            variant: ButtonVariant.Primary;
+                            y: (parent.height - self.height) / 2;
+                            clicked => { root.close(); }
+                        }
                     }
                 }
             }

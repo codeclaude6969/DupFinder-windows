@@ -1,4 +1,4 @@
-import { RotateCcw, Trash2 } from 'lucide-react';
+import { FolderOpen, RotateCcw, Settings, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeInspectorView } from './components/CodeInspectorView';
 import { Button } from './components/common';
@@ -150,17 +150,11 @@ export default function App() {
 
   const handleCancelScan = () => {
     clearScanTimers();
-    setScanState((prev) => ({
-      ...prev,
-      phase: 'cancelled',
-      label: 'Scan cancelled safely',
-    }));
+    setScanState((prev) => ({ ...prev, phase: 'cancelled', label: 'Scan cancelled safely' }));
   };
 
   const handleToggleFolder = (id: string) => {
-    setFolders((prev) =>
-      prev.map((f) => (f.id === id ? { ...f, enabled: !f.enabled } : f))
-    );
+    setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, enabled: !f.enabled } : f)));
   };
 
   const handleRemoveFolder = (id: string) => {
@@ -169,8 +163,7 @@ export default function App() {
 
   const handleAddPresetFolder = () => {
     if (extraIndex >= EXTRA_FOLDER_PRESETS.length) return;
-    const next = EXTRA_FOLDER_PRESETS[extraIndex];
-    setFolders((prev) => [...prev, next]);
+    setFolders((prev) => [...prev, EXTRA_FOLDER_PRESETS[extraIndex]]);
     setExtraIndex((i) => i + 1);
   };
 
@@ -190,9 +183,7 @@ export default function App() {
       estimatedImages: Math.max(12, items.length * 25),
       isCloudSynced: false,
     };
-    setFolders((prev) =>
-      prev.some((f) => f.label === newFolder.label) ? prev : [...prev, newFolder]
-    );
+    setFolders((prev) => (prev.some((f) => f.label === newFolder.label) ? prev : [...prev, newFolder]));
     setScanState((prev) => ({ ...prev, label: `Added ${label}` }));
   };
 
@@ -220,17 +211,16 @@ export default function App() {
 
   const handleToggleMemberSelection = (groupId: string, memberId: string) => {
     setGroups((prev) =>
-      prev.map((g) => {
-        if (g.id !== groupId) return g;
-        return {
-          ...g,
-          members: g.members.map((m) =>
-            m.id === memberId
-              ? { ...m, selectedForRemoval: !m.selectedForRemoval }
-              : m
-          ),
-        };
-      })
+      prev.map((g) =>
+        g.id !== groupId
+          ? g
+          : {
+              ...g,
+              members: g.members.map((m) =>
+                m.id === memberId ? { ...m, selectedForRemoval: !m.selectedForRemoval } : m
+              ),
+            }
+      )
     );
   };
 
@@ -282,7 +272,6 @@ export default function App() {
     setActiveMemberId(INITIAL_GROUPS[0]?.members[1]?.id ?? null);
   };
 
-  // Apply live detection & threshold filters
   const visibleGroups = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
@@ -328,7 +317,6 @@ export default function App() {
     [visibleGroups, activeGroupId]
   );
 
-  // Totals across visible groups
   const summary = useMemo(() => {
     let exactGroups = 0;
     let similarGroups = 0;
@@ -368,17 +356,14 @@ export default function App() {
         setIsDragOver(false);
       }}
       onDrop={handleDropImport}
-      className="relative min-h-screen h-screen bg-[#F6F7F9] text-[#111827] flex flex-col overflow-hidden"
+      className="relative min-h-screen h-screen bg-[#F4F5F7] text-[#0B0F19] flex flex-col overflow-hidden"
     >
       <TopBar
         activeView={activeView}
         onChangeView={setActiveView}
         isScanning={isScanning}
-        folderCount={folders.length}
         onStartScan={handleStartScan}
         onCancelScan={handleCancelScan}
-        onOpenFolders={() => setShowFoldersModal(true)}
-        onOpenSettings={() => setShowSettingsModal(true)}
       />
 
       {activeView === 'slint' ? (
@@ -395,25 +380,47 @@ export default function App() {
         />
       ) : (
         <main className="flex-1 min-h-0 flex flex-col">
-          <div className="px-6 py-2.5 bg-[#F6F7F9] border-b border-[#E2E6EC] flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-2.5 text-xs text-[#475569] tabular-nums flex-wrap">
-              <span className="font-semibold text-[#0F172A]">
+          {/* Workspace Utility Toolbar */}
+          <div className="px-6 py-2.5 bg-[#F4F5F7] border-b border-[#E6E8EE] flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-2.5 text-xs text-[#475467] tabular-nums flex-wrap">
+              <span className="font-semibold text-[#0B0F19]">
                 {summary.exactGroups} Exact · {summary.similarGroups} Similar
               </span>
               <span aria-hidden="true">·</span>
               <span>{scanState.label}</span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowFoldersModal(true)}
+                aria-label="Manage scan folders"
+                icon={<FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />}
+              >
+                Folders ({folders.length})
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowSettingsModal(true)}
+                aria-label="Open scan and safety settings"
+                icon={<Settings className="w-3.5 h-3.5 text-[#475467]" aria-hidden="true" />}
+              >
+                Settings
+              </Button>
+
               <Button variant="subtle" size="sm" onClick={handleResetSimulator}>
                 Reset
               </Button>
+
               {recycledLog.length > 0 && (
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={handleUndoRecycled}
-                  icon={<RotateCcw className="w-3.5 h-3.5 text-[#0F6CBD]" aria-hidden="true" />}
+                  icon={<RotateCcw className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />}
                 >
                   Restore ({recycledLog.length})
                 </Button>
@@ -434,18 +441,17 @@ export default function App() {
             </div>
           </div>
 
-          {/* Scan Progress Bar (only visible during active scan) */}
           {isScanning && (
-            <div className="h-1 bg-[#E2E6EC] w-full overflow-hidden">
+            <div className="h-[2px] bg-[#E6E8EE] w-full overflow-hidden">
               <div
-                className="h-full bg-[#0F6CBD] transition-all duration-300"
+                className="h-full bg-[#2563EB] transition-all duration-300"
                 style={{ width: `${scanState.percent}%` }}
               />
             </div>
           )}
 
-          {/* 2-Pane Wide Preview Layout */}
-          <div className="flex-1 min-h-0 p-4 flex gap-4 overflow-hidden">
+          {/* 2-Pane Studio Workspace */}
+          <div className="flex-1 min-h-0 p-3 flex gap-3 overflow-hidden">
             <GroupListPane
               groups={visibleGroups}
               activeGroupId={activeGroup?.id ?? null}
@@ -522,10 +528,12 @@ export default function App() {
       />
 
       {isDragOver && (
-        <div className="fixed inset-0 z-50 bg-[#F6F7F9]/85 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
-          <div className="px-10 py-8 rounded-2xl bg-white border-2 border-dashed border-[#0F6CBD] shadow-xl text-center">
-            <p className="text-base font-bold text-[#0F6CBD]">Drop to Add Folders</p>
-            <p className="text-xs text-[#4B5563] mt-1">Folders or image files will be added to your scan list</p>
+        <div className="fixed inset-0 z-50 bg-[#F4F5F7]/85 backdrop-blur-[2px] flex items-center justify-center pointer-events-none">
+          <div className="px-10 py-8 rounded-[14px] bg-white border-2 border-dashed border-[#2563EB] shadow-xl text-center">
+            <p className="text-base font-bold text-[#2563EB]">Drop to Add Folders</p>
+            <p className="text-xs text-[#475467] mt-1">
+              Folders or image files will be added to your scan list
+            </p>
           </div>
         </div>
       )}

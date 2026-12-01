@@ -1,5 +1,6 @@
 import { Columns2, Image as ImageIcon, Layers } from 'lucide-react';
 import { useState } from 'react';
+import { SURFACE_CARD } from '../theme/tokens';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
 import { formatBytes } from '../utils/format';
 import { SafeImage, SegmentedTabs } from './common';
@@ -22,9 +23,9 @@ export function ComparisonInspector({
 
   if (!group) {
     return (
-      <aside className="w-[420px] xl:w-[460px] shrink-0 bg-white border border-[#E2E6EC] rounded-xl p-6 flex flex-col items-center justify-center text-center">
-        <ImageIcon className="w-8 h-8 text-[#9CA3AF] mb-2" aria-hidden="true" />
-        <p className="text-xs text-[#6B7280]">
+      <aside className={`w-[430px] xl:w-[470px] shrink-0 p-6 flex flex-col items-center justify-center text-center ${SURFACE_CARD}`}>
+        <ImageIcon className="w-8 h-8 text-[#98A2B3] mb-2" aria-hidden="true" />
+        <p className="text-xs text-[#667085]">
           Select a group to compare images
         </p>
       </aside>
@@ -55,13 +56,13 @@ export function ComparisonInspector({
   ];
 
   return (
-    <aside className="w-[420px] xl:w-[460px] shrink-0 bg-white border border-[#E2E6EC] rounded-xl p-4 flex flex-col gap-4 overflow-y-auto">
+    <aside className={`w-[430px] xl:w-[470px] shrink-0 p-5 flex flex-col gap-4 overflow-y-auto ${SURFACE_CARD}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-[#111827] truncate">
-            Preview
+          <h2 className="text-sm font-semibold text-[#0B0F19] truncate">
+            Inspector
           </h2>
-          <p className="text-xs text-[#6B7280] truncate">{group.title}</p>
+          <p className="text-xs text-[#667085] truncate">{group.title}</p>
         </div>
 
         <SegmentedTabs
@@ -73,12 +74,12 @@ export function ComparisonInspector({
 
       {group.members.length > 2 && (
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="text-[#6B7280] whitespace-nowrap">Compare against:</span>
+          <span className="text-[#667085] whitespace-nowrap">Compare copy:</span>
           <select
             value={candidate.id}
             onChange={(e) => onSelectCandidate(e.target.value)}
             aria-label="Select candidate file to compare"
-            className="flex-1 min-w-0 bg-[#F6F7F9] border border-[#E2E6EC] rounded-md px-2.5 py-1.5 text-xs font-medium text-[#111827] truncate cursor-pointer"
+            className="flex-1 min-w-0 bg-[#F8F9FB] border border-[#E6E8EE] rounded-[9px] px-2.5 py-1.5 text-xs font-medium text-[#0B0F19] truncate cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2563EB]"
           >
             {group.members
               .filter((m) => m.id !== primaryKeep.id)
@@ -94,20 +95,25 @@ export function ComparisonInspector({
       {compareMode === 'side-by-side' ? (
         <div className="grid grid-cols-2 gap-3">
           {[
-            { member: primaryKeep, role: primaryKeep.selectedForRemoval ? 'Selected' : 'Keep', color: 'text-[#16A34A]' },
-            { member: candidate, role: candidate.selectedForRemoval ? 'Remove' : 'Keep', color: candidate.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#16A34A]' },
+            {
+              member: primaryKeep,
+              role: primaryKeep.selectedForRemoval ? 'Selected' : 'Keep',
+              color: 'text-[#15803D]',
+            },
+            {
+              member: candidate,
+              role: candidate.selectedForRemoval ? 'Remove' : 'Keep',
+              color: candidate.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#15803D]',
+            },
           ].map(({ member, role, color }, idx) => (
-            <div
-              key={`${member.id}-${idx}`}
-              className="bg-[#F6F7F9] border border-[#E2E6EC] rounded-lg p-2 flex flex-col gap-1.5"
-            >
-              <div className="flex items-center justify-between text-[11px]">
+            <div key={`${member.id}-${idx}`} className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[11px] px-0.5">
                 <span className={`font-semibold ${color}`}>{role}</span>
-                <span className="font-mono text-[#6B7280] tabular-nums">
+                <span className="font-mono text-[#667085] tabular-nums">
                   {member.width}×{member.height}
                 </span>
               </div>
-              <div className="aspect-[4/3] rounded overflow-hidden bg-white border border-[#E2E6EC]">
+              <div className="aspect-[4/3] rounded-[10px] overflow-hidden bg-[#F8F9FB]">
                 <SafeImage
                   src={member.imageUrl}
                   alt={`${role}: ${member.fileName}`}
@@ -115,15 +121,15 @@ export function ComparisonInspector({
                   fallbackLabel={member.fileName}
                 />
               </div>
-              <div className="text-[11px] font-medium text-[#111827] truncate">
+              <div className="text-[11px] font-medium text-[#0B0F19] truncate px-0.5">
                 {member.fileName}
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <div className="relative aspect-[4/3] rounded-lg overflow-hidden border border-[#E2E6EC] bg-[#F6F7F9]">
+        <div className="flex flex-col gap-2.5">
+          <div className="relative aspect-[4/3] rounded-[10px] overflow-hidden bg-[#F8F9FB]">
             <div className="absolute inset-0">
               <SafeImage
                 src={candidate.imageUrl}
@@ -142,18 +148,18 @@ export function ComparisonInspector({
               />
             </div>
             <div
-              className="absolute top-0 bottom-0 w-0.5 bg-[#0F6CBD] pointer-events-none"
+              className="absolute top-0 bottom-0 w-0.5 bg-[#2563EB] pointer-events-none"
               style={{ left: `${wipePercent}%` }}
             />
-            <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-white/90 text-[11px] font-medium text-[#16A34A] border border-[#E2E6EC]">
+            <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-[6px] bg-white/90 text-[11px] font-medium text-[#15803D]">
               Left: {primaryKeep.fileName}
             </div>
-            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-white/90 text-[11px] font-medium text-[#DC2626] border border-[#E2E6EC]">
+            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-[6px] bg-white/90 text-[11px] font-medium text-[#DC2626]">
               Right: {candidate.fileName}
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[#4B5563]">
+          <div className="flex items-center gap-3 text-xs text-[#475467]">
             <span className="whitespace-nowrap">Overlay wipe</span>
             <input
               type="range"
@@ -162,85 +168,99 @@ export function ComparisonInspector({
               value={wipePercent}
               onChange={(e) => setWipePercent(Number(e.target.value))}
               aria-label="Overlay comparison wipe slider"
-              className="flex-1 accent-[#0F6CBD] cursor-pointer"
+              className="cf-slider flex-1"
             />
-            <span className="font-mono tabular-nums w-9 text-right">
+            <span className="font-mono tabular-nums w-9 text-right text-[#0B0F19]">
               {wipePercent}%
             </span>
           </div>
         </div>
       )}
 
-      <div className="border border-[#E2E6EC] rounded-lg overflow-hidden">
-        <table className="w-full text-xs border-collapse">
-          <tbody className="divide-y divide-[#E2E6EC] tabular-nums">
-            <tr>
-              <td className="py-2 px-3 text-[#6B7280]">Resolution</td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {primaryKeep.width}×{primaryKeep.height}
-              </td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {candidate.width}×{candidate.height}
-              </td>
-            </tr>
-            <tr>
-              <td className="py-2 px-3 text-[#6B7280]">Size</td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {formatBytes(primaryKeep.sizeBytes)}
-              </td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {candidate.isHardLinkSibling
-                  ? `${formatBytes(candidate.sizeBytes)} (shared)`
-                  : formatBytes(candidate.sizeBytes)}
-              </td>
-            </tr>
-            <tr>
-              <td className="py-2 px-3 text-[#6B7280]">Modified</td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {primaryKeep.modifiedIso}
-              </td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {candidate.modifiedIso}
-              </td>
-            </tr>
-            <tr>
-              <td className="py-2 px-3 text-[#6B7280]">Hash</td>
-              <td className="py-2 px-3 font-mono text-[#111827] truncate max-w-[120px]">
-                {primaryKeep.blake3Prefix}
-              </td>
-              <td className="py-2 px-3 font-mono text-[#111827] truncate max-w-[120px]">
-                {candidate.blake3Prefix}
-              </td>
-            </tr>
-            <tr>
-              <td className="py-2 px-3 text-[#6B7280]">Match</td>
-              <td className="py-2 px-3 font-mono text-[#111827]">Anchor</td>
-              <td className="py-2 px-3 font-mono text-[#111827]">
-                {candidate.similarityPct}%
-              </td>
-            </tr>
-            <tr>
-              <td className="py-2 px-3 text-[#6B7280]">Recycle Bin</td>
-              <td className="py-2 px-3 text-[#16A34A] font-medium">
-                {primaryKeep.recycleSupport === 'supported'
-                  ? 'Supported'
-                  : 'Blocked (UNC)'}
-              </td>
-              <td
-                className={`py-2 px-3 font-medium ${
-                  candidate.recycleSupport === 'supported'
-                    ? 'text-[#16A34A]'
-                    : 'text-[#D97706]'
-                }`}
-              >
-                {candidate.recycleSupport === 'supported'
-                  ? 'Supported'
-                  : 'Unavailable (UNC)'}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <div className="h-px bg-[#E6E8EE]" />
+
+      {/* Borderless Comparison Spec Grid */}
+      <table className="w-full text-xs border-collapse">
+        <thead>
+          <tr className="text-[11px] text-[#667085] text-left">
+            <th className="py-1.5 font-medium">Property</th>
+            <th className="py-1.5 font-medium text-[#15803D]">Keep</th>
+            <th
+              className={`py-1.5 font-medium ${
+                candidate.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#0B0F19]'
+              }`}
+            >
+              Compare
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#E6E8EE] tabular-nums">
+          <tr>
+            <td className="py-2 text-[#667085]">Resolution</td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {primaryKeep.width}×{primaryKeep.height}
+            </td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {candidate.width}×{candidate.height}
+            </td>
+          </tr>
+          <tr>
+            <td className="py-2 text-[#667085]">Size</td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {formatBytes(primaryKeep.sizeBytes)}
+            </td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {candidate.isHardLinkSibling
+                ? `${formatBytes(candidate.sizeBytes)} (shared)`
+                : formatBytes(candidate.sizeBytes)}
+            </td>
+          </tr>
+          <tr>
+            <td className="py-2 text-[#667085]">Modified</td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {primaryKeep.modifiedIso}
+            </td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {candidate.modifiedIso}
+            </td>
+          </tr>
+          <tr>
+            <td className="py-2 text-[#667085]">Hash</td>
+            <td className="py-2 font-mono text-[#0B0F19] truncate max-w-[120px]">
+              {primaryKeep.blake3Prefix}
+            </td>
+            <td className="py-2 font-mono text-[#0B0F19] truncate max-w-[120px]">
+              {candidate.blake3Prefix}
+            </td>
+          </tr>
+          <tr>
+            <td className="py-2 text-[#667085]">Match</td>
+            <td className="py-2 font-mono text-[#0B0F19]">Anchor</td>
+            <td className="py-2 font-mono text-[#0B0F19]">
+              {candidate.similarityPct}%
+            </td>
+          </tr>
+          <tr>
+            <td className="py-2 text-[#667085]">Recycle Bin</td>
+            <td className="py-2 text-[#15803D] font-medium">
+              {primaryKeep.recycleSupport === 'supported'
+                ? 'Supported'
+                : 'Blocked (UNC)'}
+            </td>
+            <td
+              className={`py-2 font-medium ${
+                candidate.recycleSupport === 'supported'
+                  ? 'text-[#15803D]'
+                  : 'text-[#B45309]'
+              }`}
+            >
+              {candidate.recycleSupport === 'supported'
+                ? 'Supported'
+                : 'Unavailable (UNC)'}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </aside>
   );
 }

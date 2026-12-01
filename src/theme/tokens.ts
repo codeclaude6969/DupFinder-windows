@@ -1,26 +1,27 @@
 export const LIGHT_TOKENS = {
-  bgCanvas: '#F6F7F9',
+  bgCanvas: '#F4F5F7',
   bgSurface: '#FFFFFF',
-  bgSubtle: '#F0F2F5',
-  bgHover: '#E9ECEF',
-  bgSelected: '#EAF3FC',
-  borderHairline: '#E2E6EC',
-  borderStrong: '#CBD5E1',
-  textPrimary: '#111827',
-  textSecondary: '#4B5563',
-  textMuted: '#6B7280',
-  accentPrimary: '#0F6CBD',
-  accentHover: '#0B5AA0',
-  statusSafe: '#16A34A',
-  statusSafeBg: '#ECFDF5',
-  statusWarn: '#D97706',
+  bgSubtle: '#F8F9FB',
+  bgTrack: '#EEF0F4',
+  bgHover: '#F2F4F7',
+  bgSelected: '#EFF6FF',
+  borderHairline: '#E6E8EE',
+  borderStrong: '#D1D5DF',
+  textPrimary: '#0B0F19',
+  textSecondary: '#475467',
+  textMuted: '#667085',
+  accentPrimary: '#2563EB',
+  accentHover: '#1D4ED8',
+  statusSafe: '#15803D',
+  statusSafeBg: '#F0FDF4',
+  statusWarn: '#B45309',
   statusWarnBg: '#FFFBEB',
   statusDanger: '#DC2626',
   statusDangerBg: '#FEF2F2',
 } as const;
 
 export const SURFACE_CARD =
-  'bg-white border border-[#E2E6EC] rounded-xl';
+  'bg-white border border-[#E6E8EE] rounded-[14px] shadow-[0_1px_3px_rgba(11,15,25,0.04)]';
 
 export const SUBTLE_PANEL =
-  'bg-[#F0F2F5] border border-[#E2E6EC] rounded-lg';
+  'bg-[#F8F9FB] rounded-[10px]';

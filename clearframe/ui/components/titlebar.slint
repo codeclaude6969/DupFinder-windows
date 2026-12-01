@@ -7,13 +7,13 @@ component CaptionButton inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
-    width: 46px;
+    width: 44px;
     height: 100%;
     background: touch.has-hover
-        ? (root.is-close ? Theme.status-danger : Theme.bg-subtle)
+        ? (root.is-close ? Theme.status-danger : Theme.bg-track)
         : transparent;
 
-    animate background { duration: 110ms; easing: ease-out; }
+    animate background { duration: 100ms; easing: ease-out; }
 
     @children
 
@@ -48,10 +48,10 @@ export component CustomTitleBar inherits Rectangle {
     VerticalLayout {
         HorizontalLayout {
             vertical-stretch: 1;
-            padding-left: Theme.space-xl;
+            padding-left: Theme.space-lg;
             spacing: Theme.space-sm;
 
-            // Draggable Title + Status Region
+            // Draggable Brand + Quiet Status Region
             Rectangle {
                 horizontal-stretch: 1;
                 background: transparent;
@@ -100,10 +100,17 @@ export component CustomTitleBar inherits Rectangle {
                         vertical-alignment: center;
                     }
 
+                    Rectangle {
+                        width: 1px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        background: Theme.border-hairline;
+                    }
+
                     Text {
                         text: root.status-summary;
                         font-size: 12px;
-                        color: Theme.text-secondary;
+                        color: Theme.text-muted;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                         overflow: elide;
@@ -111,7 +118,7 @@ export component CustomTitleBar inherits Rectangle {
                 }
             }
 
-            // Unified 34px Control Bar Buttons
+            // Modern Studio Action Cluster
             AppButton {
                 label: "Folders (" + root.folder-count + ")";
                 variant: ButtonVariant.Secondary;
@@ -132,7 +139,6 @@ export component CustomTitleBar inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                     icon-color: settings-btn.hovered ? Theme.text-primary : Theme.text-secondary;
-                    center-bg: settings-btn.hovered ? Theme.bg-subtle : Theme.bg-surface;
                 }
             }
 
@@ -173,15 +179,14 @@ export component CustomTitleBar inherits Rectangle {
                 }
             }
 
-            // Hairline separator before window caption buttons
             Rectangle {
                 width: 1px;
-                height: 22px;
+                height: 20px;
                 y: (parent.height - self.height) / 2;
                 background: Theme.border-hairline;
             }
 
-            // Crisp Vector Window Caption Controls
+            // Minimal Window Caption Controls
             HorizontalLayout {
                 spacing: 0px;
 
@@ -190,7 +195,7 @@ export component CustomTitleBar inherits Rectangle {
                     Rectangle {
                         width: 10px;
                         height: 1.5px;
-                        background: Theme.text-primary;
+                        background: Theme.text-secondary;
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
                     }
@@ -199,11 +204,11 @@ export component CustomTitleBar inherits Rectangle {
                 CaptionButton {
                     clicked => { root.toggle-maximize(); }
                     Rectangle {
-                        width: 10px;
-                        height: 10px;
+                        width: 9px;
+                        height: 9px;
                         border-width: 1.4px;
-                        border-color: Theme.text-primary;
-                        border-radius: 1.5px;
+                        border-color: Theme.text-secondary;
+                        border-radius: 2px;
                         background: transparent;
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
@@ -218,7 +223,7 @@ export component CustomTitleBar inherits Rectangle {
                         height: 11px;
                         x: (parent.width - self.width) / 2;
                         y: (parent.height - self.height) / 2;
-                        icon-color: close-cap.hovered ? Theme.text-on-accent : Theme.text-primary;
+                        icon-color: close-cap.hovered ? Theme.text-on-accent : Theme.text-secondary;
                     }
                 }
             }

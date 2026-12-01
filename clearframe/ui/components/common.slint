@@ -1,16 +1,18 @@
-import { Slider } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 
 export component SurfaceCard inherits Rectangle {
     background: Theme.bg-surface;
-    border-radius: Theme.radius-lg;
+    border-radius: Theme.radius-xl;
     border-width: 1px;
     border-color: Theme.border-hairline;
+    drop-shadow-blur: 6px;
+    drop-shadow-offset-y: 1px;
+    drop-shadow-color: Theme.shadow-subtle;
 }
 
 export component SubtleBox inherits Rectangle {
     background: Theme.bg-subtle;
-    border-radius: Theme.radius-md;
+    border-radius: Theme.radius-lg;
     border-width: 1px;
     border-color: Theme.border-hairline;
 }
@@ -28,7 +30,7 @@ export component SectionHeading inherits Text {
 
 export component EmptyStateBox inherits Rectangle {
     in property <string> message;
-    in property <length> corner-radius: Theme.radius-md;
+    in property <length> corner-radius: Theme.radius-lg;
 
     background: Theme.bg-subtle;
     border-radius: root.corner-radius;
@@ -54,12 +56,12 @@ export component AlertBanner inherits Rectangle {
     in property <string> message;
 
     background: root.tone == AlertTone.Danger ? Theme.status-danger-bg : Theme.status-warn-bg;
-    border-radius: Theme.radius-sm;
+    border-radius: Theme.radius-md;
     border-width: 1px;
-    border-color: root.tone == AlertTone.Danger ? Theme.status-danger : Theme.status-warn;
+    border-color: root.tone == AlertTone.Danger ? Theme.status-danger-border : #FDE68A;
 
     VerticalLayout {
-        padding: Theme.space-sm;
+        padding: Theme.space-md;
         spacing: Theme.space-xs;
 
         Text {
@@ -74,7 +76,7 @@ export component AlertBanner inherits Rectangle {
     }
 }
 
-export component LabeledRangeSlider inherits SubtleBox {
+export component LabeledRangeSlider inherits Rectangle {
     in property <string> label;
     in property <int> minimum: 1;
     in property <int> maximum: 100;
@@ -82,35 +84,82 @@ export component LabeledRangeSlider inherits SubtleBox {
     in-out property <int> value: 88;
     callback value-changed(int);
 
-    border-radius: Theme.radius-sm;
+    height: 54px;
+    background: transparent;
 
     VerticalLayout {
-        padding: Theme.space-sm;
-        spacing: Theme.space-xs;
+        spacing: Theme.space-sm;
+        alignment: center;
 
         HorizontalLayout {
             alignment: space-between;
             Text {
                 text: root.label;
-                font-size: Theme.font-caption;
-                color: Theme.text-secondary;
+                font-size: Theme.font-body;
+                font-weight: 500;
+                color: root.enabled ? Theme.text-primary : Theme.text-muted;
+                vertical-alignment: center;
             }
             Text {
                 text: root.value + "%";
-                font-size: Theme.font-caption;
+                font-size: Theme.font-body;
                 font-weight: 700;
-                color: Theme.accent-primary;
+                color: root.enabled ? Theme.accent-primary : Theme.text-muted;
+                vertical-alignment: center;
             }
         }
 
-        Slider {
-            minimum: root.minimum;
-            maximum: root.maximum;
-            value: root.value;
+        track-area := TouchArea {
+            property <float> ratio: Math.clamp((root.value - root.minimum) / Math.max(1, root.maximum - root.minimum), 0.0, 1.0);
+
+            height: 20px;
             enabled: root.enabled;
-            changed(val) => {
-                root.value = Math.round(val);
-                root.value-changed(root.value);
+            mouse-cursor: root.enabled ? pointer : default;
+
+            pointer-event(ev) => {
+                if (root.enabled && ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    root.value = Math.round(root.minimum + Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum));
+                    root.value-changed(root.value);
+                }
+            }
+
+            moved => {
+                if (root.enabled && self.pressed) {
+                    root.value = Math.round(root.minimum + Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum));
+                    root.value-changed(root.value);
+                }
+            }
+
+            // Track background
+            Rectangle {
+                height: 6px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 3px;
+                background: Theme.bg-track;
+
+                // Filled active track
+                Rectangle {
+                    x: 0px;
+                    height: 100%;
+                    width: parent.width * track-area.ratio;
+                    border-radius: 3px;
+                    background: root.enabled ? Theme.accent-primary : Theme.border-strong;
+                }
+            }
+
+            // Crisp Thumb
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                x: Math.clamp(parent.width * track-area.ratio - self.width / 2, 0px, parent.width - self.width);
+                y: (parent.height - self.height) / 2;
+                background: Theme.bg-surface;
+                border-width: 2.5px;
+                border-color: root.enabled ? Theme.accent-primary : Theme.border-strong;
+                drop-shadow-blur: 4px;
+                drop-shadow-offset-y: 1px;
+                drop-shadow-color: Theme.shadow-subtle;
             }
         }
     }

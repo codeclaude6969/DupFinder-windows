@@ -1,39 +1,31 @@
 export component FolderIcon inherits Path {
-    in property <color> icon-color: #0F6CBD;
+    in property <color> icon-color: #2563EB;
 
     width: 15px;
     height: 15px;
     viewbox-width: 24;
     viewbox-height: 24;
-    fill: root.icon-color;
-    commands: "M10 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V8C22 6.9 21.1 6 20 6H12L10 4Z";
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 2;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z";
 }
 
-export component SettingsIcon inherits Rectangle {
-    in property <color> icon-color: #475569;
-    in property <color> center-bg: #FFFFFF;
+export component SettingsIcon inherits Path {
+    in property <color> icon-color: #475467;
 
     width: 16px;
     height: 16px;
-    background: transparent;
-
-    Path {
-        width: 100%;
-        height: 100%;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        fill: root.icon-color;
-        commands: "M19.14 12.94C19.18 12.64 19.2 12.33 19.2 12C19.2 11.68 19.18 11.36 19.13 11.06L21.16 9.48C21.34 9.34 21.39 9.07 21.28 8.86L19.36 5.54C19.24 5.33 18.99 5.26 18.77 5.33L16.38 6.29C15.88 5.91 15.35 5.59 14.76 5.35L14.4 2.81C14.36 2.57 14.16 2.4 13.92 2.4H10.08C9.84 2.4 9.64 2.57 9.61 2.81L9.25 5.35C8.66 5.59 8.12 5.92 7.63 6.29L5.24 5.33C5.02 5.25 4.77 5.33 4.65 5.54L2.73 8.86C2.61 9.07 2.66 9.34 2.85 9.48L4.88 11.06C4.83 11.36 4.8 11.69 4.8 12C4.8 12.31 4.82 12.64 4.87 12.94L2.84 14.52C2.66 14.66 2.61 14.93 2.72 15.14L4.64 18.46C4.76 18.67 5.01 18.74 5.23 18.67L7.62 17.71C8.12 18.09 8.65 18.41 9.24 18.65L9.6 21.19C9.64 21.43 9.84 21.6 10.08 21.6H13.92C14.16 21.6 14.36 21.43 14.39 21.19L14.75 18.65C15.34 18.41 15.88 18.09 16.37 17.71L18.76 18.67C18.98 18.75 19.23 18.67 19.35 18.46L21.27 15.14C21.39 14.93 21.34 14.66 21.15 14.52L19.14 12.94Z";
-    }
-
-    Rectangle {
-        width: 5px;
-        height: 5px;
-        border-radius: 2.5px;
-        background: root.center-bg;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-    }
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 1.9;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z";
 }
 
 export component TrashIcon inherits Path {
@@ -43,8 +35,12 @@ export component TrashIcon inherits Path {
     height: 14px;
     viewbox-width: 24;
     viewbox-height: 24;
-    fill: root.icon-color;
-    commands: "M6 19C6 20.1 6.9 21 8 21H16C17.1 21 18 20.1 18 19V7H6V19ZM19 4H15.5L14.5 3H9.5L8.5 4H5V6H19V4Z";
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 2;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2";
 }
 
 export component PlayIcon inherits Path {
@@ -55,25 +51,59 @@ export component PlayIcon inherits Path {
     viewbox-width: 24;
     viewbox-height: 24;
     fill: root.icon-color;
-    commands: "M7 4.5V19.5L19.5 12L7 4.5Z";
+    commands: "M6 4l14 8-14 8V4z";
 }
 
 export component StopIcon inherits Rectangle {
-    in property <color> icon-color: #0F172A;
+    in property <color> icon-color: #0B0F19;
 
     width: 10px;
     height: 10px;
-    border-radius: 2px;
+    border-radius: 2.5px;
     background: root.icon-color;
 }
 
 export component CloseIcon inherits Path {
-    in property <color> icon-color: #64748B;
+    in property <color> icon-color: #667085;
 
     width: 12px;
     height: 12px;
     viewbox-width: 24;
     viewbox-height: 24;
-    fill: root.icon-color;
-    commands: "M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12L19 6.41Z";
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 2;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M18 6 6 18 M6 6l12 12";
+}
+
+export component CheckIcon inherits Path {
+    in property <color> icon-color: #FFFFFF;
+
+    width: 11px;
+    height: 11px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 3;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M20 6 9 17l-5-5";
+}
+
+export component SearchIcon inherits Path {
+    in property <color> icon-color: #667085;
+
+    width: 14px;
+    height: 14px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 2;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3";
 }

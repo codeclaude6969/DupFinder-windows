@@ -16,7 +16,7 @@ export component AppButton inherits Rectangle {
     callback clicked();
 
     height: compact ? Theme.control-height-sm : Theme.control-height;
-    min-width: compact ? 64px : 88px;
+    min-width: compact ? 60px : 84px;
     border-radius: Theme.radius-md;
     border-width: (variant == ButtonVariant.Secondary || variant == ButtonVariant.SoftDanger || !enabled)
         ? 1px
@@ -34,16 +34,16 @@ export component AppButton inherits Rectangle {
         : variant == ButtonVariant.SoftDanger
             ? (touch.pressed ? #FECACA : (touch.has-hover ? Theme.status-danger-hover : Theme.status-danger-bg))
         : variant == ButtonVariant.Subtle
-            ? (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-subtle : transparent))
+            ? (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-track : transparent))
         : (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface));
 
-    drop-shadow-blur: (!enabled || variant == ButtonVariant.Subtle) ? 0px : 3px;
+    drop-shadow-blur: (!enabled || variant == ButtonVariant.Subtle) ? 0px : 2px;
     drop-shadow-offset-y: (!enabled || variant == ButtonVariant.Subtle) ? 0px : 1px;
     drop-shadow-color: !enabled ? transparent
         : variant == ButtonVariant.Primary ? Theme.shadow-accent
         : Theme.shadow-subtle;
 
-    animate background, border-color { duration: 120ms; easing: ease-out; }
+    animate background, border-color { duration: 110ms; easing: ease-out; }
 
     HorizontalLayout {
         padding-left: compact ? 10px : 14px;
@@ -87,14 +87,14 @@ export component AppIconButton inherits Rectangle {
     border-color: touch.has-hover ? Theme.border-strong : Theme.border-hairline;
     background: !root.enabled ? Theme.bg-subtle
         : touch.pressed ? Theme.bg-hover
-        : touch.has-hover ? Theme.bg-subtle
+        : touch.has-hover ? Theme.bg-track
         : (root.subtle ? transparent : Theme.bg-surface);
 
     drop-shadow-blur: (root.subtle || !root.enabled) ? 0px : 2px;
     drop-shadow-offset-y: (root.subtle || !root.enabled) ? 0px : 1px;
     drop-shadow-color: (root.subtle || !root.enabled) ? transparent : Theme.shadow-subtle;
 
-    animate background, border-color { duration: 120ms; easing: ease-out; }
+    animate background, border-color { duration: 110ms; easing: ease-out; }
 
     @children
 

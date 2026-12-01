@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { HairlineDivider, SectionHeading, SubtleBox, SurfaceCard } from "./common.slint";
+import { HairlineDivider, SectionHeading, SurfaceCard } from "./common.slint";
 import { FolderItem, FolderPanel } from "./folder_panel.slint";
 import { CloseIcon } from "./icons.slint";
 
@@ -19,7 +19,7 @@ export component FolderModal inherits Rectangle {
     if root.visible-dialog : Rectangle {
         width: 100%;
         height: 100%;
-        background: #11182766;
+        background: #0B0F1955;
 
         TouchArea {
             clicked => { root.close(); }
@@ -30,19 +30,20 @@ export component FolderModal inherits Rectangle {
             height: 500px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
+            clip: true;
 
-            // Block click-through to backdrop
             TouchArea {}
 
             VerticalLayout {
-                padding: Theme.space-xl;
-                spacing: Theme.space-md;
-
                 HorizontalLayout {
+                    padding-left: Theme.space-xl;
+                    padding-right: Theme.space-lg;
+                    padding-top: Theme.space-lg;
+                    padding-bottom: Theme.space-md;
                     alignment: space-between;
 
                     SectionHeading {
-                        text: "Folders";
+                        text: "Scan Folders";
                         font-size: 16px;
                         font-weight: 700;
                         vertical-alignment: center;
@@ -64,51 +65,58 @@ export component FolderModal inherits Rectangle {
 
                 HairlineDivider {}
 
-                SubtleBox {
+                ScrollView {
                     vertical-stretch: 1;
 
                     VerticalLayout {
-                        padding: Theme.space-md;
+                        padding: Theme.space-xl;
 
-                        ScrollView {
-                            vertical-stretch: 1;
-
-                            FolderPanel {
-                                folders: root.folders;
-                                add-folder => { root.add-folder(); }
-                                toggle-folder(fid) => { root.toggle-folder(fid); }
-                                remove-folder(fid) => { root.remove-folder(fid); }
-                            }
+                        FolderPanel {
+                            folders: root.folders;
+                            add-folder => { root.add-folder(); }
+                            toggle-folder(fid) => { root.toggle-folder(fid); }
+                            remove-folder(fid) => { root.remove-folder(fid); }
                         }
                     }
                 }
 
-                HorizontalLayout {
-                    alignment: space-between;
+                HairlineDivider {}
 
-                    Text {
-                        text: root.folders.length + " folders · Drag & drop supported";
-                        font-size: Theme.font-caption;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                    }
+                Rectangle {
+                    height: 60px;
+                    background: Theme.bg-subtle;
 
                     HorizontalLayout {
-                        spacing: Theme.space-sm;
+                        padding-left: Theme.space-xl;
+                        padding-right: Theme.space-xl;
+                        alignment: space-between;
 
-                        AppButton {
-                            label: "Done";
-                            variant: ButtonVariant.Secondary;
-                            clicked => { root.close(); }
+                        Text {
+                            text: root.folders.length + " folders · Drag & drop supported";
+                            font-size: 12px;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
                         }
 
-                        AppButton {
-                            label: "Scan";
-                            variant: ButtonVariant.Primary;
-                            enabled: !root.is-scanning && root.folders.length > 0;
-                            clicked => {
-                                root.close();
-                                root.start-scan();
+                        HorizontalLayout {
+                            spacing: Theme.space-sm;
+
+                            AppButton {
+                                label: "Done";
+                                variant: ButtonVariant.Secondary;
+                                y: (parent.height - self.height) / 2;
+                                clicked => { root.close(); }
+                            }
+
+                            AppButton {
+                                label: "Scan";
+                                variant: ButtonVariant.Primary;
+                                enabled: !root.is-scanning && root.folders.length > 0;
+                                y: (parent.height - self.height) / 2;
+                                clicked => {
+                                    root.close();
+                                    root.start-scan();
+                                }
                             }
                         }
                     }

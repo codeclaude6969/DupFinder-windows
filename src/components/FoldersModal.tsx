@@ -31,22 +31,22 @@ export function FoldersModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#111827]/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0B0F19]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="folders-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-white border border-[#CBD5E1] rounded-xl shadow-xl flex flex-col max-h-[85vh]"
+        className="w-full max-w-lg bg-white border border-[#E6E8EE] rounded-[14px] shadow-[0_12px_32px_rgba(11,15,25,0.14)] overflow-hidden flex flex-col max-h-[85vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-4 border-b border-[#E2E6EC] flex items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-[#E6E8EE] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#EAF3FC] text-[#0F6CBD] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-[9px] bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
               <FolderOpen className="w-4 h-4" aria-hidden="true" />
             </div>
-            <h2 id="folders-modal-title" className="text-base font-bold text-[#111827]">
+            <h2 id="folders-modal-title" className="text-base font-bold text-[#0B0F19]">
               Folders
             </h2>
           </div>
@@ -61,9 +61,9 @@ export function FoldersModal({
           </IconButton>
         </div>
 
-        <div className="p-5 overflow-y-auto flex-1 flex flex-col gap-3">
+        <div className="p-6 overflow-y-auto flex-1 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#111827]">
+            <span className="text-xs font-semibold text-[#0B0F19] tabular-nums">
               Directories ({enabledCount}/{folders.length})
             </span>
             {extraPresetsAvailable && (
@@ -71,26 +71,26 @@ export function FoldersModal({
                 variant="secondary"
                 size="sm"
                 onClick={onAddPresetFolder}
-                icon={<FolderPlus className="w-3.5 h-3.5 text-[#0F6CBD]" aria-hidden="true" />}
+                icon={<FolderPlus className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />}
               >
                 Add Folder
               </Button>
             )}
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             {folders.length === 0 ? (
-              <div className="py-6 text-center text-xs text-[#6B7280] bg-[#F6F7F9] border border-[#E2E6EC] rounded-lg">
-                Drop folders anywhere or click + Add
+              <div className="py-8 text-center text-xs text-[#667085] bg-[#F8F9FB] rounded-[10px]">
+                Drop folders anywhere or click + Add Folder
               </div>
             ) : (
               folders.map((folder) => (
                 <div
                   key={folder.id}
-                  className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-[10px] transition-colors ${
                     folder.enabled
-                      ? 'bg-[#EAF3FC]/55 border-[#0F6CBD]/30'
-                      : 'bg-[#F6F7F9] border-[#E2E6EC] hover:bg-[#F0F2F5]'
+                      ? 'bg-[#EFF6FF]'
+                      : 'bg-[#F8F9FB] hover:bg-[#EEF0F4]'
                   }`}
                 >
                   <input
@@ -98,17 +98,17 @@ export function FoldersModal({
                     checked={folder.enabled}
                     onChange={() => onToggleFolder(folder.id)}
                     aria-label={`Include ${folder.label}`}
-                    className="h-4 w-4 rounded border-[#CBD5E1] accent-[#0F6CBD] cursor-pointer shrink-0"
+                    className="h-4 w-4 rounded border-[#D1D5DF] accent-[#2563EB] cursor-pointer shrink-0"
                   />
                   <div
                     onClick={() => onToggleFolder(folder.id)}
                     className="min-w-0 flex-1 cursor-pointer"
                   >
-                    <div className="text-xs font-semibold text-[#111827] truncate">
+                    <div className="text-xs font-semibold text-[#0B0F19] truncate">
                       {folder.label}
                       {folder.isCloudSynced ? ' · Cloud' : ''}
                     </div>
-                    <div className="text-[11px] font-mono text-[#6B7280] truncate">
+                    <div className="text-[11px] font-mono text-[#667085] truncate">
                       {folder.path}
                     </div>
                   </div>
@@ -127,8 +127,8 @@ export function FoldersModal({
           </div>
         </div>
 
-        <div className="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E6EC] rounded-b-xl flex items-center justify-between gap-3">
-          <span className="text-xs text-[#64748B]">Drag &amp; drop supported</span>
+        <div className="px-6 py-3.5 bg-[#F8F9FB] border-t border-[#E6E8EE] flex items-center justify-between gap-3">
+          <span className="text-xs text-[#667085]">Drag &amp; drop supported</span>
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={onClose}>
               Done

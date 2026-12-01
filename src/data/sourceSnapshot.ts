@@ -8,19 +8,22 @@ export interface SourceFileEntry {
 export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   {
     path: 'clearframe/ui/theme/tokens.slint',
-    role: 'Shared Light Theme tokens (surface, hairline border, ink & semantic palette)',
+    role: 'Shared 2026 Precision Light tokens (surface, hairline border, ink & semantic palette)',
     language: 'slint',
     code: `export global Theme {
-    out property <color> bg-canvas: #F6F7F9;
+    out property <color> bg-canvas: #F4F5F7;
     out property <color> bg-surface: #FFFFFF;
-    out property <color> bg-subtle: #F0F2F5;
-    out property <color> bg-selected: #EAF3FC;
-    out property <color> border-hairline: #E2E6EC;
-    out property <color> text-primary: #111827;
-    out property <color> text-secondary: #4B5563;
-    out property <color> accent-primary: #0F6CBD;
-    out property <color> status-safe: #16A34A;
-    out property <color> status-warn: #D97706;
+    out property <color> bg-subtle: #F8F9FB;
+    out property <color> bg-track: #EEF0F4;
+    out property <color> bg-selected: #EFF6FF;
+    out property <color> border-hairline: #E6E8EE;
+    out property <color> border-strong: #D1D5DF;
+    out property <color> text-primary: #0B0F19;
+    out property <color> text-secondary: #475467;
+    out property <color> text-muted: #667085;
+    out property <color> accent-primary: #2563EB;
+    out property <color> status-safe: #15803D;
+    out property <color> status-warn: #B45309;
     out property <color> status-danger: #DC2626;
 }`,
   },

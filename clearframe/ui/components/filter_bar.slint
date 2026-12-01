@@ -9,16 +9,14 @@ component SegmentedFilterTab inherits Rectangle {
 
     horizontal-stretch: 1;
     border-radius: Theme.radius-sm;
-    border-width: root.is-active ? 1px : 0px;
-    border-color: Theme.border-hairline;
     background: root.is-active
         ? Theme.bg-surface
-        : (touch.has-hover ? #E5E9F0 : transparent);
+        : (touch.has-hover ? #E4E7EE : transparent);
     drop-shadow-blur: root.is-active ? 3px : 0px;
     drop-shadow-offset-y: root.is-active ? 1px : 0px;
     drop-shadow-color: root.is-active ? Theme.shadow-subtle : transparent;
 
-    animate background { duration: 110ms; easing: ease-out; }
+    animate background { duration: 100ms; easing: ease-out; }
 
     Text {
         text: root.label;
@@ -46,9 +44,9 @@ export component FilterBar inherits VerticalLayout {
     spacing: Theme.space-sm;
 
     Rectangle {
-        height: 36px;
+        height: 34px;
         border-radius: Theme.radius-md;
-        background: Theme.bg-subtle;
+        background: Theme.bg-track;
 
         HorizontalLayout {
             padding: 3px;
@@ -95,7 +93,7 @@ export component FilterBar inherits VerticalLayout {
         LineEdit {
             height: Theme.control-height-sm;
             horizontal-stretch: 1;
-            placeholder-text: "Search files...";
+            placeholder-text: "Filter by filename or path...";
             text <=> root.search-text;
             edited(val) => { root.search-changed(val); }
         }
