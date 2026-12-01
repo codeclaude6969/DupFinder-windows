@@ -248,10 +248,10 @@ pub fn apply_decoded_image_to_window(
     }
 }
 
-fn resolve_keep_and_candidate<'a>(
-    group: &'a DuplicateGroup,
+fn resolve_keep_and_candidate(
+    group: &DuplicateGroup,
     focused_entry_id: Option<u64>,
-) -> (Option<&'a GroupMember>, Option<&'a GroupMember>) {
+) -> (Option<&GroupMember>, Option<&GroupMember>) {
     let keep = group
         .members
         .iter()

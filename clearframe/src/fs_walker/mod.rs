@@ -184,7 +184,7 @@ pub fn collect_image_entries(
             };
             if dir_entry.file_type.is_file() {
                 candidate_paths.push(dir_entry.path());
-                if candidate_paths.len() % 256 == 0 {
+                if candidate_paths.len().is_multiple_of(256) {
                     on_batch(candidate_paths.len());
                 }
             }
