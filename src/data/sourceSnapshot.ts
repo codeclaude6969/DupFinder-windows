@@ -29,22 +29,32 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   },
   {
     path: 'clearframe/ui/app.slint',
-    role: 'Sidebar-free 2-pane AppWindow with CustomTitleBar, Drag & Drop overlay & modals',
+    role: 'Frameless 3-column studio AppWindow with Summary Ribbon, Group Queue, Gallery Stage & Inspector',
     language: 'slint',
     code: `export component AppWindow inherits Window {
     title: "ClearFrame";
     icon: @image-url("../assets/clearframe_icon.png");
     no-frame: true;
     resize-border-width: 6px;
-    preferred-width: 1400px;
-    preferred-height: 860px;
+    preferred-width: 1440px;
+    preferred-height: 880px;
     background: Theme.bg-canvas;
 
-    in-out property <bool> is-drag-over: false;
-    in-out property <bool> show-folders-dialog: false;
-    in-out property <bool> show-settings-dialog: false;
-    in-out property <bool> show-confirm-dialog: false;
-    // Wide GroupBrowserPane + InspectorPane + Drag & Drop Overlay
+    // 3-Column Studio Workspace:
+    // GroupBrowserPane (Queue) | StudioStagePane (Gallery + Filmstrip) | InspectorPane (Diff)
+}`,
+  },
+  {
+    path: 'clearframe/ui/components/studio_stage.slint',
+    role: 'Light-theme Gallery Split/Overlay wipe comparison stage + Horizontal Visual Copies Filmstrip',
+    language: 'slint',
+    code: `export component StudioStagePane inherits VerticalLayout {
+    in property <bool> has-selection: false;
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in-out property <bool> overlay-mode: false;
+    in-out property <int> wipe-percent: 50;
+    in property <[GroupMemberItem]> active-group-members: [];
 }`,
   },
   {
@@ -79,14 +89,14 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   },
   {
     path: 'clearframe/ui/components/inspector_pane.slint',
-    role: 'Side-by-side Keep vs Compare previews + tabular metadata comparison',
+    role: 'Right Metadata Diff & Recycle Bin Safety Inspector',
     language: 'slint',
     code: `export component InspectorPane inherits SurfaceCard {
     in property <bool> has-selection: false;
-    in property <string> group-title: "";
-    in property <image> keep-preview;
-    in property <image> candidate-preview;
+    in property <int> selected-file-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
     in property <ComparisonMetadata> meta;
+    callback request-recycle();
 }`,
   },
 ];

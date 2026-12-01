@@ -1,6 +1,5 @@
 import { LineEdit } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { AppButton, ButtonVariant } from "./button.slint";
 
 component SegmentedFilterTab inherits Rectangle {
     in property <string> label;
@@ -20,7 +19,7 @@ component SegmentedFilterTab inherits Rectangle {
 
     Text {
         text: root.label;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: root.is-active ? 600 : 500;
         color: root.is-active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
         horizontal-alignment: center;
@@ -34,17 +33,16 @@ component SegmentedFilterTab inherits Rectangle {
 }
 
 export component FilterBar inherits VerticalLayout {
-    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Warnings
+    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Alerts
     in-out property <string> search-text: "";
 
     callback filter-changed(int);
     callback search-changed(string);
-    callback auto-select-rule(int);
 
     spacing: Theme.space-sm;
 
     Rectangle {
-        height: 34px;
+        height: 32px;
         border-radius: Theme.radius-md;
         background: Theme.bg-track;
 
@@ -87,29 +85,10 @@ export component FilterBar inherits VerticalLayout {
         }
     }
 
-    HorizontalLayout {
-        spacing: Theme.space-xs;
-
-        LineEdit {
-            height: Theme.control-height-sm;
-            horizontal-stretch: 1;
-            placeholder-text: "Filter by filename or path...";
-            text <=> root.search-text;
-            edited(val) => { root.search-changed(val); }
-        }
-
-        AppButton {
-            label: "Keep Best";
-            compact: true;
-            variant: ButtonVariant.Secondary;
-            clicked => { root.auto-select-rule(0); }
-        }
-
-        AppButton {
-            label: "Clear";
-            compact: true;
-            variant: ButtonVariant.Subtle;
-            clicked => { root.auto-select-rule(4); }
-        }
+    LineEdit {
+        height: Theme.control-height-sm;
+        placeholder-text: "Search filename or path...";
+        text <=> root.search-text;
+        edited(val) => { root.search-changed(val); }
     }
 }

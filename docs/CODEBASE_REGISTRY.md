@@ -27,10 +27,10 @@
 | `clearframe/ui/components/common.slint` | Centralized Slint UI primitives (`SurfaceCard`, `SubtleBox`, `EmptyStateBox`, `AlertBanner`, `LabeledRangeSlider`) | Slint UI |
 | `clearframe/ui/components/folders_modal.slint` | Dedicated Scan Folders import & selection popup modal | Slint UI |
 | `clearframe/ui/components/settings_modal.slint` | Unified Settings popup modal (Detection Engine, Offline Vision AI, 1–100%, Safety Guards) | Slint UI |
-| `clearframe/ui/components/*.slint` | Reusable Slint controls (`titlebar`, `filter_bar`, `folder_panel`, `group_browser`, `inspector_pane`, `dialogs`) | Slint UI |
-| `clearframe/ui/app.slint` | Frameless root `AppWindow` shell (sidebar-free 2-pane workspace) | Slint UI |
+| `clearframe/ui/components/*.slint` | Reusable Slint controls (`titlebar`, `filter_bar`, `folder_panel`, `group_browser`, `studio_stage`, `inspector_pane`, `dialogs`) | Slint UI |
+| `clearframe/ui/app.slint` | Frameless 3-column studio `AppWindow` shell (Left Group Queue, Center Light Gallery Stage + Filmstrip, Right Metadata Diff) | Slint UI |
 | `.github/workflows/rust-ci.yml` | Single unified Windows CI (`fmt`, `clippy`, `test`, `clearframe.exe`) & auto GitHub Release | CI/CD |
 | `docs/PERFORMANCE_BOTTLENECKS.md` | Bengali audit & step-by-step fix roadmap for scanning/UI performance bottlenecks | Docs |
 | `docs/DEEP_OPTIMIZATION_AUDIT.md` | Deep full-project optimization audit (OPT-01 to OPT-09 across CPU, memory, I/O, UI & build) | Docs |
 | `src/components/common/*` | Centralized simulator UI primitives (`Button`, `IconButton`, `SafeImage`, `SegmentedTabs`, `AlertCallout`) | UI Simulator |
-| `src/*` | Disposable React light-theme UI simulator | UI Simulator |
+| `src/*` | 3-column 2026 Studio React UI simulator (`GroupListPane`, `StudioStagePane`, `ComparisonInspector`) | UI Simulator |

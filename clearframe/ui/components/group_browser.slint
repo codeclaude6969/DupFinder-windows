@@ -1,39 +1,51 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { EmptyStateBox, HairlineDivider, SurfaceCard } from "./common.slint";
+import { EmptyStateBox, HairlineDivider, SectionHeading, SurfaceCard } from "./common.slint";
 import { FilterBar } from "./filter_bar.slint";
-import {
-    GroupMemberItem,
-    GroupMemberRow,
-    GroupSummaryCard,
-    GroupSummaryItem,
-} from "./group_row.slint";
+import { GroupSummaryCard, GroupSummaryItem } from "./group_row.slint";
 
 export component GroupBrowserPane inherits SurfaceCard {
     in property <bool> is-scanning: false;
     in property <[GroupSummaryItem]> group-items: [];
-    in property <[GroupMemberItem]> active-group-members: [];
     in-out property <int> active-group-index: -1;
-    in-out property <int> focused-entry-id: -1;
 
     callback filter-changed(int);
     callback search-changed(string);
-    callback apply-auto-select(int);
     callback select-group(int);
-    callback select-candidate(int);
-    callback toggle-member-selection(int, int);
 
-    width: 450px;
+    width: Theme.sidebar-width;
     clip: true;
 
     VerticalLayout {
+        HorizontalLayout {
+            padding-left: Theme.space-lg;
+            padding-right: Theme.space-lg;
+            padding-top: Theme.space-md;
+            padding-bottom: Theme.space-xs;
+            alignment: space-between;
+
+            SectionHeading {
+                text: "Groups";
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.group-items.length + " found";
+                font-size: Theme.font-caption;
+                font-weight: 600;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
         VerticalLayout {
-            padding: Theme.space-lg;
+            padding-left: Theme.space-lg;
+            padding-right: Theme.space-lg;
+            padding-bottom: Theme.space-md;
 
             FilterBar {
                 filter-changed(tab) => { root.filter-changed(tab); }
                 search-changed(q) => { root.search-changed(q); }
-                auto-select-rule(rule) => { root.apply-auto-select(rule); }
             }
         }
 
@@ -51,61 +63,14 @@ export component GroupBrowserPane inherits SurfaceCard {
             }
         }
 
-        if root.group-items.length > 0 : VerticalLayout {
-            padding: Theme.space-sm;
+        if root.group-items.length > 0 : ListView {
             vertical-stretch: 1;
-
-            ListView {
-                vertical-stretch: 1;
-                for item[idx] in root.group-items : GroupSummaryCard {
-                    item: item;
-                    selected: idx == root.active-group-index;
-                    clicked => {
-                        root.active-group-index = idx;
-                        root.select-group(item.group_id);
-                    }
-                }
-            }
-        }
-
-        if root.active-group-members.length > 0 : VerticalLayout {
-            HairlineDivider {}
-
-            Rectangle {
-                height: 214px;
-                background: Theme.bg-subtle;
-
-                VerticalLayout {
-                    padding: Theme.space-sm;
-                    spacing: Theme.space-xs;
-
-                    HorizontalLayout {
-                        padding-left: Theme.space-xs;
-                        padding-right: Theme.space-xs;
-                        alignment: space-between;
-
-                        Text {
-                            text: "Copies (" + root.active-group-members.length + ")";
-                            font-size: Theme.font-caption;
-                            font-weight: 600;
-                            color: Theme.text-secondary;
-                        }
-                    }
-
-                    ListView {
-                        vertical-stretch: 1;
-                        for member in root.active-group-members : GroupMemberRow {
-                            member: member;
-                            focused: member.entry_id == root.focused-entry-id;
-                            toggle-remove => {
-                                root.toggle-member-selection(member.group_id, member.entry_id);
-                            }
-                            inspect => {
-                                root.focused-entry-id = member.entry_id;
-                                root.select-candidate(member.entry_id);
-                            }
-                        }
-                    }
+            for item[idx] in root.group-items : GroupSummaryCard {
+                item: item;
+                selected: idx == root.active-group-index;
+                clicked => {
+                    root.active-group-index = idx;
+                    root.select-group(item.group_id);
                 }
             }
         }

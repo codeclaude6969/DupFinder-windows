@@ -1,4 +1,5 @@
 import { Theme } from "./theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./components/button.slint";
 import { FolderItem } from "./components/folder_panel.slint";
 import { FolderModal } from "./components/folders_modal.slint";
 import { GroupBrowserPane } from "./components/group_browser.slint";
@@ -6,6 +7,7 @@ import { GroupMemberItem, GroupSummaryItem } from "./components/group_row.slint"
 import { ComparisonMetadata, InspectorPane } from "./components/inspector_pane.slint";
 import { RecycleConfirmDialog } from "./components/dialogs.slint";
 import { ScanSettingsState, SettingsModal } from "./components/settings_modal.slint";
+import { StudioStagePane } from "./components/studio_stage.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
 
 export {
@@ -21,10 +23,10 @@ export component AppWindow inherits Window {
     icon: @image-url("../assets/clearframe_icon.png");
     no-frame: true;
     resize-border-width: 6px;
-    preferred-width: 1400px;
-    preferred-height: 860px;
-    min-width: 1080px;
-    min-height: 700px;
+    preferred-width: 1440px;
+    preferred-height: 880px;
+    min-width: 1120px;
+    min-height: 720px;
     background: Theme.bg-canvas;
 
     // Window & Scan State
@@ -104,9 +106,7 @@ export component AppWindow inherits Window {
         VerticalLayout {
             CustomTitleBar {
                 app-title: "ClearFrame " + root.app-version;
-                status-summary: root.is-scanning
-                    ? root.status-message
-                    : (root.exact-group-count + " Exact · " + root.similar-group-count + " Similar · " + root.status-message);
+                status-summary: root.status-message;
                 is-scanning: root.is-scanning;
                 is-maximized: root.is-maximized;
                 folder-count: root.folder-items.length;
@@ -139,6 +139,107 @@ export component AppWindow inherits Window {
                 }
             }
 
+            // Studio Summary & 1-Click Smart Rules Ribbon
+            Rectangle {
+                height: 48px;
+                background: Theme.bg-surface;
+
+                VerticalLayout {
+                    HorizontalLayout {
+                        vertical-stretch: 1;
+                        padding-left: Theme.space-lg;
+                        padding-right: Theme.space-lg;
+                        spacing: Theme.space-md;
+
+                        HorizontalLayout {
+                            spacing: Theme.space-lg;
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Reclaimable";
+                                    font-size: 12px;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: root.reclaimable-label;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: Theme.accent-primary;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            Rectangle { width: 1px; height: 18px; y: (parent.height - self.height) / 2; background: Theme.border-hairline; }
+
+                            Text {
+                                text: root.exact-group-count + " Exact · " + root.similar-group-count + " Similar";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle { width: 1px; height: 18px; y: (parent.height - self.height) / 2; background: Theme.border-hairline; }
+
+                            Text {
+                                text: root.selected-file-count + " queued";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: root.selected-file-count > 0 ? Theme.status-danger : Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+
+                            if root.diagnostics-label != "" : Text {
+                                text: "· " + root.diagnostics-label;
+                                font-size: 11px;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        HorizontalLayout {
+                            spacing: 6px;
+
+                            AppButton {
+                                label: "Keep Best";
+                                compact: true;
+                                variant: ButtonVariant.Secondary;
+                                y: (parent.height - self.height) / 2;
+                                clicked => { root.apply-auto-select(0); }
+                            }
+                            AppButton {
+                                label: "Oldest";
+                                compact: true;
+                                variant: ButtonVariant.Secondary;
+                                y: (parent.height - self.height) / 2;
+                                clicked => { root.apply-auto-select(1); }
+                            }
+                            AppButton {
+                                label: "Largest";
+                                compact: true;
+                                variant: ButtonVariant.Secondary;
+                                y: (parent.height - self.height) / 2;
+                                clicked => { root.apply-auto-select(3); }
+                            }
+                            AppButton {
+                                label: "Clear";
+                                compact: true;
+                                variant: ButtonVariant.Subtle;
+                                y: (parent.height - self.height) / 2;
+                                clicked => { root.apply-auto-select(4); }
+                            }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.border-hairline; }
+                }
+            }
+
+            // 3-Column Studio Workspace: Left Queue | Center Gallery Stage + Filmstrip | Right Metadata Diff
             HorizontalLayout {
                 padding: Theme.space-md;
                 spacing: Theme.space-md;
@@ -147,24 +248,41 @@ export component AppWindow inherits Window {
                 GroupBrowserPane {
                     is-scanning: root.is-scanning;
                     group-items: root.group-items;
-                    active-group-members: root.active-group-members;
                     active-group-index <=> root.active-group-index;
-                    focused-entry-id <=> root.focused-entry-id;
                     filter-changed(tab) => { root.filter-changed(tab); }
                     search-changed(q) => { root.search-changed(q); }
-                    apply-auto-select(rule) => { root.apply-auto-select(rule); }
                     select-group(gid) => { root.select-group(gid); }
-                    select-candidate(eid) => { root.select-candidate(eid); }
-                    toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
                 }
 
-                InspectorPane {
+                StudioStagePane {
                     horizontal-stretch: 1;
                     has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
                     group-title: root.active-group-title;
                     keep-preview: root.keep-preview;
                     candidate-preview: root.candidate-preview;
+                    keep-name: root.comparison-meta.keep_name;
+                    keep-resolution: root.comparison-meta.keep_resolution;
+                    cand-name: root.comparison-meta.cand_name;
+                    cand-resolution: root.comparison-meta.cand_resolution;
+                    similarity-label: root.comparison-meta.cand_similarity;
+                    active-group-members: root.active-group-members;
+                    focused-entry-id <=> root.focused-entry-id;
+                    select-candidate(eid) => { root.select-candidate(eid); }
+                    toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+                }
+
+                InspectorPane {
+                    has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
+                    group-title: root.active-group-title;
+                    selected-file-count: root.selected-file-count;
+                    reclaimable-label: root.reclaimable-label;
                     meta: root.comparison-meta;
+                    request-recycle => {
+                        root.recycle-override-confirmed = false;
+                        root.recycle-skip-non-recyclable = true;
+                        root.prepare-recycle-dialog();
+                        root.show-confirm-dialog = true;
+                    }
                 }
             }
         }

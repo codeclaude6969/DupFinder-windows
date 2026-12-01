@@ -1,0 +1,448 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { EmptyStateBox, HairlineDivider, SurfaceCard } from "./common.slint";
+import { CopyFilmstripCard, GroupMemberItem } from "./group_row.slint";
+
+component StageModeTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 26px;
+    min-width: 68px;
+    border-radius: Theme.radius-sm;
+    background: root.active
+        ? Theme.bg-surface
+        : (touch.has-hover ? #E4E7EE : transparent);
+    drop-shadow-blur: root.active ? 3px : 0px;
+    drop-shadow-offset-y: root.active ? 1px : 0px;
+    drop-shadow-color: root.active ? Theme.shadow-subtle : transparent;
+
+    animate background { duration: 100ms; easing: ease-out; }
+
+    Text {
+        text: root.label;
+        font-size: 11px;
+        font-weight: root.active ? 600 : 500;
+        color: root.active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component GalleryFrame inherits Rectangle {
+    in property <string> role-label;
+    in property <string> file-name;
+    in property <string> resolution-label;
+    in property <color> pill-bg;
+    in property <color> pill-border;
+    in property <color> pill-ink;
+    in property <image> preview;
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-hairline;
+    background: Theme.bg-surface;
+    clip: true;
+
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: Theme.space-md;
+            padding-right: Theme.space-md;
+            padding-top: Theme.space-sm;
+            padding-bottom: Theme.space-sm;
+            spacing: Theme.space-sm;
+
+            Rectangle {
+                width: 64px;
+                height: 20px;
+                border-radius: 5px;
+                border-width: 1px;
+                border-color: root.pill-border;
+                background: root.pill-bg;
+                y: (parent.height - self.height) / 2;
+
+                Text {
+                    text: root.role-label;
+                    font-size: 10px;
+                    font-weight: 700;
+                    color: root.pill-ink;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: root.file-name;
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.text-primary;
+                overflow: elide;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.resolution-label;
+                font-size: 11px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        HairlineDivider {}
+
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.bg-subtle;
+            clip: true;
+
+            Image {
+                source: root.preview;
+                width: 100%;
+                height: 100%;
+                image-fit: contain;
+            }
+
+            if root.preview.width == 0 : Text {
+                text: "Decoding full preview...";
+                font-size: Theme.font-caption;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+export component StudioStagePane inherits VerticalLayout {
+    in property <bool> has-selection: false;
+    in property <string> group-title: "";
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in property <string> keep-name: "";
+    in property <string> keep-resolution: "";
+    in property <string> cand-name: "";
+    in property <string> cand-resolution: "";
+    in property <string> similarity-label: "";
+    in property <[GroupMemberItem]> active-group-members: [];
+    in-out property <int> focused-entry-id: -1;
+    in-out property <bool> overlay-mode: false;
+    in-out property <int> wipe-percent: 50;
+
+    callback select-candidate(int);
+    callback toggle-member-selection(int, int);
+
+    spacing: Theme.space-md;
+
+    // Pure Light Studio Gallery Comparison Stage
+    SurfaceCard {
+        vertical-stretch: 1;
+        clip: true;
+
+        if !root.has-selection : EmptyStateBox {
+            width: 100%;
+            height: 100%;
+            corner-radius: Theme.radius-xl;
+            message: "Select a duplicate or similar group from the queue to inspect";
+        }
+
+        if root.has-selection : VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: Theme.space-md;
+
+                HorizontalLayout {
+                    spacing: Theme.space-sm;
+                    horizontal-stretch: 1;
+
+                    Text {
+                        text: root.group-title;
+                        font-size: Theme.font-section;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: "· " + root.similarity-label;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Theme.accent-primary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Rectangle {
+                    height: 32px;
+                    width: 152px;
+                    border-radius: Theme.radius-md;
+                    background: Theme.bg-track;
+
+                    HorizontalLayout {
+                        padding: 3px;
+                        spacing: 3px;
+
+                        StageModeTab {
+                            label: "Split";
+                            active: !root.overlay-mode;
+                            clicked => { root.overlay-mode = false; }
+                        }
+                        StageModeTab {
+                            label: "Overlay";
+                            active: root.overlay-mode;
+                            clicked => { root.overlay-mode = true; }
+                        }
+                    }
+                }
+            }
+
+            if !root.overlay-mode : HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: Theme.space-md;
+
+                GalleryFrame {
+                    role-label: "Keep";
+                    file-name: root.keep-name;
+                    resolution-label: root.keep-resolution;
+                    pill-bg: Theme.status-safe-bg;
+                    pill-border: #BBF7D0;
+                    pill-ink: Theme.status-safe;
+                    preview: root.keep-preview;
+                }
+
+                GalleryFrame {
+                    role-label: "Compare";
+                    file-name: root.cand-name;
+                    resolution-label: root.cand-resolution;
+                    pill-bg: Theme.status-danger-bg;
+                    pill-border: Theme.status-danger-border;
+                    pill-ink: Theme.status-danger;
+                    preview: root.candidate-preview;
+                }
+            }
+
+            if root.overlay-mode : VerticalLayout {
+                vertical-stretch: 1;
+                spacing: Theme.space-sm;
+
+                wipe-stage := Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: Theme.radius-lg;
+                    border-width: 1px;
+                    border-color: Theme.border-hairline;
+                    background: Theme.bg-subtle;
+                    clip: true;
+
+                    Image {
+                        source: root.candidate-preview;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: contain;
+                    }
+
+                    Rectangle {
+                        x: 0px;
+                        y: 0px;
+                        width: wipe-stage.width * (root.wipe-percent * 1.0 / 100.0);
+                        height: 100%;
+                        clip: true;
+
+                        Image {
+                            source: root.keep-preview;
+                            x: 0px;
+                            y: 0px;
+                            width: wipe-stage.width;
+                            height: wipe-stage.height;
+                            image-fit: contain;
+                        }
+                    }
+
+                    Rectangle {
+                        x: wipe-stage.width * (root.wipe-percent * 1.0 / 100.0) - 1px;
+                        y: 0px;
+                        width: 2px;
+                        height: 100%;
+                        background: Theme.accent-primary;
+                    }
+
+                    Rectangle {
+                        x: 12px;
+                        y: wipe-stage.height - 34px;
+                        width: 164px;
+                        height: 24px;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Theme.border-hairline;
+                        background: #FFFFFFEB;
+                        Text {
+                            text: "Keep: " + root.keep-name;
+                            font-size: 10px;
+                            font-weight: 600;
+                            color: Theme.status-safe;
+                            overflow: elide;
+                            x: 8px;
+                            width: parent.width - 16px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Rectangle {
+                        x: wipe-stage.width - 176px;
+                        y: wipe-stage.height - 34px;
+                        width: 164px;
+                        height: 24px;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Theme.border-hairline;
+                        background: #FFFFFFEB;
+                        Text {
+                            text: "Compare: " + root.cand-name;
+                            font-size: 10px;
+                            font-weight: 600;
+                            color: Theme.status-danger;
+                            overflow: elide;
+                            x: 8px;
+                            width: parent.width - 16px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 24px;
+                    spacing: Theme.space-md;
+
+                    Text {
+                        text: "Overlay wipe";
+                        font-size: 11px;
+                        color: Theme.text-secondary;
+                        vertical-alignment: center;
+                    }
+
+                    wipe-track := TouchArea {
+                        property <float> ratio: Math.clamp(root.wipe-percent / 100.0, 0.0, 1.0);
+                        horizontal-stretch: 1;
+                        mouse-cursor: pointer;
+
+                        pointer-event(ev) => {
+                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                root.wipe-percent = Math.round(Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * 100);
+                            }
+                        }
+
+                        moved => {
+                            if (self.pressed) {
+                                root.wipe-percent = Math.round(Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * 100);
+                            }
+                        }
+
+                        Rectangle {
+                            height: 6px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 3px;
+                            background: Theme.bg-track;
+
+                            Rectangle {
+                                x: 0px;
+                                height: 100%;
+                                width: parent.width * wipe-track.ratio;
+                                border-radius: 3px;
+                                background: Theme.accent-primary;
+                            }
+                        }
+
+                        Rectangle {
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 7px;
+                            x: Math.clamp(parent.width * wipe-track.ratio - self.width / 2, 0px, parent.width - self.width);
+                            y: (parent.height - self.height) / 2;
+                            background: Theme.bg-surface;
+                            border-width: 2px;
+                            border-color: Theme.accent-primary;
+                        }
+                    }
+
+                    Text {
+                        text: root.wipe-percent + "%";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        width: 34px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    // Horizontal Visual Copies Filmstrip
+    if root.has-selection : SurfaceCard {
+        height: 174px;
+        clip: true;
+
+        VerticalLayout {
+            padding-top: Theme.space-sm;
+            padding-bottom: Theme.space-xs;
+            spacing: 4px;
+
+            HorizontalLayout {
+                padding-left: Theme.space-md;
+                padding-right: Theme.space-md;
+                alignment: space-between;
+
+                Text {
+                    text: "Copies in Group (" + root.active-group-members.length + ")";
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                }
+
+                Text {
+                    text: "Click card to inspect · Toggle checkbox to mark for Recycle Bin";
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                }
+            }
+
+            ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
+                vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+
+                HorizontalLayout {
+                    padding-left: Theme.space-md;
+                    padding-right: Theme.space-md;
+                    spacing: Theme.space-sm;
+                    alignment: start;
+
+                    for member in root.active-group-members : CopyFilmstripCard {
+                        member: member;
+                        focused: member.entry_id == root.focused-entry-id;
+                        y: (parent.height - self.height) / 2;
+                        toggle-remove => {
+                            root.toggle-member-selection(member.group_id, member.entry_id);
+                        }
+                        inspect => {
+                            root.focused-entry-id = member.entry_id;
+                            root.select-candidate(member.entry_id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

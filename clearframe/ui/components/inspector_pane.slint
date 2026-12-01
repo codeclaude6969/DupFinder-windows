@@ -1,4 +1,5 @@
 import { Theme } from "../theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
 import {
     EmptyStateBox,
     HairlineDivider,
@@ -22,112 +23,65 @@ export struct ComparisonMetadata {
     cand_recycle: string,
 }
 
-component PreviewFrame inherits VerticalLayout {
-    in property <string> role-label;
-    in property <string> file-name;
-    in property <color> role-color;
-    in property <image> preview;
-
-    horizontal-stretch: 1;
-    spacing: Theme.space-xs;
-
-    HorizontalLayout {
-        spacing: Theme.space-xs;
-
-        Text {
-            text: root.role-label;
-            font-size: Theme.font-caption;
-            font-weight: 700;
-            color: root.role-color;
-        }
-
-        Text {
-            text: "· " + root.file-name;
-            font-size: Theme.font-caption;
-            font-weight: 500;
-            color: Theme.text-secondary;
-            horizontal-stretch: 1;
-            overflow: elide;
-        }
-    }
-
-    Rectangle {
-        vertical-stretch: 1;
-        background: Theme.bg-subtle;
-        border-radius: Theme.radius-lg;
-        border-width: 1px;
-        border-color: Theme.border-hairline;
-        clip: true;
-
-        Image {
-            source: root.preview;
-            width: 100%;
-            height: 100%;
-            image-fit: contain;
-        }
-
-        if root.preview.width == 0 : Text {
-            text: "Loading preview...";
-            font-size: Theme.font-caption;
-            color: Theme.text-muted;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-}
-
-component SpecTableRow inherits Rectangle {
+component DiffSpecRow inherits Rectangle {
     in property <string> label;
     in property <string> left-value;
     in property <string> right-value;
     in property <color> right-color: Theme.text-primary;
     in property <bool> show-divider: true;
 
-    height: 32px;
+    height: 44px;
     background: transparent;
 
     VerticalLayout {
-        HorizontalLayout {
-            padding-left: Theme.space-sm;
-            padding-right: Theme.space-sm;
-            spacing: Theme.space-md;
-            vertical-stretch: 1;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        spacing: 2px;
+        vertical-stretch: 1;
 
-            Text {
-                width: 92px;
-                text: root.label;
-                font-size: 12px;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-            }
+        Text {
+            text: root.label;
+            font-size: 10px;
+            font-weight: 600;
+            color: Theme.text-muted;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-sm;
+
             Text {
                 horizontal-stretch: 1;
                 text: root.left-value;
-                font-size: 12px;
-                font-weight: 500;
-                color: Theme.text-primary;
-                vertical-alignment: center;
+                font-size: 11px;
+                font-weight: 600;
+                color: Theme.status-safe;
                 overflow: elide;
             }
+
             Text {
                 horizontal-stretch: 1;
                 text: root.right-value;
-                font-size: 12px;
-                font-weight: 500;
+                font-size: 11px;
+                font-weight: 600;
                 color: root.right-color;
-                vertical-alignment: center;
+                horizontal-alignment: right;
                 overflow: elide;
             }
         }
-        if root.show-divider : HairlineDivider {}
+    }
+
+    if root.show-divider : Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border-hairline;
     }
 }
 
 export component InspectorPane inherits SurfaceCard {
     in property <bool> has-selection: false;
     in property <string> group-title: "";
-    in property <image> keep-preview;
-    in property <image> candidate-preview;
+    in property <int> selected-file-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
     in property <ComparisonMetadata> meta: {
         keep_name: "-",
         keep_resolution: "-",
@@ -144,64 +98,133 @@ export component InspectorPane inherits SurfaceCard {
         cand_recycle: "-",
     };
 
+    callback request-recycle();
+
+    width: 296px;
+    clip: true;
+
     VerticalLayout {
         padding: Theme.space-lg;
         spacing: Theme.space-md;
 
         HorizontalLayout {
             alignment: space-between;
-            SectionHeading { text: "Inspector"; }
+            SectionHeading { text: "Metadata Diff"; }
             if root.has-selection : Text {
-                text: root.group-title;
-                font-size: 12px;
-                color: Theme.text-muted;
-                overflow: elide;
+                text: root.meta.cand_similarity;
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.accent-primary;
+                vertical-alignment: center;
             }
         }
 
         if !root.has-selection : EmptyStateBox {
             vertical-stretch: 1;
-            message: "Select a duplicate or similar group to inspect";
+            message: "No file pair selected";
         }
 
         if root.has-selection : VerticalLayout {
             vertical-stretch: 1;
-            spacing: Theme.space-lg;
+            spacing: Theme.space-md;
 
-            HorizontalLayout {
-                spacing: Theme.space-md;
-                vertical-stretch: 1;
+            // Active Pair Role Cards
+            Rectangle {
+                height: 76px;
+                border-radius: Theme.radius-lg;
+                background: Theme.bg-subtle;
 
-                PreviewFrame {
-                    role-label: "Keep";
-                    file-name: root.meta.keep_name;
-                    role-color: Theme.status-safe;
-                    preview: root.keep-preview;
-                }
+                VerticalLayout {
+                    padding: Theme.space-md;
+                    spacing: 6px;
+                    alignment: center;
 
-                PreviewFrame {
-                    role-label: "Compare";
-                    file-name: root.meta.cand_name;
-                    role-color: Theme.status-danger;
-                    preview: root.candidate-preview;
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: "Keep";
+                            width: 54px;
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: Theme.status-safe;
+                        }
+                        Text {
+                            text: root.meta.keep_name;
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-sm;
+                        Text {
+                            text: "Compare";
+                            width: 54px;
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: Theme.status-danger;
+                        }
+                        Text {
+                            text: root.meta.cand_name;
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
                 }
             }
 
+            HairlineDivider {}
+
             VerticalLayout {
                 spacing: 0px;
-
-                HairlineDivider {}
-                SpecTableRow { label: "Resolution"; left-value: root.meta.keep_resolution; right-value: root.meta.cand_resolution; }
-                SpecTableRow { label: "Size"; left-value: root.meta.keep_size; right-value: root.meta.cand_size; }
-                SpecTableRow { label: "Modified"; left-value: root.meta.keep_modified; right-value: root.meta.cand_modified; }
-                SpecTableRow { label: "Hash"; left-value: root.meta.keep_hash; right-value: root.meta.cand_hash; }
-                SpecTableRow { label: "Match"; left-value: "Anchor"; right-value: root.meta.cand_similarity; }
-                SpecTableRow {
-                    label: "Recycle Bin";
+                DiffSpecRow { label: "RESOLUTION"; left-value: root.meta.keep_resolution; right-value: root.meta.cand_resolution; }
+                DiffSpecRow { label: "FILE SIZE"; left-value: root.meta.keep_size; right-value: root.meta.cand_size; }
+                DiffSpecRow { label: "MODIFIED"; left-value: root.meta.keep_modified; right-value: root.meta.cand_modified; }
+                DiffSpecRow { label: "BLAKE3 HASH"; left-value: root.meta.keep_hash; right-value: root.meta.cand_hash; }
+                DiffSpecRow {
+                    label: "RECYCLE BIN SAFETY";
                     left-value: root.meta.keep_recycle;
                     right-value: root.meta.cand_recycle;
                     right-color: root.meta.cand_recycle == "Supported" ? Theme.status-safe : Theme.status-warn;
                     show-divider: false;
+                }
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            HairlineDivider {}
+
+            VerticalLayout {
+                spacing: Theme.space-sm;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Queued for Recycle Bin";
+                        font-size: 11px;
+                        color: Theme.text-muted;
+                    }
+                    Text {
+                        text: root.selected-file-count + " files · " + root.reclaimable-label;
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                }
+
+                AppButton {
+                    label: root.selected-file-count > 0
+                        ? "Recycle " + root.selected-file-count + " Selected"
+                        : "Select Copies to Recycle";
+                    variant: root.selected-file-count > 0 ? ButtonVariant.Danger : ButtonVariant.Secondary;
+                    enabled: root.selected-file-count > 0;
+                    clicked => { root.request-recycle(); }
                 }
             }
         }

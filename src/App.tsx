@@ -1,12 +1,12 @@
-import { FolderOpen, RotateCcw, Settings, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeInspectorView } from './components/CodeInspectorView';
-import { Button } from './components/common';
 import { ComparisonInspector } from './components/ComparisonInspector';
 import { FoldersModal } from './components/FoldersModal';
 import { GroupListPane } from './components/GroupListPane';
 import { RecycleModal } from './components/RecycleModal';
 import { SettingsModal } from './components/SettingsModal';
+import { StudioRibbon } from './components/StudioRibbon';
+import { StudioStagePane } from './components/StudioStagePane';
 import { TopBar } from './components/TopBar';
 import {
   EXTRA_FOLDER_PRESETS,
@@ -27,7 +27,6 @@ import {
 } from './types/simulator';
 import {
   applyAutoSelectRule,
-  formatBytes,
   getGroupReclaimableBytes,
   hasAllMembersSelected,
 } from './utils/format';
@@ -380,66 +379,21 @@ export default function App() {
         />
       ) : (
         <main className="flex-1 min-h-0 flex flex-col">
-          {/* Workspace Utility Toolbar */}
-          <div className="px-6 py-2.5 bg-[#F4F5F7] border-b border-[#E6E8EE] flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-2.5 text-xs text-[#475467] tabular-nums flex-wrap">
-              <span className="font-semibold text-[#0B0F19]">
-                {summary.exactGroups} Exact · {summary.similarGroups} Similar
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{scanState.label}</span>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowFoldersModal(true)}
-                aria-label="Manage scan folders"
-                icon={<FolderOpen className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />}
-              >
-                Folders ({folders.length})
-              </Button>
-
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowSettingsModal(true)}
-                aria-label="Open scan and safety settings"
-                icon={<Settings className="w-3.5 h-3.5 text-[#475467]" aria-hidden="true" />}
-              >
-                Settings
-              </Button>
-
-              <Button variant="subtle" size="sm" onClick={handleResetSimulator}>
-                Reset
-              </Button>
-
-              {recycledLog.length > 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleUndoRecycled}
-                  icon={<RotateCcw className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />}
-                >
-                  Restore ({recycledLog.length})
-                </Button>
-              )}
-
-              <Button
-                variant="soft-danger"
-                size="sm"
-                disabled={summary.selectedFiles === 0}
-                onClick={() => setShowRecycleModal(true)}
-                icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
-                className="tabular-nums"
-              >
-                {summary.selectedFiles > 0
-                  ? `Recycle (${summary.selectedFiles}) · ${formatBytes(summary.reclaimableBytes)}`
-                  : 'Recycle'}
-              </Button>
-            </div>
-          </div>
+          <StudioRibbon
+            reclaimableBytes={summary.reclaimableBytes}
+            exactGroups={summary.exactGroups}
+            similarGroups={summary.similarGroups}
+            selectedFiles={summary.selectedFiles}
+            statusLabel={scanState.label}
+            folderCount={folders.length}
+            recycledCount={recycledLog.length}
+            onApplyAutoSelect={handleApplyAutoSelect}
+            onOpenFolders={() => setShowFoldersModal(true)}
+            onOpenSettings={() => setShowSettingsModal(true)}
+            onResetSimulator={handleResetSimulator}
+            onUndoRecycled={handleUndoRecycled}
+            onRequestRecycle={() => setShowRecycleModal(true)}
+          />
 
           {isScanning && (
             <div className="h-[2px] bg-[#E6E8EE] w-full overflow-hidden">
@@ -450,41 +404,43 @@ export default function App() {
             </div>
           )}
 
-          {/* 2-Pane Studio Workspace */}
+          {/* 3-Column Studio Workspace */}
           <div className="flex-1 min-h-0 p-3 flex gap-3 overflow-hidden">
             <GroupListPane
               groups={visibleGroups}
               activeGroupId={activeGroup?.id ?? null}
-              activeMemberId={activeMemberId}
               filterTab={filterTab}
               sortBy={sortBy}
               searchQuery={searchQuery}
               onFilterTabChange={setFilterTab}
               onSortChange={setSortBy}
               onSearchChange={setSearchQuery}
-              onSelectGroup={(groupId, memberId) => {
+              onSelectGroup={(groupId) => {
                 setActiveGroupId(groupId);
-                if (memberId) {
-                  setActiveMemberId(memberId);
-                } else {
-                  const grp = visibleGroups.find((g) => g.id === groupId);
-                  if (grp) {
-                    const fallbackCand =
-                      grp.members.find((m) => m.selectedForRemoval) ??
-                      grp.members[1] ??
-                      grp.members[0];
-                    setActiveMemberId(fallbackCand?.id ?? null);
-                  }
+                const grp = visibleGroups.find((g) => g.id === groupId);
+                if (grp) {
+                  const fallbackCand =
+                    grp.members.find((m) => m.selectedForRemoval) ??
+                    grp.members[1] ??
+                    grp.members[0];
+                  setActiveMemberId(fallbackCand?.id ?? null);
                 }
               }}
+            />
+
+            <StudioStagePane
+              group={activeGroup}
+              focusedMemberId={activeMemberId}
+              onSelectCandidate={(memberId) => setActiveMemberId(memberId)}
               onToggleMemberSelection={handleToggleMemberSelection}
-              onApplyAutoSelect={handleApplyAutoSelect}
             />
 
             <ComparisonInspector
               group={activeGroup}
               focusedMemberId={activeMemberId}
-              onSelectCandidate={(memberId) => setActiveMemberId(memberId)}
+              selectedCount={summary.selectedFiles}
+              reclaimableBytes={summary.reclaimableBytes}
+              onRequestRecycle={() => setShowRecycleModal(true)}
             />
           </div>
         </main>
