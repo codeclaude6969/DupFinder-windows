@@ -24,14 +24,51 @@ export function TopBar({
   ];
 
   return (
-    <header className="h-[52px] bg-white border-b border-[#E6E8EE] px-6 flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Single-line brand wordmark */}
-      <span className="text-[16px] font-bold tracking-tight text-[#0B0F19] whitespace-nowrap shrink-0 font-[var(--font-display)] tabular-nums">
-        ClearFrame 0.2.0
-      </span>
+    <header className="h-14 bg-white border-b border-[#E6E8EE] px-6 flex items-center justify-between gap-8 shrink-0">
+      {/* Zone 1: Geometric Brand Mark + Single-Line Wordmark */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+          className="shrink-0"
+        >
+          <rect
+            x="3"
+            y="6"
+            width="13"
+            height="13"
+            rx="3.2"
+            stroke="#94A3B8"
+            strokeWidth="1.75"
+          />
+          <rect
+            x="8"
+            y="3"
+            width="13"
+            height="13"
+            rx="3.2"
+            fill="#EFF6FF"
+            stroke="#2563EB"
+            strokeWidth="1.85"
+          />
+          <path
+            d="M11 12.2L13.4 9.5L15.6 11.7L17.1 10.2L18.8 12.2"
+            stroke="#2563EB"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="text-[15px] font-bold tracking-tight text-[#0B0F19] whitespace-nowrap font-[var(--font-display)] tabular-nums">
+          ClearFrame 0.2.0
+        </span>
+      </div>
 
-      {/* Zone 2: Clean single-line typography navigation */}
-      <nav aria-label="Primary sections" className="flex items-center gap-7 h-full">
+      {/* Zone 2: Clean Single-Line Navigation */}
+      <nav aria-label="Primary sections" className="flex items-center gap-8 h-full">
         {navItems.map((item) => {
           const isActive = activeView === item.id;
           return (
@@ -39,10 +76,10 @@ export function TopBar({
               key={item.id}
               type="button"
               onClick={() => onChangeView(item.id)}
-              className={`h-full px-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+              className={`h-full px-1 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
                 isActive
                   ? 'text-[#2563EB] border-[#2563EB] font-semibold'
-                  : 'text-[#475467] border-transparent hover:text-[#0B0F19]'
+                  : 'text-[#475467] font-medium border-transparent hover:text-[#0B0F19]'
               }`}
             >
               {item.label}
@@ -51,14 +88,14 @@ export function TopBar({
         })}
       </nav>
 
-      {/* Zone 3: Single primary CTA */}
+      {/* Zone 3: Single Primary Scan CTA */}
       <div className="shrink-0 flex items-center">
         {isScanning ? (
           <Button
             variant="secondary"
             size="md"
             onClick={onCancelScan}
-            icon={<Square className="w-3 h-3 fill-current" aria-hidden="true" />}
+            icon={<Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
           >
             Stop
           </Button>
@@ -67,7 +104,7 @@ export function TopBar({
             variant="primary"
             size="md"
             onClick={onStartScan}
-            icon={<Play className="w-3 h-3 fill-current" aria-hidden="true" />}
+            icon={<Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
           >
             Scan
           </Button>

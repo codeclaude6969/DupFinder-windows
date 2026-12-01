@@ -65,7 +65,9 @@ export component AppWindow inherits Window {
         exclude_system_paths: true,
     };
 
-    // Dialog State
+    // Dialog & Layout State
+    in-out property <bool> show-groups-sidebar: true;
+    in-out property <bool> show-details-sidebar: true;
     in-out property <bool> show-folders-dialog: false;
     in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
@@ -139,9 +141,9 @@ export component AppWindow inherits Window {
                 }
             }
 
-            // Studio Summary & 1-Click Smart Rules Ribbon
+            // Studio Summary & Smart Rules Ribbon
             Rectangle {
-                height: 48px;
+                height: 50px;
                 background: Theme.bg-surface;
 
                 VerticalLayout {
@@ -171,21 +173,27 @@ export component AppWindow inherits Window {
                                 }
                             }
 
-                            Rectangle { width: 1px; height: 18px; y: (parent.height - self.height) / 2; background: Theme.border-hairline; }
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle { width: 1px; height: 18px; background: Theme.border-hairline; }
+                            }
 
                             Text {
                                 text: root.exact-group-count + " Exact · " + root.similar-group-count + " Similar";
-                                font-size: 12px;
+                                font-size: 13px;
                                 font-weight: 600;
                                 color: Theme.text-primary;
                                 vertical-alignment: center;
                             }
 
-                            Rectangle { width: 1px; height: 18px; y: (parent.height - self.height) / 2; background: Theme.border-hairline; }
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle { width: 1px; height: 18px; background: Theme.border-hairline; }
+                            }
 
                             Text {
                                 text: root.selected-file-count + " queued";
-                                font-size: 12px;
+                                font-size: 13px;
                                 font-weight: 600;
                                 color: root.selected-file-count > 0 ? Theme.status-danger : Theme.text-muted;
                                 vertical-alignment: center;
@@ -193,7 +201,7 @@ export component AppWindow inherits Window {
 
                             if root.diagnostics-label != "" : Text {
                                 text: "· " + root.diagnostics-label;
-                                font-size: 11px;
+                                font-size: 12px;
                                 color: Theme.text-muted;
                                 vertical-alignment: center;
                             }
@@ -201,36 +209,29 @@ export component AppWindow inherits Window {
 
                         Rectangle { horizontal-stretch: 1; }
 
-                        HorizontalLayout {
-                            spacing: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 8px;
 
-                            AppButton {
-                                label: "Keep Best";
-                                compact: true;
-                                variant: ButtonVariant.Secondary;
-                                y: (parent.height - self.height) / 2;
-                                clicked => { root.apply-auto-select(0); }
-                            }
-                            AppButton {
-                                label: "Oldest";
-                                compact: true;
-                                variant: ButtonVariant.Secondary;
-                                y: (parent.height - self.height) / 2;
-                                clicked => { root.apply-auto-select(1); }
-                            }
-                            AppButton {
-                                label: "Largest";
-                                compact: true;
-                                variant: ButtonVariant.Secondary;
-                                y: (parent.height - self.height) / 2;
-                                clicked => { root.apply-auto-select(3); }
-                            }
-                            AppButton {
-                                label: "Clear";
-                                compact: true;
-                                variant: ButtonVariant.Subtle;
-                                y: (parent.height - self.height) / 2;
-                                clicked => { root.apply-auto-select(4); }
+                                AppButton {
+                                    label: "Keep Best";
+                                    compact: true;
+                                    variant: ButtonVariant.Secondary;
+                                    clicked => { root.apply-auto-select(0); }
+                                }
+                                AppButton {
+                                    label: "Keep Oldest";
+                                    compact: true;
+                                    variant: ButtonVariant.Secondary;
+                                    clicked => { root.apply-auto-select(1); }
+                                }
+                                AppButton {
+                                    label: "Clear";
+                                    compact: true;
+                                    variant: ButtonVariant.Subtle;
+                                    clicked => { root.apply-auto-select(4); }
+                                }
                             }
                         }
                     }
@@ -245,7 +246,7 @@ export component AppWindow inherits Window {
                 spacing: Theme.space-md;
                 vertical-stretch: 1;
 
-                GroupBrowserPane {
+                if root.show-groups-sidebar : GroupBrowserPane {
                     is-scanning: root.is-scanning;
                     group-items: root.group-items;
                     active-group-index <=> root.active-group-index;
@@ -267,11 +268,13 @@ export component AppWindow inherits Window {
                     similarity-label: root.comparison-meta.cand_similarity;
                     active-group-members: root.active-group-members;
                     focused-entry-id <=> root.focused-entry-id;
+                    show-groups-sidebar <=> root.show-groups-sidebar;
+                    show-details-sidebar <=> root.show-details-sidebar;
                     select-candidate(eid) => { root.select-candidate(eid); }
                     toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
                 }
 
-                InspectorPane {
+                if root.show-details-sidebar : InspectorPane {
                     has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
                     group-title: root.active-group-title;
                     selected-file-count: root.selected-file-count;

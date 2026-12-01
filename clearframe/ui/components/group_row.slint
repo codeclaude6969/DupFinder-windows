@@ -30,7 +30,7 @@ export component GroupSummaryCard inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    height: 64px;
+    height: 68px;
     background: root.selected
         ? Theme.bg-selected
         : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
@@ -42,19 +42,18 @@ export component GroupSummaryCard inherits Rectangle {
         clicked => { root.clicked(); }
     }
 
-    // Active Cobalt Left Accent Indicator
     if root.selected : Rectangle {
         x: 0px;
-        y: 8px;
+        y: 10px;
         width: 3px;
-        height: parent.height - 16px;
+        height: parent.height - 20px;
         border-radius: 1.5px;
         background: Theme.accent-primary;
     }
 
     VerticalLayout {
         padding-left: Theme.space-lg;
-        padding-right: Theme.space-md;
+        padding-right: Theme.space-lg;
         spacing: 4px;
         alignment: center;
 
@@ -63,7 +62,7 @@ export component GroupSummaryCard inherits Rectangle {
 
             Text {
                 text: root.item.title;
-                font-size: Theme.font-body;
+                font-size: 13px;
                 font-weight: 600;
                 color: Theme.text-primary;
                 overflow: elide;
@@ -83,7 +82,7 @@ export component GroupSummaryCard inherits Rectangle {
 
             Text {
                 text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies";
-                font-size: Theme.font-caption;
+                font-size: 12px;
                 color: Theme.text-muted;
                 overflow: elide;
                 horizontal-stretch: 1;
@@ -91,8 +90,8 @@ export component GroupSummaryCard inherits Rectangle {
 
             if root.item.has_warning : Text {
                 text: "Alert";
-                font-size: 10px;
-                font-weight: 700;
+                font-size: 11px;
+                font-weight: 600;
                 color: Theme.status-warn;
             }
         }
@@ -111,13 +110,13 @@ export component CopyFilmstripCard inherits Rectangle {
     callback toggle-remove();
     callback inspect();
 
-    width: 192px;
-    height: 132px;
+    width: 196px;
+    height: 142px;
     border-radius: Theme.radius-lg;
     border-width: root.focused ? 2px : 1px;
     border-color: root.focused
         ? Theme.accent-primary
-        : (root.member.selected_for_removal ? Theme.status-danger-border : Theme.border-hairline);
+        : Theme.border-hairline;
     background: root.focused
         ? Theme.bg-selected
         : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
@@ -132,14 +131,12 @@ export component CopyFilmstripCard inherits Rectangle {
 
     VerticalLayout {
         padding: 8px;
-        spacing: 6px;
+        spacing: 8px;
 
-        // Visual Preview Thumbnail Frame
+        // Clean Visual Preview Thumbnail (no noisy floating pills over photo)
         Rectangle {
-            height: 68px;
-            border-radius: Theme.radius-sm;
-            border-width: 1px;
-            border-color: Theme.border-hairline;
+            height: 76px;
+            border-radius: Theme.radius-md;
             background: Theme.bg-subtle;
             clip: true;
 
@@ -149,58 +146,49 @@ export component CopyFilmstripCard inherits Rectangle {
                 height: 100%;
                 image-fit: cover;
             }
-
-            // Keep / Remove Status Chip
-            Rectangle {
-                x: 6px;
-                y: 6px;
-                width: 52px;
-                height: 18px;
-                border-radius: 4px;
-                border-width: 1px;
-                border-color: root.member.selected_for_removal ? Theme.status-danger-border : #BBF7D0;
-                background: root.member.selected_for_removal ? Theme.status-danger-bg : Theme.status-safe-bg;
-
-                Text {
-                    text: root.member.selected_for_removal ? "Remove" : "Keep";
-                    font-size: 10px;
-                    font-weight: 700;
-                    color: root.member.selected_for_removal ? Theme.status-danger : Theme.status-safe;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
         }
 
-        // File Name + Checkbox Toggle Row
+        // Clean File Info & Checkbox Row
         HorizontalLayout {
-            spacing: 6px;
+            spacing: 8px;
 
-            AppCheckBox {
-                checked: root.member.selected_for_removal;
-                danger: true;
-                y: (parent.height - self.height) / 2;
-                toggled => { root.toggle-remove(); }
+            VerticalLayout {
+                alignment: center;
+                AppCheckBox {
+                    checked: root.member.selected_for_removal;
+                    danger: true;
+                    toggled => { root.toggle-remove(); }
+                }
             }
 
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                spacing: 1px;
+                spacing: 2px;
 
-                Text {
-                    text: root.member.file_name;
-                    font-size: 11px;
-                    font-weight: 600;
-                    color: Theme.text-primary;
-                    overflow: elide;
+                HorizontalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: root.member.file_name;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: root.member.selected_for_removal ? "Remove" : "Keep";
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: root.member.selected_for_removal ? Theme.status-danger : Theme.status-safe;
+                    }
                 }
 
                 Text {
                     text: root.member.resolution_label
                         + " · " + (root.member.is_hardlink_sibling ? "Hard link" : root.member.size_label)
                         + (root.member.recycle_supported ? "" : " · UNC");
-                    font-size: 10px;
+                    font-size: 11px;
                     color: root.member.recycle_supported ? Theme.text-muted : Theme.status-warn;
                     overflow: elide;
                 }

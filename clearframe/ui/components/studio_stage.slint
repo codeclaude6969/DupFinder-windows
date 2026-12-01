@@ -1,15 +1,16 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { EmptyStateBox, HairlineDivider, SurfaceCard } from "./common.slint";
+import { EmptyStateBox, SurfaceCard } from "./common.slint";
 import { CopyFilmstripCard, GroupMemberItem } from "./group_row.slint";
+import { SidebarLeftIcon, SidebarRightIcon } from "./icons.slint";
 
 component StageModeTab inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
     callback clicked();
 
-    height: 26px;
-    min-width: 68px;
+    height: 28px;
+    min-width: 72px;
     border-radius: Theme.radius-sm;
     background: root.active
         ? Theme.bg-surface
@@ -22,7 +23,7 @@ component StageModeTab inherits Rectangle {
 
     Text {
         text: root.label;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: root.active ? 600 : 500;
         color: root.active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
         horizontal-alignment: center;
@@ -35,89 +36,94 @@ component StageModeTab inherits Rectangle {
     }
 }
 
-component GalleryFrame inherits Rectangle {
+component SidebarToggleButton inherits Rectangle {
+    in property <bool> sidebar-open: true;
+    callback clicked();
+
+    width: 32px;
+    height: 32px;
+    border-radius: Theme.radius-md;
+    border-width: root.sidebar-open ? 0px : 1px;
+    border-color: root.sidebar-open ? transparent : Theme.border-hairline;
+    background: root.sidebar-open
+        ? (touch.has-hover ? Theme.bg-track : transparent)
+        : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+
+    animate background { duration: 100ms; easing: ease-out; }
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            @children
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component GalleryFrame inherits VerticalLayout {
     in property <string> role-label;
     in property <string> file-name;
     in property <string> resolution-label;
-    in property <color> pill-bg;
-    in property <color> pill-border;
-    in property <color> pill-ink;
+    in property <color> role-color;
     in property <image> preview;
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
-    border-radius: Theme.radius-lg;
-    border-width: 1px;
-    border-color: Theme.border-hairline;
-    background: Theme.bg-surface;
-    clip: true;
+    spacing: Theme.space-sm;
 
-    VerticalLayout {
-        HorizontalLayout {
-            padding-left: Theme.space-md;
-            padding-right: Theme.space-md;
-            padding-top: Theme.space-sm;
-            padding-bottom: Theme.space-sm;
-            spacing: Theme.space-sm;
+    HorizontalLayout {
+        spacing: Theme.space-sm;
 
-            Rectangle {
-                width: 64px;
-                height: 20px;
-                border-radius: 5px;
-                border-width: 1px;
-                border-color: root.pill-border;
-                background: root.pill-bg;
-                y: (parent.height - self.height) / 2;
-
-                Text {
-                    text: root.role-label;
-                    font-size: 10px;
-                    font-weight: 700;
-                    color: root.pill-ink;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-
-            Text {
-                text: root.file-name;
-                font-size: 12px;
-                font-weight: 600;
-                color: Theme.text-primary;
-                overflow: elide;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: root.resolution-label;
-                font-size: 11px;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-            }
+        Text {
+            text: root.role-label;
+            font-size: 12px;
+            font-weight: 700;
+            color: root.role-color;
+            vertical-alignment: center;
         }
 
-        HairlineDivider {}
+        Text {
+            text: root.file-name;
+            font-size: 12px;
+            font-weight: 600;
+            color: Theme.text-primary;
+            overflow: elide;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
 
-        Rectangle {
-            vertical-stretch: 1;
-            background: Theme.bg-subtle;
-            clip: true;
+        Text {
+            text: root.resolution-label;
+            font-size: 12px;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
 
-            Image {
-                source: root.preview;
-                width: 100%;
-                height: 100%;
-                image-fit: contain;
-            }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: Theme.radius-lg;
+        background: Theme.bg-subtle;
+        clip: true;
 
-            if root.preview.width == 0 : Text {
-                text: "Decoding full preview...";
-                font-size: Theme.font-caption;
-                color: Theme.text-muted;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
+        Image {
+            source: root.preview;
+            width: 100%;
+            height: 100%;
+            image-fit: contain;
+        }
+
+        if root.preview.width == 0 : Text {
+            text: "Loading preview...";
+            font-size: 12px;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }
@@ -136,22 +142,42 @@ export component StudioStagePane inherits VerticalLayout {
     in-out property <int> focused-entry-id: -1;
     in-out property <bool> overlay-mode: false;
     in-out property <int> wipe-percent: 50;
+    in-out property <bool> show-groups-sidebar: true;
+    in-out property <bool> show-details-sidebar: true;
 
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
 
     spacing: Theme.space-md;
 
-    // Pure Light Studio Gallery Comparison Stage
+    // Clean Borderless Gallery Stage inside Single SurfaceCard
     SurfaceCard {
         vertical-stretch: 1;
         clip: true;
 
-        if !root.has-selection : EmptyStateBox {
-            width: 100%;
-            height: 100%;
-            corner-radius: Theme.radius-xl;
-            message: "Select a duplicate or similar group from the queue to inspect";
+        if !root.has-selection : VerticalLayout {
+            padding: Theme.space-lg;
+            spacing: Theme.space-md;
+
+            HorizontalLayout {
+                alignment: space-between;
+                SidebarToggleButton {
+                    sidebar-open: root.show-groups-sidebar;
+                    clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
+                    SidebarLeftIcon { icon-color: root.show-groups-sidebar ? Theme.text-secondary : Theme.accent-primary; }
+                }
+                SidebarToggleButton {
+                    sidebar-open: root.show-details-sidebar;
+                    clicked => { root.show-details-sidebar = !root.show-details-sidebar; }
+                    SidebarRightIcon { icon-color: root.show-details-sidebar ? Theme.text-secondary : Theme.accent-primary; }
+                }
+            }
+
+            EmptyStateBox {
+                vertical-stretch: 1;
+                corner-radius: Theme.radius-lg;
+                message: "Select a duplicate or similar group from the queue to inspect";
+            }
         }
 
         if root.has-selection : VerticalLayout {
@@ -166,9 +192,18 @@ export component StudioStagePane inherits VerticalLayout {
                     spacing: Theme.space-sm;
                     horizontal-stretch: 1;
 
+                    VerticalLayout {
+                        alignment: center;
+                        SidebarToggleButton {
+                            sidebar-open: root.show-groups-sidebar;
+                            clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
+                            SidebarLeftIcon { icon-color: root.show-groups-sidebar ? Theme.text-secondary : Theme.accent-primary; }
+                        }
+                    }
+
                     Text {
                         text: root.group-title;
-                        font-size: Theme.font-section;
+                        font-size: 15px;
                         font-weight: 700;
                         color: Theme.text-primary;
                         overflow: elide;
@@ -184,25 +219,38 @@ export component StudioStagePane inherits VerticalLayout {
                     }
                 }
 
-                Rectangle {
-                    height: 32px;
-                    width: 152px;
-                    border-radius: Theme.radius-md;
-                    background: Theme.bg-track;
+                HorizontalLayout {
+                    spacing: Theme.space-sm;
 
-                    HorizontalLayout {
-                        padding: 3px;
-                        spacing: 3px;
+                    Rectangle {
+                        height: 34px;
+                        width: 156px;
+                        border-radius: Theme.radius-md;
+                        background: Theme.bg-track;
 
-                        StageModeTab {
-                            label: "Split";
-                            active: !root.overlay-mode;
-                            clicked => { root.overlay-mode = false; }
+                        HorizontalLayout {
+                            padding: 3px;
+                            spacing: 3px;
+
+                            StageModeTab {
+                                label: "Split";
+                                active: !root.overlay-mode;
+                                clicked => { root.overlay-mode = false; }
+                            }
+                            StageModeTab {
+                                label: "Overlay";
+                                active: root.overlay-mode;
+                                clicked => { root.overlay-mode = true; }
+                            }
                         }
-                        StageModeTab {
-                            label: "Overlay";
-                            active: root.overlay-mode;
-                            clicked => { root.overlay-mode = true; }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        SidebarToggleButton {
+                            sidebar-open: root.show-details-sidebar;
+                            clicked => { root.show-details-sidebar = !root.show-details-sidebar; }
+                            SidebarRightIcon { icon-color: root.show-details-sidebar ? Theme.text-secondary : Theme.accent-primary; }
                         }
                     }
                 }
@@ -210,15 +258,13 @@ export component StudioStagePane inherits VerticalLayout {
 
             if !root.overlay-mode : HorizontalLayout {
                 vertical-stretch: 1;
-                spacing: Theme.space-md;
+                spacing: Theme.space-lg;
 
                 GalleryFrame {
                     role-label: "Keep";
                     file-name: root.keep-name;
                     resolution-label: root.keep-resolution;
-                    pill-bg: Theme.status-safe-bg;
-                    pill-border: #BBF7D0;
-                    pill-ink: Theme.status-safe;
+                    role-color: Theme.status-safe;
                     preview: root.keep-preview;
                 }
 
@@ -226,9 +272,7 @@ export component StudioStagePane inherits VerticalLayout {
                     role-label: "Compare";
                     file-name: root.cand-name;
                     resolution-label: root.cand-resolution;
-                    pill-bg: Theme.status-danger-bg;
-                    pill-border: Theme.status-danger-border;
-                    pill-ink: Theme.status-danger;
+                    role-color: Theme.status-danger;
                     preview: root.candidate-preview;
                 }
             }
@@ -240,8 +284,6 @@ export component StudioStagePane inherits VerticalLayout {
                 wipe-stage := Rectangle {
                     vertical-stretch: 1;
                     border-radius: Theme.radius-lg;
-                    border-width: 1px;
-                    border-color: Theme.border-hairline;
                     background: Theme.bg-subtle;
                     clip: true;
 
@@ -279,8 +321,8 @@ export component StudioStagePane inherits VerticalLayout {
 
                     Rectangle {
                         x: 12px;
-                        y: wipe-stage.height - 34px;
-                        width: 164px;
+                        y: wipe-stage.height - 36px;
+                        width: 168px;
                         height: 24px;
                         border-radius: 6px;
                         border-width: 1px;
@@ -288,7 +330,7 @@ export component StudioStagePane inherits VerticalLayout {
                         background: #FFFFFFEB;
                         Text {
                             text: "Keep: " + root.keep-name;
-                            font-size: 10px;
+                            font-size: 11px;
                             font-weight: 600;
                             color: Theme.status-safe;
                             overflow: elide;
@@ -299,9 +341,9 @@ export component StudioStagePane inherits VerticalLayout {
                     }
 
                     Rectangle {
-                        x: wipe-stage.width - 176px;
-                        y: wipe-stage.height - 34px;
-                        width: 164px;
+                        x: wipe-stage.width - 180px;
+                        y: wipe-stage.height - 36px;
+                        width: 168px;
                         height: 24px;
                         border-radius: 6px;
                         border-width: 1px;
@@ -309,7 +351,7 @@ export component StudioStagePane inherits VerticalLayout {
                         background: #FFFFFFEB;
                         Text {
                             text: "Compare: " + root.cand-name;
-                            font-size: 10px;
+                            font-size: 11px;
                             font-weight: 600;
                             color: Theme.status-danger;
                             overflow: elide;
@@ -321,12 +363,12 @@ export component StudioStagePane inherits VerticalLayout {
                 }
 
                 HorizontalLayout {
-                    height: 24px;
+                    height: 26px;
                     spacing: Theme.space-md;
 
                     Text {
                         text: "Overlay wipe";
-                        font-size: 11px;
+                        font-size: 12px;
                         color: Theme.text-secondary;
                         vertical-alignment: center;
                     }
@@ -364,23 +406,23 @@ export component StudioStagePane inherits VerticalLayout {
                         }
 
                         Rectangle {
-                            width: 14px;
-                            height: 14px;
-                            border-radius: 7px;
+                            width: 16px;
+                            height: 16px;
+                            border-radius: 8px;
                             x: Math.clamp(parent.width * wipe-track.ratio - self.width / 2, 0px, parent.width - self.width);
                             y: (parent.height - self.height) / 2;
                             background: Theme.bg-surface;
-                            border-width: 2px;
+                            border-width: 2.5px;
                             border-color: Theme.accent-primary;
                         }
                     }
 
                     Text {
                         text: root.wipe-percent + "%";
-                        font-size: 11px;
+                        font-size: 12px;
                         font-weight: 600;
                         color: Theme.text-primary;
-                        width: 34px;
+                        width: 36px;
                         horizontal-alignment: right;
                         vertical-alignment: center;
                     }
@@ -391,28 +433,28 @@ export component StudioStagePane inherits VerticalLayout {
 
     // Horizontal Visual Copies Filmstrip
     if root.has-selection : SurfaceCard {
-        height: 174px;
+        height: 190px;
         clip: true;
 
         VerticalLayout {
-            padding-top: Theme.space-sm;
+            padding-top: Theme.space-md;
             padding-bottom: Theme.space-xs;
-            spacing: 4px;
+            spacing: 6px;
 
             HorizontalLayout {
-                padding-left: Theme.space-md;
-                padding-right: Theme.space-md;
+                padding-left: Theme.space-lg;
+                padding-right: Theme.space-lg;
                 alignment: space-between;
 
                 Text {
                     text: "Copies in Group (" + root.active-group-members.length + ")";
-                    font-size: 12px;
+                    font-size: 13px;
                     font-weight: 700;
                     color: Theme.text-primary;
                 }
 
                 Text {
-                    text: "Click card to inspect · Toggle checkbox to mark for Recycle Bin";
+                    text: "Select card to inspect · Toggle box to mark for Recycle Bin";
                     font-size: 11px;
                     color: Theme.text-muted;
                 }
@@ -424,8 +466,8 @@ export component StudioStagePane inherits VerticalLayout {
                 vertical-scrollbar-policy: ScrollBarPolicy.always-off;
 
                 HorizontalLayout {
-                    padding-left: Theme.space-md;
-                    padding-right: Theme.space-md;
+                    padding-left: Theme.space-lg;
+                    padding-right: Theme.space-lg;
                     spacing: Theme.space-sm;
                     alignment: start;
 

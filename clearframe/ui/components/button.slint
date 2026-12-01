@@ -16,7 +16,7 @@ export component AppButton inherits Rectangle {
     callback clicked();
 
     height: compact ? Theme.control-height-sm : Theme.control-height;
-    min-width: compact ? 60px : 84px;
+    min-width: compact ? 64px : 88px;
     border-radius: Theme.radius-md;
     border-width: (variant == ButtonVariant.Secondary || variant == ButtonVariant.SoftDanger || !enabled)
         ? 1px
@@ -48,15 +48,18 @@ export component AppButton inherits Rectangle {
     HorizontalLayout {
         padding-left: compact ? 10px : 14px;
         padding-right: compact ? 10px : 14px;
-        spacing: 6px;
+        spacing: 7px;
         alignment: center;
 
-        @children
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
 
         Text {
             text: root.label;
             font-size: compact ? 12px : Theme.font-body;
-            font-weight: 600;
+            font-weight: (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger) ? 600 : 500;
             vertical-alignment: center;
             color: !root.enabled ? Theme.text-muted
                 : (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger)

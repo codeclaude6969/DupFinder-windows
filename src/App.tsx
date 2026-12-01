@@ -60,6 +60,8 @@ export default function App() {
   const [showFoldersModal, setShowFoldersModal] = useState(false);
   const [showRecycleModal, setShowRecycleModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showGroupsSidebar, setShowGroupsSidebar] = useState(true);
+  const [showDetailsSidebar, setShowDetailsSidebar] = useState(true);
   const [isDragOver, setIsDragOver] = useState(false);
 
   const [scanState, setScanState] = useState<ScanProgressState>({
@@ -404,44 +406,53 @@ export default function App() {
             </div>
           )}
 
-          {/* 3-Column Studio Workspace */}
+          {/* 3-Column Studio Workspace with Toggleable Sidebars */}
           <div className="flex-1 min-h-0 p-3 flex gap-3 overflow-hidden">
-            <GroupListPane
-              groups={visibleGroups}
-              activeGroupId={activeGroup?.id ?? null}
-              filterTab={filterTab}
-              sortBy={sortBy}
-              searchQuery={searchQuery}
-              onFilterTabChange={setFilterTab}
-              onSortChange={setSortBy}
-              onSearchChange={setSearchQuery}
-              onSelectGroup={(groupId) => {
-                setActiveGroupId(groupId);
-                const grp = visibleGroups.find((g) => g.id === groupId);
-                if (grp) {
-                  const fallbackCand =
-                    grp.members.find((m) => m.selectedForRemoval) ??
-                    grp.members[1] ??
-                    grp.members[0];
-                  setActiveMemberId(fallbackCand?.id ?? null);
-                }
-              }}
-            />
+            {showGroupsSidebar && (
+              <GroupListPane
+                groups={visibleGroups}
+                activeGroupId={activeGroup?.id ?? null}
+                filterTab={filterTab}
+                sortBy={sortBy}
+                searchQuery={searchQuery}
+                onFilterTabChange={setFilterTab}
+                onSortChange={setSortBy}
+                onSearchChange={setSearchQuery}
+                onSelectGroup={(groupId) => {
+                  setActiveGroupId(groupId);
+                  const grp = visibleGroups.find((g) => g.id === groupId);
+                  if (grp) {
+                    const fallbackCand =
+                      grp.members.find((m) => m.selectedForRemoval) ??
+                      grp.members[1] ??
+                      grp.members[0];
+                    setActiveMemberId(fallbackCand?.id ?? null);
+                  }
+                }}
+              />
+            )}
 
             <StudioStagePane
               group={activeGroup}
               focusedMemberId={activeMemberId}
+              showGroupsSidebar={showGroupsSidebar}
+              showDetailsSidebar={showDetailsSidebar}
+              onToggleGroupsSidebar={() => setShowGroupsSidebar((v) => !v)}
+              onToggleDetailsSidebar={() => setShowDetailsSidebar((v) => !v)}
               onSelectCandidate={(memberId) => setActiveMemberId(memberId)}
               onToggleMemberSelection={handleToggleMemberSelection}
             />
 
-            <ComparisonInspector
-              group={activeGroup}
-              focusedMemberId={activeMemberId}
-              selectedCount={summary.selectedFiles}
-              reclaimableBytes={summary.reclaimableBytes}
-              onRequestRecycle={() => setShowRecycleModal(true)}
-            />
+            {showDetailsSidebar && (
+              <ComparisonInspector
+                group={activeGroup}
+                focusedMemberId={activeMemberId}
+                selectedCount={summary.selectedFiles}
+                reclaimableBytes={summary.reclaimableBytes}
+                onSelectCandidate={(memberId) => setActiveMemberId(memberId)}
+                onRequestRecycle={() => setShowRecycleModal(true)}
+              />
+            )}
           </div>
         </main>
       )}

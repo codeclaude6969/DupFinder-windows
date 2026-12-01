@@ -19,7 +19,7 @@ component SegmentedFilterTab inherits Rectangle {
 
     Text {
         text: root.label;
-        font-size: 11px;
+        font-size: 12px;
         font-weight: root.is-active ? 600 : 500;
         color: root.is-active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
         horizontal-alignment: center;
@@ -42,7 +42,7 @@ export component FilterBar inherits VerticalLayout {
     spacing: Theme.space-sm;
 
     Rectangle {
-        height: 32px;
+        height: 34px;
         border-radius: Theme.radius-md;
         background: Theme.bg-track;
 
@@ -86,7 +86,7 @@ export component FilterBar inherits VerticalLayout {
     }
 
     LineEdit {
-        height: Theme.control-height-sm;
+        height: 34px;
         placeholder-text: "Search filename or path...";
         text <=> root.search-text;
         edited(val) => { root.search-changed(val); }
