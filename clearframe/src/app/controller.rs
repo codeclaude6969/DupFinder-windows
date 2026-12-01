@@ -246,7 +246,10 @@ pub fn group_has_warning(group: &DuplicateGroup) -> bool {
     all_selected || has_unc
 }
 
-pub fn spawn_background_scan(shared: Arc<Mutex<AppState>>, on_ui_tick: impl Fn() + Send + 'static) {
+pub fn spawn_background_scan(
+    shared: Arc<Mutex<AppState>>,
+    on_ui_tick: impl Fn() + Send + Sync + 'static,
+) {
     let (config, cancel_flag) = {
         let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
         if guard.is_scanning {
@@ -335,7 +338,7 @@ pub fn spawn_background_scan(shared: Arc<Mutex<AppState>>, on_ui_tick: impl Fn()
 
 pub fn spawn_background_regroup(
     shared: Arc<Mutex<AppState>>,
-    on_ui_tick: impl Fn() + Send + 'static,
+    on_ui_tick: impl Fn() + Send + Sync + 'static,
 ) {
     let (mut entries, config, cancel_flag) = {
         let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());

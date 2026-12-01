@@ -4,7 +4,7 @@ use crate::domain::{DuplicateGroup, GroupMember, MatchKind, RecycleSupport};
 use crate::{
     AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
 };
-use slint::{Image, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};

@@ -35,6 +35,7 @@ impl BkTree {
         }
     }
 
+    #[cfg(test)]
     pub fn query(&self, target: u64, max_dist: u8) -> Vec<usize> {
         let mut results = Vec::new();
         self.query_into(target, max_dist, &mut results);
