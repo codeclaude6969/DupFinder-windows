@@ -201,11 +201,13 @@ fn read_up_to(file: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
 }
 
 fn is_jpeg_extension(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
-        ext.eq_ignore_ascii_case("jpg")
-            || ext.eq_ignore_ascii_case("jpeg")
-            || ext.eq_ignore_ascii_case("jpe")
-    })
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("jpg")
+                || ext.eq_ignore_ascii_case("jpeg")
+                || ext.eq_ignore_ascii_case("jpe")
+        })
 }
 
 fn read_oriented_dimensions(path: &Path) -> Option<(u32, u32)> {

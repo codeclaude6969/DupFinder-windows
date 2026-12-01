@@ -37,11 +37,13 @@ fn dct_table() -> &'static [[f32; 32]; 8] {
 }
 
 fn is_jpeg_extension(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| {
-        ext.eq_ignore_ascii_case("jpg")
-            || ext.eq_ignore_ascii_case("jpeg")
-            || ext.eq_ignore_ascii_case("jpe")
-    })
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            ext.eq_ignore_ascii_case("jpg")
+                || ext.eq_ignore_ascii_case("jpeg")
+                || ext.eq_ignore_ascii_case("jpe")
+        })
 }
 
 fn try_decode_exif_thumbnail(info: &JpegFastInfo) -> Option<(u32, u32, DynamicImage)> {

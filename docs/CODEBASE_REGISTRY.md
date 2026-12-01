@@ -31,5 +31,6 @@
 | `clearframe/ui/app.slint` | Frameless root `AppWindow` shell (sidebar-free 2-pane workspace) | Slint UI |
 | `.github/workflows/rust-ci.yml` | Single unified Windows CI (`fmt`, `clippy`, `test`, `clearframe.exe`) & auto GitHub Release | CI/CD |
 | `docs/PERFORMANCE_BOTTLENECKS.md` | Bengali audit & step-by-step fix roadmap for scanning/UI performance bottlenecks | Docs |
+| `docs/DEEP_OPTIMIZATION_AUDIT.md` | Deep full-project optimization audit (OPT-01 to OPT-09 across CPU, memory, I/O, UI & build) | Docs |
 | `src/components/common/*` | Centralized simulator UI primitives (`Button`, `IconButton`, `SafeImage`, `SegmentedTabs`, `AlertCallout`) | UI Simulator |
 | `src/*` | Disposable React light-theme UI simulator | UI Simulator |
