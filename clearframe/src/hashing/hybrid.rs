@@ -70,28 +70,28 @@ pub fn score_hybrid_pair(
     let direct_ai = vision_similarity_ratio(&va, &vb);
 
     // Check horizontally mirrored match when palette matches well and threshold allows near-matches
-    let (best_ai, best_scores, eff_percep, eff_dist) =
-        if threshold_pct <= 94 && direct_scores.palette_sim >= 0.78 {
-            let vb_flip = flipped_horizontal_descriptor(&vb);
-            let flip_ai = vision_similarity_ratio(&va, &vb_flip);
-            let (flip_p, flip_d) =
-                mirrored_horizontal_similarity_percent(d_a, v_a, p_a, d_b, v_b, p_b);
-            let direct_total = 0.55 * (direct_ai * 100.0) + 0.45 * (percep_sim as f32);
-            let flip_total = 0.55 * (flip_ai * 100.0) + 0.45 * (flip_p as f32);
-            if flip_total > direct_total + 4.0 && flip_ai + 0.01 >= direct_ai {
-                // Discount mirrored copy slightly so un-mirrored copies rank higher
-                (
-                    flip_ai * 0.96,
-                    vision_component_scores(&va, &vb_flip),
-                    (flip_p.max(percep_sim) as f32 * 0.96).round() as u8,
-                    flip_d.min(avg_dist),
-                )
-            } else {
-                (direct_ai, direct_scores, percep_sim, avg_dist)
-            }
+    let (best_ai, best_scores, eff_percep, eff_dist) = if threshold_pct <= 94
+        && direct_scores.palette_sim >= 0.78
+    {
+        let vb_flip = flipped_horizontal_descriptor(&vb);
+        let flip_ai = vision_similarity_ratio(&va, &vb_flip);
+        let (flip_p, flip_d) = mirrored_horizontal_similarity_percent(d_a, v_a, p_a, d_b, v_b, p_b);
+        let direct_total = 0.55 * (direct_ai * 100.0) + 0.45 * (percep_sim as f32);
+        let flip_total = 0.55 * (flip_ai * 100.0) + 0.45 * (flip_p as f32);
+        if flip_total > direct_total + 4.0 && flip_ai + 0.01 >= direct_ai {
+            // Discount mirrored copy slightly so un-mirrored copies rank higher
+            (
+                flip_ai * 0.96,
+                vision_component_scores(&va, &vb_flip),
+                (flip_p.max(percep_sim) as f32 * 0.96).round() as u8,
+                flip_d.min(avg_dist),
+            )
         } else {
             (direct_ai, direct_scores, percep_sim, avg_dist)
-        };
+        }
+    } else {
+        (direct_ai, direct_scores, percep_sim, avg_dist)
+    };
 
     // Guard flat/uniform images (e.g., solid black vs solid white, solid red vs solid blue)
     // whose perceptual hashes are identically 0x0 despite having unrelated colors/brightness.

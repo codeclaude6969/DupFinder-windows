@@ -306,21 +306,15 @@ impl AppState {
     }
 
     pub fn preflight_audit(&self, active_group_only: bool) -> PreFlightReport {
-        let gid = active_group_only.then_some(self.selected_group_id).flatten();
+        let gid = active_group_only
+            .then_some(self.selected_group_id)
+            .flatten();
         audit_group_cleanup(&self.groups, gid)
     }
 
     pub fn summary_counts(&self) -> (usize, usize, usize, u64) {
-        let exact = self
-            .groups
-            .iter()
-            .filter(|g| g.kind == MatchKind::Exact)
-            .count();
-        let similar = self
-            .groups
-            .iter()
-            .filter(|g| g.kind == MatchKind::Similar)
-            .count();
+        let exact = self.groups.iter().filter(|g| g.kind == MatchKind::Exact).count();
+        let similar = self.groups.len().saturating_sub(exact);
         let report = audit_cleanup_selection(&self.groups);
         (exact, similar, report.total_selected, report.total_bytes)
     }
@@ -331,7 +325,9 @@ impl AppState {
         skip_non_recyclable: bool,
         active_group_only: bool,
     ) -> String {
-        let gid = active_group_only.then_some(self.selected_group_id).flatten();
+        let gid = active_group_only
+            .then_some(self.selected_group_id)
+            .flatten();
         let outcome = execute_safe_recycle_filtered(
             &mut self.groups,
             gid,

@@ -84,7 +84,11 @@ pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> 
 fn flatten_alpha_over_white(img: &DynamicImage) -> RgbImage {
     let rgba = img.to_rgba8();
     let mut flat = RgbImage::new(img.width(), img.height());
-    for (dst, src) in flat.as_mut().chunks_exact_mut(3).zip(rgba.as_raw().chunks_exact(4)) {
+    for (dst, src) in flat
+        .as_mut()
+        .chunks_exact_mut(3)
+        .zip(rgba.as_raw().chunks_exact(4))
+    {
         let a = src[3] as u16;
         let inv = 255 - a;
         dst[0] = ((src[0] as u16 * a + 255 * inv + 127) / 255) as u8;
