@@ -1,4 +1,4 @@
-import { Theme } from "../theme/tokens.slint";
+import { Theme } from "../theme.slint";
 import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
 import { EmptyStateBox, SectionHeading } from "./common.slint";
@@ -18,7 +18,7 @@ export component FolderPanel inherits VerticalLayout {
     callback toggle-folder(int);
     callback remove-folder(int);
 
-    spacing: Theme.space-sm;
+    spacing: Theme.gap;
 
     HorizontalLayout {
         alignment: space-between;
@@ -29,34 +29,34 @@ export component FolderPanel inherits VerticalLayout {
 
         AppButton {
             label: "+ Add Folder";
+            titlebar: true;
             variant: ButtonVariant.Secondary;
-            compact: true;
             clicked => { root.add-folder(); }
         }
     }
 
     if root.folders.length == 0 : EmptyStateBox {
-        height: 60px;
-        corner-radius: Theme.radius-md;
+        height: 68px;
         message: "Drop folders anywhere or click + Add Folder";
     }
 
     for folder in root.folders : Rectangle {
-        height: 52px;
-        border-radius: Theme.radius-md;
+        height: 54px;
+        border-radius: Theme.radius-btn;
         border-width: 1px;
-        border-color: folder.enabled ? #BFDBFE : Theme.border-hairline;
-        background: folder.enabled ? Theme.bg-selected : Theme.bg-subtle;
+        border-color: folder.enabled ? Theme.accent : Theme.border-soft;
+        background: folder.enabled ? Theme.row-selected : Theme.glass-bar;
 
         HorizontalLayout {
-            padding-left: Theme.space-md;
-            padding-right: Theme.space-sm;
-            spacing: Theme.space-sm;
+            padding-left: Theme.gap;
+            padding-right: Theme.gap-sm;
+            spacing: Theme.gap-sm;
 
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
                 AppCheckBox {
+                    accessible-text: "Include " + folder.label + " in scan";
                     checked: folder.enabled;
                     toggled => { root.toggle-folder(folder.id); }
                 }
@@ -69,15 +69,17 @@ export component FolderPanel inherits VerticalLayout {
 
                 Text {
                     text: folder.is_cloud ? folder.label + " · Cloud" : folder.label;
-                    font-size: 12px;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
                     font-weight: 600;
-                    color: Theme.text-primary;
+                    color: Theme.text;
                     overflow: elide;
                 }
 
                 Text {
                     text: folder.path;
-                    font-size: Theme.font-caption;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
                     color: Theme.text-muted;
                     overflow: elide;
                 }
@@ -87,15 +89,14 @@ export component FolderPanel inherits VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
                 rm-btn := AppIconButton {
+                    accessible-text: "Remove " + folder.label + " from list";
                     subtle: true;
-                    width: 28px;
-                    height: 28px;
                     clicked => { root.remove-folder(folder.id); }
 
                     CloseIcon {
-                        width: 11px;
-                        height: 11px;
-                        icon-color: rm-btn.hovered ? Theme.status-danger : Theme.text-muted;
+                        width: 12px;
+                        height: 12px;
+                        icon-color: rm-btn.hovered ? Theme.danger : Theme.text-muted;
                     }
                 }
             }

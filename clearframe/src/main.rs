@@ -10,7 +10,7 @@ use app::controller::{
     spawn_background_regroup, spawn_background_scan, AppState, FilterMode, SortMode,
 };
 use app::presenter::{
-    load_large_preview_for_window, sync_progress_from_state, sync_window_from_state,
+    format_bytes, load_large_preview_for_window, sync_progress_from_state, sync_window_from_state,
 };
 use app::shell::{open_path_default, open_with_dialog, reveal_path_in_explorer};
 use domain::AutoSelectRule;
@@ -91,6 +91,11 @@ fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                     });
                 }
             }
+            WindowEvent::Resized(_) => {
+                if let Some(win) = weak.upgrade() {
+                    win.set_is_maximized(win.window().is_maximized());
+                }
+            }
             _ => {}
         }
         EventResult::Propagate
@@ -123,17 +128,11 @@ fn wire_window_controls(window: &AppWindow) {
     });
 
     let weak = window.as_weak();
-    window.on_drag_window_by(move |dx_logical, dy_logical| {
+    window.on_drag_window(move || {
         if let Some(win) = weak.upgrade() {
-            let w = win.window();
-            if w.is_maximized() {
-                return;
-            }
-            let scale = w.scale_factor();
-            let pos = w.position();
-            let nx = pos.x + (dx_logical * scale).round() as i32;
-            let ny = pos.y + (dy_logical * scale).round() as i32;
-            w.set_position(slint::PhysicalPosition::new(nx, ny));
+            win.window().with_winit_window(|w| {
+                let _ = w.drag_window();
+            });
         }
     });
 }
@@ -333,9 +332,11 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
-        window.on_prepare_recycle_dialog(move || {
+        window.on_prepare_recycle_dialog(move |active_only| {
             if let (Ok(guard), Some(win)) = (state_ref.lock(), weak.upgrade()) {
-                let report = guard.preflight_audit();
+                let report = guard.preflight_audit(active_only);
+                win.set_confirm_recycle_count(report.total_selected as i32);
+                win.set_confirm_recycle_label(SharedString::from(format_bytes(report.total_bytes)));
                 win.set_has_last_copy_warning(!report.groups_leaving_zero_copies.is_empty());
                 win.set_non_recyclable_count(report.non_recyclable_paths.len() as i32);
             }
@@ -344,9 +345,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
-        window.on_confirm_recycle(move |override_last_copy, skip_unc| {
+        window.on_confirm_recycle(move |override_last_copy, skip_unc, active_only| {
             let summary = if let Ok(mut guard) = state_ref.lock() {
-                guard.run_recycle_cleanup(override_last_copy, skip_unc)
+                guard.run_recycle_cleanup(override_last_copy, skip_unc, active_only)
             } else {
                 String::new()
             };

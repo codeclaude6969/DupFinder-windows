@@ -37,10 +37,26 @@ pub fn cluster_similar_hybrid(
             .then_with(|| entries[a].id.cmp(&entries[b].id))
     });
 
+    // When Exact detection is active, keep one representative per full_blake3 hash so
+    // exact copies are never double-grouped or double-counted inside Similar groups.
+    if detect_exact {
+        let mut seen_exact: HashSet<[u8; 32]> = HashSet::new();
+        hashed_indices.retain(|&idx| match entries[idx].full_blake3 {
+            Some(hash) => seen_exact.insert(hash),
+            None => true,
+        });
+    }
+
+    if hashed_indices.len() < 2 {
+        return Vec::new();
+    }
+
     // Multi-index candidate retrieval across pHash, h-dHash, v-dHash, and Vision-LSH BK-Trees
     let max_pct_loss = 100u8.saturating_sub(threshold_pct) as u32;
     let max_candidate_dist = if threshold_pct <= 40 {
         40
+    } else if use_offline_ai {
+        (((max_pct_loss * 64) / 45) + 10).clamp(16, 36) as u8
     } else if threshold_pct < 65 {
         (((max_pct_loss * 64) / 100) + 8).min(34) as u8
     } else {
@@ -114,13 +130,6 @@ pub fn cluster_similar_hybrid(
             }
             candidate_stamp[cand_pos] = stamp;
             let cand = &entries[hashed_indices[cand_pos]];
-            if detect_exact
-                && anchor.full_blake3.is_some()
-                && anchor.full_blake3 == cand.full_blake3
-            {
-                visited[cand_pos] = true;
-                continue;
-            }
             if let Some(matched) =
                 hybrid::score_hybrid_pair(anchor, cand, threshold_pct, use_offline_ai)
             {

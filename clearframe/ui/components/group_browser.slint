@@ -1,83 +1,178 @@
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme/tokens.slint";
-import { EmptyStateBox, HairlineDivider, SectionHeading, SurfaceCard } from "./common.slint";
+import { Theme } from "../theme.slint";
+import { EmptyStateBox } from "./common.slint";
 import { FilterBar } from "./filter_bar.slint";
 import { GroupSummaryCard, GroupSummaryItem } from "./group_row.slint";
+import { ChevronDownIcon } from "./icons.slint";
 
-export component GroupBrowserPane inherits SurfaceCard {
+component SortOptionRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: Theme.btn-h;
+    border-radius: Theme.radius-seg;
+    background: root.active
+        ? Theme.accent-soft
+        : (touch.has-hover ? Theme.row-hover : transparent);
+
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-ui;
+        font-weight: root.active ? 600 : 500;
+        color: root.active ? Theme.accent : Theme.text;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component GroupBrowserPane inherits Rectangle {
     in property <bool> is-scanning: false;
     in property <[GroupSummaryItem]> group-items: [];
     in-out property <int> active-group-index: -1;
+    in-out property <int> active-sort: 0; // 0: Space saved, 1: Match %, 2: Copies
+    property <bool> sort-menu-open: false;
 
     callback filter-changed(int);
     callback sort-changed(int);
     callback search-changed(string);
     callback select-group(int);
 
-    width: Theme.sidebar-width;
+    width: Theme.sidebar-w;
     horizontal-stretch: 0;
-    background: Theme.bg-sidebar;
-    clip: true;
+    background: Theme.glass-sidebar;
+    clip: false;
 
-    VerticalLayout {
-        HorizontalLayout {
-            height: 44px;
-            vertical-stretch: 0;
-            padding-left: Theme.space-lg;
-            padding-right: Theme.space-lg;
-            alignment: space-between;
-
-            SectionHeading {
-                text: "Groups";
-                horizontal-stretch: 0;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: root.group-items.length + " found";
-                font-size: 12px;
-                font-weight: 600;
-                color: Theme.text-muted;
-                horizontal-stretch: 0;
-                vertical-alignment: center;
-            }
-        }
-
+    HorizontalLayout {
+        // Main Sidebar Stack
         VerticalLayout {
-            vertical-stretch: 0;
-            padding-left: Theme.space-lg;
-            padding-right: Theme.space-lg;
-            padding-bottom: Theme.space-md;
+            horizontal-stretch: 1;
+            padding: Theme.pad-sidebar;
+            spacing: Theme.gap;
 
             FilterBar {
                 filter-changed(tab) => { root.filter-changed(tab); }
-                sort-changed(s) => { root.sort-changed(s); }
                 search-changed(q) => { root.search-changed(q); }
             }
-        }
 
-        HairlineDivider {}
-
-        if root.group-items.length == 0 : VerticalLayout {
-            padding: Theme.space-lg;
-            vertical-stretch: 1;
-
-            EmptyStateBox {
+            if root.group-items.length == 0 : EmptyStateBox {
                 vertical-stretch: 1;
                 message: root.is-scanning
                     ? "Scanning..."
                     : "Drop folders anywhere to add & scan";
             }
+
+            if root.group-items.length > 0 : ListView {
+                vertical-stretch: 1;
+                for item[idx] in root.group-items : GroupSummaryCard {
+                    item: item;
+                    selected: idx == root.active-group-index;
+                    clicked => {
+                        root.sort-menu-open = false;
+                        root.active-group-index = idx;
+                        root.select-group(item.group_id);
+                    }
+                }
+            }
+
+            // Bottom Sort Selector
+            sort-trigger := Rectangle {
+                height: Theme.btn-h-lg;
+                vertical-stretch: 0;
+                border-radius: Theme.radius-btn;
+                border-width: 1px;
+                border-color: root.sort-menu-open ? Theme.accent : Theme.border-soft;
+                background: sort-touch.has-hover ? Theme.row-selected : Theme.glass-input;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    alignment: space-between;
+
+                    Text {
+                        text: root.active-sort == 1
+                            ? "Sort: Match %"
+                            : (root.active-sort == 2 ? "Sort: Most copies" : "Sort: Space saved");
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-small;
+                        font-weight: 500;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        ChevronDownIcon {
+                            icon-color: Theme.text-muted;
+                        }
+                    }
+                }
+
+                sort-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.sort-menu-open = !root.sort-menu-open; }
+                }
+            }
         }
 
-        if root.group-items.length > 0 : ListView {
-            vertical-stretch: 1;
-            for item[idx] in root.group-items : GroupSummaryCard {
-                item: item;
-                selected: idx == root.active-group-index;
+        // Right 1px Hairline Divider
+        Rectangle {
+            width: 1px;
+            horizontal-stretch: 0;
+            background: Theme.hairline;
+        }
+    }
+
+    // Popover Sort Menu anchored above the Sort trigger
+    if root.sort-menu-open : Rectangle {
+        x: Theme.pad-sidebar;
+        y: parent.height - Theme.pad-sidebar - Theme.btn-h-lg - self.height - 6px;
+        width: Theme.sidebar-w - Theme.pad-sidebar * 2 - 1px;
+        height: 112px;
+        border-radius: Theme.radius-btn;
+        border-width: 1px;
+        border-color: Theme.border-soft;
+        background: Theme.glass-modal;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.shadow-card;
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+
+            SortOptionRow {
+                label: "Space saved";
+                active: root.active-sort == 0;
                 clicked => {
-                    root.active-group-index = idx;
-                    root.select-group(item.group_id);
+                    root.active-sort = 0;
+                    root.sort-menu-open = false;
+                    root.sort-changed(0);
+                }
+            }
+            SortOptionRow {
+                label: "Match %";
+                active: root.active-sort == 1;
+                clicked => {
+                    root.active-sort = 1;
+                    root.sort-menu-open = false;
+                    root.sort-changed(1);
+                }
+            }
+            SortOptionRow {
+                label: "Most copies";
+                active: root.active-sort == 2;
+                clicked => {
+                    root.active-sort = 2;
+                    root.sort-menu-open = false;
+                    root.sort-changed(2);
                 }
             }
         }

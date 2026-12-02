@@ -1,0 +1,90 @@
+export global Theme {
+    // Window background & ambient glow
+    out property <color> bg-top: #FFFFFF;
+    out property <color> bg-mid: #F8FBFF;
+    out property <color> bg-bottom: #EEF5FF;
+    out property <brush> window-bg: @linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 55%, #EEF5FF 100%);
+    out property <color> glow-a: #96C8FF52;
+    out property <color> glow-b: #AAD2FF42;
+
+    // Text
+    out property <color> text: #1B2230;
+    out property <color> text-muted: #566174;
+    out property <color> on-accent: #FFFFFF;
+
+    // Brand & semantic colors (Blue = Keep/Primary, Red = Remove/Delete)
+    out property <color> accent: #1F5FBF;
+    out property <color> accent-hover: #1A52A6;
+    out property <color> accent-pressed: #15448C;
+    out property <color> accent-soft: #1F5FBF1F;
+    out property <color> danger: #C2352B;
+    out property <color> danger-hover: #AD2D24;
+    out property <color> danger-pressed: #94251D;
+    out property <color> danger-soft: #C2352B14;
+    out property <color> danger-border: #C2352B4D;
+
+    // Glass surfaces
+    out property <color> glass-header: #FFFFFF73;
+    out property <color> glass-sidebar: #FFFFFF66;
+    out property <color> glass-bar: #FFFFFF8C;
+    out property <color> glass-input: #FFFFFFA6;
+    out property <color> glass-modal: #FFFFFFF7;
+    out property <color> row-selected: #FFFFFFD9;
+    out property <color> row-hover: #FFFFFF99;
+    out property <color> segment-active: #FFFFFF;
+    out property <color> backdrop-scrim: #1B223038;
+    out property <color> badge-track: #1B223012;
+
+    // Lines
+    out property <color> hairline: #1F5FBF1F;
+    out property <color> border: #1B22302E;
+    out property <color> border-soft: #1B22301F;
+
+    // Media & shadows
+    out property <color> preview-bg: #05070A;
+    out property <color> preview-scrim: #05070ACC;
+    out property <color> shadow-card: #1B223038;
+    out property <color> shadow-bar: #1B22301F;
+
+    // Window controls
+    out property <color> win-hover: #80808033;
+    out property <color> win-pressed: #8080804D;
+    out property <color> win-close-hover: #C42B1C;
+    out property <color> win-close-pressed: #A82315;
+
+    // Typography
+    out property <string> font-ui: "Inter";
+    out property <string> font-title: "Space Grotesk";
+    out property <length> fs-ui: 13px;
+    out property <length> fs-small: 12px;
+    out property <length> fs-label: 11px;
+    out property <length> fs-title: 18px;
+    out property <length> ls-label: 0.9px;
+
+    // Layout & component dimensions
+    out property <length> titlebar-h: 48px;
+    out property <length> window-btn-w: 46px;
+    out property <length> sidebar-w: 292px;
+    out property <length> btn-h: 32px;
+    out property <length> btn-h-lg: 36px;
+    out property <length> radius-btn: 10px;
+    out property <length> radius-seg: 8px;
+    out property <length> radius-card: 18px;
+    out property <length> radius-thumb: 8px;
+    out property <length> radius-thumb-lg: 10px;
+    out property <length> radius-chip: 20px;
+    out property <length> pad-sidebar: 16px;
+    out property <length> pad-main-h: 24px;
+    out property <length> pad-main-top: 16px;
+    out property <length> pad-main-bottom: 20px;
+    out property <length> gap: 12px;
+    out property <length> gap-sm: 8px;
+    out property <length> gap-xs: 4px;
+    out property <length> gap-preview: 16px;
+    out property <length> list-thumb-w: 52px;
+    out property <length> list-thumb-h: 40px;
+    out property <length> copy-thumb-w: 128px;
+    out property <length> copy-thumb-h: 72px;
+    out property <length> preview-border: 2px;
+    out property <length> badge-size: 20px;
+}

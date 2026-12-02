@@ -1,0 +1,178 @@
+import { Theme } from "../theme.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+import { GlassBarSurface, HairlineDivider } from "./common.slint";
+
+component AutoSelectMenuRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: Theme.btn-h;
+    border-radius: Theme.radius-seg;
+    background: touch.has-hover ? Theme.row-selected : transparent;
+
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-ui;
+        font-weight: 500;
+        color: root.danger ? Theme.danger : Theme.text;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component BottomActionBar inherits Rectangle {
+    in property <int> active-group-id: -1;
+    in property <int> selected-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
+    in-out property <bool> menu-open: false;
+
+    callback apply-auto-select(int);
+    callback group-deselect(int);
+    callback dismiss-group(int);
+    callback request-group-recycle();
+
+    height: 56px;
+    vertical-stretch: 0;
+    background: transparent;
+    clip: false;
+
+    GlassBarSurface {
+        width: 100%;
+        height: 100%;
+
+        HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 12px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: Theme.gap;
+
+            // Left: Selection count & freed size
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+
+                Text {
+                    text: root.selected-count + " selected to remove";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: "frees " + root.reclaimable-label;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Right: Auto-select, Ignore group, Move to Recycle
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: Theme.gap-sm;
+
+                auto-btn := AppButton {
+                    label: "Auto-select ▾";
+                    variant: ButtonVariant.Secondary;
+                    clicked => { root.menu-open = !root.menu-open; }
+                }
+
+                AppButton {
+                    label: "Ignore group";
+                    variant: ButtonVariant.Secondary;
+                    enabled: root.active-group-id >= 0;
+                    clicked => {
+                        root.menu-open = false;
+                        root.dismiss-group(root.active-group-id);
+                    }
+                }
+
+                AppButton {
+                    label: "Move to Recycle";
+                    variant: ButtonVariant.Danger;
+                    enabled: root.selected-count > 0;
+                    clicked => {
+                        root.menu-open = false;
+                        root.request-group-recycle();
+                    }
+                }
+            }
+        }
+    }
+
+    if root.menu-open : Rectangle {
+        x: auto-btn.x;
+        y: -self.height - 8px;
+        width: 204px;
+        height: 212px;
+        border-radius: Theme.radius-btn;
+        border-width: 1px;
+        border-color: Theme.border-soft;
+        background: Theme.glass-modal;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.shadow-card;
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+
+            AutoSelectMenuRow {
+                label: "Keep Best Quality";
+                clicked => {
+                    root.menu-open = false;
+                    root.apply-auto-select(0);
+                }
+            }
+            AutoSelectMenuRow {
+                label: "Keep Oldest";
+                clicked => {
+                    root.menu-open = false;
+                    root.apply-auto-select(1);
+                }
+            }
+            AutoSelectMenuRow {
+                label: "Keep Newest";
+                clicked => {
+                    root.menu-open = false;
+                    root.apply-auto-select(2);
+                }
+            }
+            AutoSelectMenuRow {
+                label: "Keep Largest File";
+                clicked => {
+                    root.menu-open = false;
+                    root.apply-auto-select(3);
+                }
+            }
+            HairlineDivider {}
+            AutoSelectMenuRow {
+                label: "Deselect Group";
+                clicked => {
+                    root.menu-open = false;
+                    root.group-deselect(root.active-group-id);
+                }
+            }
+            AutoSelectMenuRow {
+                label: "Deselect All Groups";
+                danger: true;
+                clicked => {
+                    root.menu-open = false;
+                    root.apply-auto-select(4);
+                }
+            }
+        }
+    }
+}

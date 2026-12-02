@@ -1,43 +1,16 @@
-import { Theme } from "../theme/tokens.slint";
-import { AppButton, ButtonVariant, SidebarToggleButton } from "./button.slint";
-import { EmptyStateBox, SurfaceCard } from "./common.slint";
-import { CopiesFilmstripBar } from "./filmstrip_bar.slint";
-import { GroupMemberItem } from "./group_row.slint";
-import { ChevronLeftIcon, ChevronRightIcon, MaximizeViewIcon } from "./icons.slint";
-import { ComparisonMetadata, InlineCompareDetails } from "./inline_details.slint";
+import { Theme } from "../theme.slint";
+import { BottomActionBar } from "./action_bar.slint";
+import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
+import { EmptyStateBox } from "./common.slint";
+import { CopiesStrip } from "./copies_strip.slint";
+import { ComparisonMetadata, GroupMemberItem } from "./group_row.slint";
+import {
+    ChevronLeftIcon,
+    ChevronRightIcon,
+    MaximizeViewIcon,
+    SidebarLeftIcon,
+} from "./icons.slint";
 import { OverlayWipeView } from "./overlay_wipe.slint";
-
-component FrameActionChip inherits Rectangle {
-    in property <string> label;
-    in property <bool> accent: false;
-    callback clicked();
-
-    height: 22px;
-    horizontal-stretch: 0;
-    border-radius: Theme.radius-sm;
-    border-width: 1px;
-    border-color: touch.has-hover ? Theme.border-strong : Theme.border-hairline;
-    background: touch.has-hover ? Theme.bg-subtle : Theme.bg-surface;
-
-    HorizontalLayout {
-        padding-left: 7px;
-        padding-right: 7px;
-        alignment: center;
-        Text {
-            text: root.label;
-            font-size: 11px;
-            font-weight: 600;
-            color: (touch.has-hover || root.accent) ? Theme.accent-primary : Theme.text-secondary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
 
 component StageModeTab inherits Rectangle {
     in property <string> label;
@@ -45,22 +18,23 @@ component StageModeTab inherits Rectangle {
     callback clicked();
 
     horizontal-stretch: 1;
-    height: 28px;
-    border-radius: Theme.radius-sm;
+    height: Theme.btn-h;
+    border-radius: Theme.radius-seg;
     background: root.active
-        ? Theme.bg-surface-solid
-        : (touch.has-hover ? Theme.bg-hover : transparent);
-    drop-shadow-blur: root.active ? 4px : 0px;
-    drop-shadow-offset-y: root.active ? 1px : 0px;
-    drop-shadow-color: root.active ? Theme.shadow-elevated : transparent;
+        ? Theme.segment-active
+        : (touch.has-hover ? Theme.row-hover : transparent);
+    drop-shadow-blur: root.active ? 8px : 0px;
+    drop-shadow-offset-y: root.active ? 2px : 0px;
+    drop-shadow-color: root.active ? Theme.shadow-bar : transparent;
 
     animate background { duration: 100ms; easing: ease-out; }
 
     Text {
         text: root.label;
-        font-size: 12px;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-ui;
         font-weight: root.active ? 600 : 500;
-        color: root.active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
+        color: root.active ? Theme.text : Theme.text-muted;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -71,127 +45,32 @@ component StageModeTab inherits Rectangle {
     }
 }
 
-component NavStepButton inherits Rectangle {
-    in property <string> label;
-    in property <bool> enabled: true;
-    in property <bool> icon-right: false;
-    callback clicked();
-
-    horizontal-stretch: 0;
-    vertical-stretch: 0;
-    height: 30px;
-    border-radius: Theme.radius-md;
-    border-width: 1px;
-    border-color: !root.enabled
-        ? Theme.border-hairline
-        : (touch.has-hover ? Theme.border-strong : Theme.border-hairline);
-    background: !root.enabled
-        ? Theme.bg-subtle
-        : (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface));
-
-    animate background, border-color { duration: 100ms; easing: ease-out; }
-
-    HorizontalLayout {
-        padding-left: 9px;
-        padding-right: 9px;
-        spacing: 4px;
-        alignment: center;
-
-        if !root.icon-right : VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-            ChevronLeftIcon {
-                icon-color: root.enabled ? Theme.text-primary : Theme.text-muted;
-            }
-        }
-
-        Text {
-            text: root.label;
-            font-size: 12px;
-            font-weight: 600;
-            color: root.enabled ? Theme.text-primary : Theme.text-muted;
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-        }
-
-        if root.icon-right : VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-            ChevronRightIcon {
-                icon-color: root.enabled ? Theme.text-primary : Theme.text-muted;
-            }
-        }
-    }
-
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: root.enabled ? pointer : default;
-        clicked => { root.clicked(); }
-    }
-}
-
-component GalleryFrame inherits VerticalLayout {
+component ComparePreviewColumn inherits VerticalLayout {
     in property <string> role-label;
-    in property <string> file-name;
-    in property <string> resolution-label;
     in property <color> role-color;
+    in property <string> file-name;
+    in property <string> meta-line;
+    in property <string> action-label;
+    in property <bool> action-enabled: true;
     in property <image> preview;
+    callback card-action();
     callback open-large();
-    callback open-file();
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
-    spacing: Theme.space-xs;
+    spacing: 10px;
 
-    HorizontalLayout {
-        height: 22px;
-        vertical-stretch: 0;
-        spacing: 6px;
-
-        Text {
-            text: root.role-label;
-            font-size: 12px;
-            font-weight: 700;
-            color: root.role-color;
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-        }
-
-        Text {
-            text: root.file-name;
-            font-size: 12px;
-            font-weight: 600;
-            color: Theme.text-primary;
-            overflow: elide;
-            horizontal-stretch: 1;
-            vertical-alignment: center;
-        }
-
-        Text {
-            text: root.resolution-label;
-            font-size: 12px;
-            color: Theme.text-muted;
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-        }
-
-        FrameActionChip {
-            label: "Zoom";
-            accent: true;
-            clicked => { root.open-large(); }
-        }
-
-        FrameActionChip {
-            label: "App";
-            clicked => { root.open-file(); }
-        }
-    }
-
-    Rectangle {
+    // 16:9 / Studio Preview Card on preview-bg
+    preview-card := Rectangle {
         vertical-stretch: 1;
-        border-radius: Theme.radius-lg;
-        background: Theme.bg-subtle;
+        border-radius: Theme.radius-card;
+        border-width: Theme.preview-border;
+        border-color: root.role-color;
+        background: Theme.preview-bg;
         clip: true;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.shadow-card;
 
         Image {
             source: root.preview;
@@ -200,17 +79,87 @@ component GalleryFrame inherits VerticalLayout {
             image-fit: contain;
         }
 
-        TouchArea {
+        card-touch := TouchArea {
             mouse-cursor: pointer;
             double-clicked => { root.open-large(); }
         }
 
         if root.preview.width == 0 : Text {
             text: "Loading preview...";
-            font-size: 12px;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-small;
             color: Theme.text-muted;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+
+        if card-touch.has-hover || expand-btn.hovered : expand-btn := AppIconButton {
+            x: parent.width - self.width - 10px;
+            y: 10px;
+            accessible-text: "Open large view with zoom";
+            clicked => { root.open-large(); }
+
+            MaximizeViewIcon {
+                icon-color: Theme.text;
+            }
+        }
+    }
+
+    // Metadata + Single Crisp Outlined Action below Card
+    HorizontalLayout {
+        height: 40px;
+        vertical-stretch: 0;
+        spacing: Theme.gap;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+
+            HorizontalLayout {
+                spacing: Theme.gap-sm;
+
+                Text {
+                    text: root.role-label;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-label;
+                    font-weight: 600;
+                    letter-spacing: Theme.ls-label;
+                    color: root.role-color;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.file-name;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: root.meta-line;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            AppButton {
+                label: root.action-label;
+                variant: ButtonVariant.Secondary;
+                enabled: root.action-enabled;
+                clicked => { root.card-action(); }
+            }
         }
     }
 }
@@ -221,6 +170,7 @@ export component StudioStagePane inherits VerticalLayout {
     in property <int> total-group-count: 0;
     in property <int> active-group-id: -1;
     in property <int> active-group-selected-count: 0;
+    in property <string> active-group-reclaimable-label: "0.0 MB";
     in property <string> group-title: "";
     in property <image> keep-preview;
     in property <image> candidate-preview;
@@ -235,240 +185,237 @@ export component StudioStagePane inherits VerticalLayout {
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
     callback delete-single-member(int, int, string);
-    callback group-select-action(int, bool);
+    callback group-deselect(int);
+    callback apply-auto-select(int);
     callback keep-only-member(int, int);
     callback reveal-in-explorer(int, int);
     callback dismiss-group(int);
-    callback open-image-file(int, int);
+    callback request-group-recycle();
     callback open-large-view(bool);
 
     horizontal-stretch: 1;
-    spacing: Theme.space-md;
+    padding-left: Theme.pad-main-h;
+    padding-right: Theme.pad-main-h;
+    padding-top: Theme.pad-main-top;
+    padding-bottom: Theme.pad-main-bottom;
+    spacing: Theme.gap;
 
-    // Clean Borderless Gallery Stage + Inline Details inside Single SurfaceCard
-    SurfaceCard {
+    if !root.has-selection : VerticalLayout {
         vertical-stretch: 1;
-        clip: true;
+        spacing: Theme.gap;
 
-        if !root.has-selection : VerticalLayout {
-            padding: Theme.space-lg;
-            spacing: Theme.space-md;
+        HorizontalLayout {
+            height: 38px;
+            vertical-stretch: 0;
+            alignment: start;
 
-            HorizontalLayout {
-                height: 34px;
-                vertical-stretch: 0;
-                alignment: start;
-
-                SidebarToggleButton {
-                    label: "Groups";
-                    sidebar-open: root.show-groups-sidebar;
+            VerticalLayout {
+                alignment: center;
+                AppIconButton {
+                    accessible-text: root.show-groups-sidebar ? "Hide groups sidebar" : "Show groups sidebar";
+                    active: !root.show-groups-sidebar;
                     clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
+                    SidebarLeftIcon {
+                        icon-color: root.show-groups-sidebar ? Theme.text : Theme.accent;
+                    }
                 }
-            }
-
-            EmptyStateBox {
-                vertical-stretch: 1;
-                corner-radius: Theme.radius-lg;
-                message: "Select a duplicate or similar group from the queue to inspect";
             }
         }
 
-        if root.has-selection : VerticalLayout {
-            padding-left: Theme.space-lg;
-            padding-right: Theme.space-lg;
-            padding-top: Theme.space-md;
-            padding-bottom: Theme.space-md;
-            spacing: 10px;
-
-            HorizontalLayout {
-                height: 34px;
-                vertical-stretch: 0;
-                spacing: Theme.space-md;
-
-                // Left Cluster: Groups Toggle + Prev/Next Nav + Title + Match %
-                HorizontalLayout {
-                    horizontal-stretch: 1;
-                    spacing: Theme.space-sm;
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        SidebarToggleButton {
-                            label: "Groups";
-                            sidebar-open: root.show-groups-sidebar;
-                            clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
-                        }
-                    }
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        HorizontalLayout {
-                            spacing: 4px;
-
-                            NavStepButton {
-                                label: "Prev";
-                                enabled: root.active-group-index > 0;
-                                clicked => { root.navigate-group(-1); }
-                            }
-
-                            Text {
-                                text: (root.active-group-index + 1) + " / " + root.total-group-count;
-                                font-size: 12px;
-                                font-weight: 600;
-                                color: Theme.text-muted;
-                                width: 48px;
-                                horizontal-stretch: 0;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-
-                            NavStepButton {
-                                label: "Next";
-                                icon-right: true;
-                                enabled: root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count;
-                                clicked => { root.navigate-group(1); }
-                            }
-                        }
-                    }
-
-                    Text {
-                        text: root.group-title;
-                        font-size: 15px;
-                        font-weight: 700;
-                        color: Theme.text-primary;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                    }
-
-                    Text {
-                        text: root.meta.cand_similarity;
-                        font-size: 12px;
-                        font-weight: 700;
-                        color: Theme.accent-primary;
-                        horizontal-stretch: 0;
-                        vertical-alignment: center;
-                    }
-                }
-
-                // Right Cluster: Ignore Group + Large View + Split/Overlay
-                HorizontalLayout {
-                    horizontal-stretch: 0;
-                    spacing: Theme.space-sm;
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        AppButton {
-                            label: "Ignore";
-                            compact: true;
-                            variant: ButtonVariant.Subtle;
-                            clicked => { root.dismiss-group(root.active-group-id); }
-                        }
-                    }
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        AppButton {
-                            label: "Large";
-                            compact: true;
-                            has-icon: true;
-                            variant: ButtonVariant.Secondary;
-                            clicked => { root.open-large-view(true); }
-                            MaximizeViewIcon {
-                                width: 12px;
-                                height: 12px;
-                                icon-color: Theme.accent-primary;
-                            }
-                        }
-                    }
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-
-                        Rectangle {
-                            height: 34px;
-                            width: 152px;
-                            border-radius: Theme.radius-md;
-                            background: Theme.bg-track;
-
-                            HorizontalLayout {
-                                padding: 3px;
-                                spacing: 3px;
-
-                                StageModeTab {
-                                    label: "Split";
-                                    active: !root.overlay-mode;
-                                    clicked => { root.overlay-mode = false; }
-                                }
-                                StageModeTab {
-                                    label: "Overlay";
-                                    active: root.overlay-mode;
-                                    clicked => { root.overlay-mode = true; }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if !root.overlay-mode : HorizontalLayout {
-                vertical-stretch: 1;
-                spacing: Theme.space-lg;
-
-                GalleryFrame {
-                    role-label: "Keep";
-                    file-name: root.meta.keep_name;
-                    resolution-label: root.meta.keep_resolution;
-                    role-color: Theme.status-safe;
-                    preview: root.keep-preview;
-                    open-large => { root.open-large-view(false); }
-                    open-file => { root.open-image-file(root.active-group-id, root.meta.keep_entry_id); }
-                }
-
-                GalleryFrame {
-                    role-label: "Compare";
-                    file-name: root.meta.cand_name;
-                    resolution-label: root.meta.cand_resolution;
-                    role-color: Theme.status-danger;
-                    preview: root.candidate-preview;
-                    open-large => { root.open-large-view(true); }
-                    open-file => { root.open-image-file(root.active-group-id, root.meta.cand_entry_id); }
-                }
-            }
-
-            if root.overlay-mode : OverlayWipeView {
-                keep-preview: root.keep-preview;
-                candidate-preview: root.candidate-preview;
-                keep-name: root.meta.keep_name;
-                cand-name: root.meta.cand_name;
-                wipe-percent <=> root.wipe-percent;
-            }
-
-            // Inline Metadata Diff & Actions inside Preview Panel
-            InlineCompareDetails {
-                active-group-id: root.active-group-id;
-                meta: root.meta;
-                keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
-                reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
-                request-single-recycle(gid, eid, fname) => {
-                    root.delete-single-member(gid, eid, fname);
-                }
-            }
+        EmptyStateBox {
+            vertical-stretch: 1;
+            message: "Select a duplicate or similar group from the sidebar to inspect";
         }
     }
 
-    if root.has-selection : CopiesFilmstripBar {
-        active-group-id: root.active-group-id;
-        active-group-selected-count: root.active-group-selected-count;
-        active-group-members: root.active-group-members;
-        focused-entry-id <=> root.focused-entry-id;
-        select-candidate(eid) => { root.select-candidate(eid); }
-        toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
-        delete-single-member(gid, eid, fname) => { root.delete-single-member(gid, eid, fname); }
-        group-select-action(gid, sel) => { root.group-select-action(gid, sel); }
+    if root.has-selection : VerticalLayout {
+        vertical-stretch: 1;
+        spacing: Theme.gap;
+
+        // Top Stage Header: Toggle + < 1 of 74 > + Title + Match Chip | Split/Overlay
+        HorizontalLayout {
+            height: 38px;
+            vertical-stretch: 0;
+            spacing: Theme.gap;
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    AppIconButton {
+                        accessible-text: root.show-groups-sidebar ? "Hide groups sidebar" : "Show groups sidebar";
+                        active: !root.show-groups-sidebar;
+                        clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
+                        SidebarLeftIcon {
+                            icon-color: root.show-groups-sidebar ? Theme.text : Theme.accent;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    AppIconButton {
+                        accessible-text: "Previous group";
+                        enabled: root.active-group-index > 0;
+                        clicked => { root.navigate-group(-1); }
+                        ChevronLeftIcon {
+                            icon-color: root.active-group-index > 0 ? Theme.text : Theme.text-muted;
+                        }
+                    }
+                }
+
+                Text {
+                    text: (root.active-group-index + 1) + " of " + root.total-group-count;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    font-weight: 500;
+                    color: Theme.text-muted;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    AppIconButton {
+                        accessible-text: "Next group";
+                        enabled: root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count;
+                        clicked => { root.navigate-group(1); }
+                        ChevronRightIcon {
+                            icon-color: (root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count)
+                                ? Theme.text
+                                : Theme.text-muted;
+                        }
+                    }
+                }
+
+                Text {
+                    text: root.group-title;
+                    font-family: Theme.font-title;
+                    font-size: Theme.fs-title;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+
+                // Match % Chip
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    Rectangle {
+                        height: 26px;
+                        width: chip-txt.preferred-width + 20px;
+                        border-radius: Theme.radius-chip;
+                        background: Theme.accent-soft;
+
+                        chip-txt := Text {
+                            text: root.meta.cand_similarity;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            font-weight: 600;
+                            color: Theme.accent;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Right: Split | Overlay Segmented Control
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 146px;
+                    height: 38px;
+                    border-radius: Theme.radius-btn;
+                    border-width: 1px;
+                    border-color: Theme.border-soft;
+                    background: Theme.glass-bar;
+
+                    HorizontalLayout {
+                        padding: 3px;
+                        spacing: 3px;
+
+                        StageModeTab {
+                            label: "Split";
+                            active: !root.overlay-mode;
+                            clicked => { root.overlay-mode = false; }
+                        }
+                        StageModeTab {
+                            label: "Overlay";
+                            active: root.overlay-mode;
+                            clicked => { root.overlay-mode = true; }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Side-by-Side Comparison View
+        if !root.overlay-mode : HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.gap-preview;
+
+            ComparePreviewColumn {
+                role-label: "KEEP";
+                role-color: Theme.accent;
+                file-name: root.meta.keep_name;
+                meta-line: root.meta.keep_resolution + " · " + root.meta.keep_size + " · " + root.meta.keep_dir;
+                action-label: "Open folder";
+                action-enabled: root.meta.keep_entry_id >= 0;
+                preview: root.keep-preview;
+                card-action => { root.reveal-in-explorer(root.active-group-id, root.meta.keep_entry_id); }
+                open-large => { root.open-large-view(false); }
+            }
+
+            ComparePreviewColumn {
+                role-label: "REMOVE";
+                role-color: Theme.danger;
+                file-name: root.meta.cand_name;
+                meta-line: root.meta.cand_resolution + " · " + root.meta.cand_size + " · " + root.meta.cand_dir;
+                action-label: "Keep this instead";
+                action-enabled: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
+                preview: root.candidate-preview;
+                card-action => { root.keep-only-member(root.active-group-id, root.meta.cand_entry_id); }
+                open-large => { root.open-large-view(true); }
+            }
+        }
+
+        // Overlay Wipe View
+        if root.overlay-mode : OverlayWipeView {
+            keep-preview: root.keep-preview;
+            candidate-preview: root.candidate-preview;
+            keep-name: root.meta.keep_name;
+            cand-name: root.meta.cand_name;
+            wipe-percent <=> root.wipe-percent;
+        }
+
+        // Copies Filmstrip Row
+        CopiesStrip {
+            members: root.active-group-members;
+            focused-entry-id <=> root.focused-entry-id;
+            select-candidate(eid) => { root.select-candidate(eid); }
+            toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+            delete-single-member(gid, eid, fname) => { root.delete-single-member(gid, eid, fname); }
+        }
+
+        // Bottom Floating Glass Action Bar
+        BottomActionBar {
+            active-group-id: root.active-group-id;
+            selected-count: root.active-group-selected-count;
+            reclaimable-label: root.active-group-reclaimable-label;
+            apply-auto-select(rule) => { root.apply-auto-select(rule); }
+            group-deselect(gid) => { root.group-deselect(gid); }
+            dismiss-group(gid) => { root.dismiss-group(gid); }
+            request-group-recycle => { root.request-group-recycle(); }
+        }
     }
 }

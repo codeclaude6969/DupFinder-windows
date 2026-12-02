@@ -1,7 +1,7 @@
-import { Theme } from "../theme/tokens.slint";
+import { Theme } from "../theme.slint";
 import { AppButton, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
-import { AlertBanner, AlertTone, HairlineDivider, SectionHeading, SurfaceCard } from "./common.slint";
+import { AlertBanner, AlertTone, GlassModalSurface, HairlineDivider, SectionHeading } from "./common.slint";
 
 export component RecycleConfirmDialog inherits Rectangle {
     in property <bool> visible-dialog: false;
@@ -18,12 +18,11 @@ export component RecycleConfirmDialog inherits Rectangle {
     if root.visible-dialog : Rectangle {
         width: 100%;
         height: 100%;
-        background: #0F172A38;
+        background: Theme.backdrop-scrim;
 
         TouchArea {}
 
-        SurfaceCard {
-            background: Theme.bg-surface-solid;
+        GlassModalSurface {
             width: 480px;
             height: 236px + (root.has-last-copy-warning ? 84px : 0px) + (root.non-recyclable-count > 0 ? 84px : 0px);
             x: (parent.width - self.width) / 2;
@@ -32,25 +31,27 @@ export component RecycleConfirmDialog inherits Rectangle {
 
             VerticalLayout {
                 VerticalLayout {
-                    padding: Theme.space-xl;
-                    spacing: Theme.space-md;
+                    padding: Theme.pad-main-h;
+                    spacing: Theme.gap;
                     vertical-stretch: 1;
 
                     SectionHeading {
                         text: "Move to Recycle Bin?";
-                        font-size: 16px;
-                        font-weight: 700;
+                        font-family: Theme.font-title;
+                        font-size: Theme.fs-title;
+                        font-weight: 600;
                     }
 
                     Text {
                         text: root.selected-count + " file(s) (" + root.reclaimable-label + ") will be moved to the Windows Recycle Bin.";
-                        font-size: Theme.font-body;
-                        color: Theme.text-secondary;
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-ui;
+                        color: Theme.text-muted;
                         wrap: word-wrap;
                     }
 
                     if root.non-recyclable-count > 0 : AlertBanner {
-                        tone: AlertTone.Warning;
+                        tone: AlertTone.Info;
                         message: root.non-recyclable-count + " file(s) cannot use the Recycle Bin.";
                         AppCheckBox {
                             label: "Skip non-recyclable files";
@@ -68,9 +69,7 @@ export component RecycleConfirmDialog inherits Rectangle {
                         }
                     }
 
-                    Rectangle {
-                        vertical-stretch: 1;
-                    }
+                    Rectangle { vertical-stretch: 1; }
                 }
 
                 HairlineDivider {}
@@ -78,13 +77,13 @@ export component RecycleConfirmDialog inherits Rectangle {
                 Rectangle {
                     height: 60px;
                     vertical-stretch: 0;
-                    background: Theme.bg-subtle;
+                    background: Theme.glass-sidebar;
 
                     HorizontalLayout {
-                        padding-left: Theme.space-xl;
-                        padding-right: Theme.space-xl;
+                        padding-left: Theme.pad-main-h;
+                        padding-right: Theme.pad-main-h;
                         alignment: end;
-                        spacing: Theme.space-sm;
+                        spacing: Theme.gap-sm;
 
                         VerticalLayout {
                             horizontal-stretch: 0;
@@ -100,7 +99,7 @@ export component RecycleConfirmDialog inherits Rectangle {
                             horizontal-stretch: 0;
                             alignment: center;
                             AppButton {
-                                label: "Move to Bin";
+                                label: "Move to Recycle";
                                 variant: ButtonVariant.Danger;
                                 enabled: (!root.has-last-copy-warning || root.override-confirmed)
                                     && (root.non-recyclable-count == 0 || root.skip-non-recyclable);
@@ -126,12 +125,11 @@ export component SingleFileRecycleDialog inherits Rectangle {
     if root.visible-dialog : Rectangle {
         width: 100%;
         height: 100%;
-        background: #0F172A38;
+        background: Theme.backdrop-scrim;
 
         TouchArea {}
 
-        SurfaceCard {
-            background: Theme.bg-surface-solid;
+        GlassModalSurface {
             width: 440px;
             height: 204px;
             x: (parent.width - self.width) / 2;
@@ -140,20 +138,22 @@ export component SingleFileRecycleDialog inherits Rectangle {
 
             VerticalLayout {
                 VerticalLayout {
-                    padding: Theme.space-xl;
-                    spacing: Theme.space-md;
+                    padding: Theme.pad-main-h;
+                    spacing: Theme.gap;
                     vertical-stretch: 1;
 
                     SectionHeading {
-                        text: "Delete Single Image?";
-                        font-size: 16px;
-                        font-weight: 700;
+                        text: "Move to Recycle Bin?";
+                        font-family: Theme.font-title;
+                        font-size: Theme.fs-title;
+                        font-weight: 600;
                     }
 
                     Text {
-                        text: "\"" + root.file-name + "\" will be safely moved to the Windows Recycle Bin.";
-                        font-size: Theme.font-body;
-                        color: Theme.text-secondary;
+                        text: "\"" + root.file-name + "\" will be moved to the Windows Recycle Bin.";
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-ui;
+                        color: Theme.text-muted;
                         wrap: word-wrap;
                     }
 
@@ -165,13 +165,13 @@ export component SingleFileRecycleDialog inherits Rectangle {
                 Rectangle {
                     height: 60px;
                     vertical-stretch: 0;
-                    background: Theme.bg-subtle;
+                    background: Theme.glass-sidebar;
 
                     HorizontalLayout {
-                        padding-left: Theme.space-xl;
-                        padding-right: Theme.space-xl;
+                        padding-left: Theme.pad-main-h;
+                        padding-right: Theme.pad-main-h;
                         alignment: end;
-                        spacing: Theme.space-sm;
+                        spacing: Theme.gap-sm;
 
                         VerticalLayout {
                             horizontal-stretch: 0;
@@ -187,7 +187,7 @@ export component SingleFileRecycleDialog inherits Rectangle {
                             horizontal-stretch: 0;
                             alignment: center;
                             AppButton {
-                                label: "Move to Bin";
+                                label: "Move to Recycle";
                                 variant: ButtonVariant.Danger;
                                 clicked => { root.confirm(); }
                             }

@@ -75,7 +75,9 @@ pub fn parse_jpeg_fast_info(data: &[u8]) -> Option<JpegFastInfo> {
 
         if marker == 0xE1 && payload.len() >= 14 && &payload[..6] == b"Exif\0\0" {
             let (orient, thumb) = parse_tiff_exif(&payload[6..]);
-            orientation = orient;
+            if orientation == 1 && orient != 1 {
+                orientation = orient;
+            }
             if exif_thumbnail.is_none() {
                 exif_thumbnail = thumb;
             }

@@ -1,6 +1,6 @@
 use crate::domain::ImageEntry;
 use crate::hashing::perceptual::{
-    aspect_ratio_compatible, combined_similarity_percent, mirrored_horizontal_hashes,
+    aspect_ratio_compatible, combined_similarity_percent, mirrored_horizontal_similarity_percent,
 };
 use crate::hashing::vision_ai::{
     flipped_horizontal_descriptor, vision_component_scores, vision_similarity_ratio,
@@ -46,10 +46,12 @@ pub fn score_hybrid_pair(
         // Guard flat/uniform images whose perceptual hashes collapse to 0x0.
         if let (true, Some(va), Some(vb)) = (both_zero_hashes, anchor.vision, cand.vision) {
             let s = vision_component_scores(&va, &vb);
-            let palette_diff = va.color_palette != vb.color_palette && s.palette_sim < 0.70;
-            if s.chroma_sim < 0.70 || palette_diff {
-                return None;
-            }
+            let color_score = (0.50 * s.chroma_sim + 0.50 * s.palette_sim) * 100.0;
+            let flat_pct = color_score.round().clamp(1.0, 100.0) as u8;
+            return (flat_pct >= threshold_pct).then_some(HybridMatch {
+                similarity_pct: flat_pct,
+                hamming_distance: avg_dist,
+            });
         }
         return (percep_sim >= threshold_pct).then_some(HybridMatch {
             similarity_pct: percep_sim,
@@ -72,8 +74,8 @@ pub fn score_hybrid_pair(
         if threshold_pct <= 94 && direct_scores.palette_sim >= 0.78 {
             let vb_flip = flipped_horizontal_descriptor(&vb);
             let flip_ai = vision_similarity_ratio(&va, &vb_flip);
-            let (md, mv, mp) = mirrored_horizontal_hashes(d_b, v_b, p_b);
-            let (flip_p, flip_d) = combined_similarity_percent(d_a, v_a, p_a, md, mv, mp);
+            let (flip_p, flip_d) =
+                mirrored_horizontal_similarity_percent(d_a, v_a, p_a, d_b, v_b, p_b);
             let direct_total = 0.55 * (direct_ai * 100.0) + 0.45 * (percep_sim as f32);
             let flip_total = 0.55 * (flip_ai * 100.0) + 0.45 * (flip_p as f32);
             if flip_total > direct_total + 4.0 && flip_ai + 0.01 >= direct_ai {
@@ -111,8 +113,13 @@ pub fn score_hybrid_pair(
         + 0.18 * (0.55 * best_scores.chroma_sim + 0.45 * best_scores.palette_sim) * 100.0)
         .max(0.55 * (best_ai * 100.0) + 0.45 * (eff_percep as f32));
 
-    // Structural mismatch guard prevents unrelated neutral-background scenes from false matches
-    if threshold_pct >= 75 && best_scores.edge_sim < 0.28 && eff_percep < 68 {
+    // Structural coherence guard prevents unrelated scenes with similar sky/palette from
+    // clearing high thresholds solely via non-negative HOG edge baseline.
+    if threshold_pct >= 75
+        && ((best_scores.edge_sim < 0.28 && eff_percep < 68)
+            || (eff_percep < 64 && best_scores.luma_sim < 0.85)
+            || eff_percep < 56)
+    {
         hybrid_pct *= 0.72;
     }
 
@@ -234,6 +241,19 @@ mod tests {
         let e_blue = entry_from_sig(6, p_blue);
         assert!(score_hybrid_pair(&e_red, &e_blue, 50, true).is_none());
         assert!(score_hybrid_pair(&e_red, &e_blue, 80, false).is_none());
+
+        let p_w1 = tmp.join("w1.png");
+        let p_w2 = tmp.join("w2.png");
+        RgbImage::from_pixel(64, 64, Rgb([250, 250, 250]))
+            .save(&p_w1)
+            .unwrap();
+        RgbImage::from_pixel(64, 64, Rgb([250, 250, 250]))
+            .save(&p_w2)
+            .unwrap();
+        let e_w1 = entry_from_sig(7, p_w1);
+        let e_w2 = entry_from_sig(8, p_w2);
+        assert!(score_hybrid_pair(&e_w1, &e_w2, 95, true).is_some());
+        assert!(score_hybrid_pair(&e_w1, &e_w2, 95, false).is_some());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

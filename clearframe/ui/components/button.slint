@@ -1,11 +1,9 @@
-import { Theme } from "../theme/tokens.slint";
-import { SidebarLeftIcon, SidebarRightIcon } from "./icons.slint";
+import { Theme } from "../theme.slint";
 
 export enum ButtonVariant {
     Primary,
     Secondary,
     Subtle,
-    SoftDanger,
     Danger,
 }
 
@@ -13,50 +11,44 @@ export component AppButton inherits Rectangle {
     in property <string> label;
     in property <ButtonVariant> variant: ButtonVariant.Secondary;
     in property <bool> enabled: true;
-    in property <bool> compact: false;
+    in property <bool> titlebar: false;
     in property <bool> has-icon: false;
-    in property <bool> full-width: false;
+    in property <bool> has-trailing-icon: false;
+    out property <bool> hovered: touch.has-hover;
     callback clicked();
 
-    horizontal-stretch: root.full-width ? 1 : 0;
+    horizontal-stretch: 0;
     vertical-stretch: 0;
-    height: root.compact ? Theme.control-height-sm : Theme.control-height;
-    min-width: root.compact ? 56px : 76px;
-    border-radius: Theme.radius-md;
-    border-width: (root.variant == ButtonVariant.Secondary || root.variant == ButtonVariant.SoftDanger || !root.enabled)
-        ? 1px
-        : 0px;
-    border-color: !root.enabled ? Theme.border-hairline
-        : root.variant == ButtonVariant.SoftDanger ? Theme.status-danger-border
-        : root.variant == ButtonVariant.Secondary ? (touch.has-hover ? Theme.border-strong : Theme.border-hairline)
-        : transparent;
+    height: root.titlebar ? Theme.btn-h : Theme.btn-h-lg;
+    min-width: 68px;
+    border-radius: Theme.radius-btn;
+    border-width: root.variant == ButtonVariant.Secondary ? 1px : 0px;
+    border-color: !root.enabled
+        ? Theme.border-soft
+        : (touch.has-hover ? Theme.text-muted : Theme.border);
 
-    background: !root.enabled ? Theme.bg-subtle
+    background: !root.enabled
+        ? Theme.glass-bar
         : root.variant == ButtonVariant.Primary
-            ? (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent-primary))
+            ? (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent))
         : root.variant == ButtonVariant.Danger
-            ? (touch.pressed ? #991B1B : (touch.has-hover ? #B91C1C : Theme.status-danger))
-        : root.variant == ButtonVariant.SoftDanger
-            ? (touch.pressed ? #FECACA : (touch.has-hover ? Theme.status-danger-hover : Theme.status-danger-bg))
+            ? (touch.pressed ? Theme.danger-pressed : (touch.has-hover ? Theme.danger-hover : Theme.danger))
         : root.variant == ButtonVariant.Subtle
-            ? (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-track : transparent))
-        : (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface));
-
-    drop-shadow-blur: (!root.enabled || root.variant == ButtonVariant.Subtle) ? 0px : 2px;
-    drop-shadow-offset-y: (!root.enabled || root.variant == ButtonVariant.Subtle) ? 0px : 1px;
-    drop-shadow-color: !root.enabled ? transparent
-        : root.variant == ButtonVariant.Primary ? Theme.shadow-accent
-        : Theme.shadow-subtle;
+            ? (touch.pressed ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : transparent))
+        : (touch.pressed ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : Theme.glass-input));
 
     animate background, border-color { duration: 110ms; easing: ease-out; }
 
+    accessible-role: button;
+    accessible-label: root.label;
+
     HorizontalLayout {
-        padding-left: root.compact ? 11px : 14px;
-        padding-right: root.compact ? 11px : 14px;
-        spacing: root.has-icon ? 6px : 0px;
+        padding-left: root.titlebar ? 14px : 16px;
+        padding-right: root.titlebar ? 14px : 16px;
+        spacing: (root.has-icon || root.has-trailing-icon) ? 6px : 0px;
         alignment: center;
 
-        VerticalLayout {
+        if root.has-icon : VerticalLayout {
             alignment: center;
             horizontal-stretch: 0;
             @children
@@ -64,17 +56,17 @@ export component AppButton inherits Rectangle {
 
         Text {
             text: root.label;
-            font-size: root.compact ? 12px : Theme.font-body;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-ui;
             font-weight: (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger) ? 600 : 500;
             horizontal-stretch: 0;
             horizontal-alignment: center;
             vertical-alignment: center;
-            color: !root.enabled ? Theme.text-muted
+            color: !root.enabled
+                ? Theme.text-muted
                 : (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger)
-                    ? Theme.text-on-accent
-                : root.variant == ButtonVariant.SoftDanger
-                    ? Theme.status-danger
-                    : Theme.text-primary;
+                    ? Theme.on-accent
+                    : Theme.text;
         }
     }
 
@@ -86,28 +78,33 @@ export component AppButton inherits Rectangle {
 }
 
 export component AppIconButton inherits Rectangle {
+    in property <string> accessible-text;
     in property <bool> enabled: true;
     in property <bool> subtle: false;
+    in property <bool> active: false;
+    in property <int> badge-count: 0;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    width: Theme.control-height;
-    height: Theme.control-height;
-    border-radius: Theme.radius-md;
+    width: Theme.btn-h;
+    height: Theme.btn-h;
+    border-radius: Theme.radius-btn;
     border-width: root.subtle ? 0px : 1px;
-    border-color: touch.has-hover ? Theme.border-strong : Theme.border-hairline;
-    background: !root.enabled ? Theme.bg-subtle
-        : touch.pressed ? Theme.bg-hover
-        : touch.has-hover ? Theme.bg-track
-        : (root.subtle ? transparent : Theme.bg-surface);
-
-    drop-shadow-blur: (root.subtle || !root.enabled) ? 0px : 2px;
-    drop-shadow-offset-y: (root.subtle || !root.enabled) ? 0px : 1px;
-    drop-shadow-color: (root.subtle || !root.enabled) ? transparent : Theme.shadow-subtle;
+    border-color: root.active
+        ? Theme.accent
+        : (!root.enabled ? Theme.border-soft : (touch.has-hover ? Theme.text-muted : Theme.border));
+    background: !root.enabled
+        ? Theme.glass-bar
+        : root.active
+            ? Theme.accent-soft
+        : (touch.pressed ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : (root.subtle ? transparent : Theme.glass-input)));
 
     animate background, border-color { duration: 110ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.accessible-text;
 
     VerticalLayout {
         alignment: center;
@@ -117,71 +114,29 @@ export component AppIconButton inherits Rectangle {
         }
     }
 
+    if root.badge-count > 0 : Rectangle {
+        x: parent.width - self.width + 6px;
+        y: -6px;
+        min-width: Theme.badge-size;
+        width: Math.max(Theme.badge-size, badge-txt.preferred-width + 8px);
+        height: Theme.badge-size;
+        border-radius: Theme.badge-size / 2;
+        background: Theme.danger;
+
+        badge-txt := Text {
+            text: root.badge-count > 999 ? "999+" : root.badge-count;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-label;
+            font-weight: 600;
+            color: Theme.on-accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: root.enabled ? pointer : default;
-        clicked => { root.clicked(); }
-    }
-}
-
-export component SidebarToggleButton inherits Rectangle {
-    in property <string> label;
-    in property <bool> sidebar-open: true;
-    in property <bool> icon-right: false;
-    callback clicked();
-
-    horizontal-stretch: 0;
-    vertical-stretch: 0;
-    height: 32px;
-    border-radius: Theme.radius-md;
-    border-width: 1px;
-    border-color: root.sidebar-open
-        ? (touch.has-hover ? #007AFF55 : #007AFF38)
-        : (touch.has-hover ? Theme.border-strong : Theme.border-hairline);
-    background: root.sidebar-open
-        ? (touch.has-hover ? #007AFF22 : Theme.bg-selected)
-        : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
-
-    animate background, border-color { duration: 100ms; easing: ease-out; }
-
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 6px;
-        alignment: center;
-
-        if !root.icon-right : VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-            SidebarLeftIcon {
-                width: 15px;
-                height: 15px;
-                icon-color: root.sidebar-open ? Theme.accent-primary : Theme.text-secondary;
-            }
-        }
-
-        Text {
-            text: root.label;
-            font-size: 12px;
-            font-weight: 600;
-            color: root.sidebar-open ? Theme.accent-primary : Theme.text-secondary;
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-        }
-
-        if root.icon-right : VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-            SidebarRightIcon {
-                width: 15px;
-                height: 15px;
-                icon-color: root.sidebar-open ? Theme.accent-primary : Theme.text-secondary;
-            }
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }

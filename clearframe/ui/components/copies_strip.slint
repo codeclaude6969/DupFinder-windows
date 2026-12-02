@@ -1,0 +1,59 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { CopyFilmstripCard, GroupMemberItem } from "./group_row.slint";
+
+export component CopiesStrip inherits HorizontalLayout {
+    in property <[GroupMemberItem]> members: [];
+    in-out property <int> focused-entry-id: -1;
+
+    callback select-candidate(int);
+    callback toggle-member-selection(int, int);
+    callback delete-single-member(int, int, string);
+
+    height: Theme.copy-thumb-h + 8px;
+    vertical-stretch: 0;
+    spacing: Theme.gap;
+
+    ScrollView {
+        horizontal-stretch: 1;
+        height: Theme.copy-thumb-h + 8px;
+        horizontal-scrollbar-policy: ScrollBarPolicy.as_needed;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+
+        HorizontalLayout {
+            spacing: Theme.gap;
+            alignment: start;
+
+            for member in root.members : CopyFilmstripCard {
+                member: member;
+                focused: member.entry_id == root.focused-entry-id;
+                toggle-remove => {
+                    root.toggle-member-selection(member.group_id, member.entry_id);
+                }
+                inspect => {
+                    root.focused-entry-id = member.entry_id;
+                    root.select-candidate(member.entry_id);
+                }
+                delete-single => {
+                    root.delete-single-member(member.group_id, member.entry_id, member.file_name);
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                padding-left: Theme.gap-xs;
+                Text {
+                    text: root.members.length == 1
+                        ? "1 copy in this group"
+                        : root.members.length + " copies in this group";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    font-weight: 500;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

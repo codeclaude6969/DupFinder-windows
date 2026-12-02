@@ -1,28 +1,38 @@
-import { Theme } from "../theme/tokens.slint";
+import { Theme } from "../theme.slint";
 import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { FolderIcon, PlayIcon, SettingsIcon, StopIcon, TrashIcon } from "./icons.slint";
+import {
+    SettingsIcon,
+    TrashIcon,
+    WinCloseIcon,
+    WinMaximizeIcon,
+    WinMinimizeIcon,
+    WinRestoreIcon,
+} from "./icons.slint";
 
-component TrafficLightDot inherits Rectangle {
-    in property <color> fill-color;
-    in property <color> ring-color;
-    in property <bool> show-glyph: false;
-    in property <string> glyph: "";
+component WinCaptionButton inherits Rectangle {
+    in property <string> accessible-text;
+    in property <bool> is-close: false;
+    out property <bool> hovered: touch.has-hover;
     callback clicked();
 
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
-    border-width: 1px;
-    border-color: root.ring-color;
-    background: touch.pressed ? root.ring-color : root.fill-color;
+    width: Theme.window-btn-w;
+    height: Theme.titlebar-h;
+    horizontal-stretch: 0;
+    background: root.is-close
+        ? (touch.pressed ? Theme.win-close-pressed : (touch.has-hover ? Theme.win-close-hover : transparent))
+        : (touch.pressed ? Theme.win-pressed : (touch.has-hover ? Theme.win-hover : transparent));
 
-    if root.show-glyph || touch.has-hover : Text {
-        text: root.glyph;
-        font-size: 9px;
-        font-weight: 800;
-        color: #1F2937B8;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    animate background { duration: 90ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.accessible-text;
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            @children
+        }
     }
 
     touch := TouchArea {
@@ -33,10 +43,11 @@ component TrafficLightDot inherits Rectangle {
 
 export component CustomTitleBar inherits Rectangle {
     in property <string> app-title: "ClearFrame";
-    in property <string> status-summary: "";
+    in property <string> status-summary: "Ready";
     in property <bool> is-scanning: false;
     in property <bool> is-maximized: false;
     in property <int> folder-count: 0;
+    in property <int> group-count: 0;
     in property <int> selected-file-count: 0;
     in property <string> reclaimable-label: "0.0 MB";
 
@@ -48,201 +59,180 @@ export component CustomTitleBar inherits Rectangle {
     callback minimize-window();
     callback toggle-maximize();
     callback close-window();
-    callback drag-window-by(float, float);
+    callback drag-window();
 
-    height: Theme.topbar-height;
+    height: Theme.titlebar-h;
     vertical-stretch: 0;
-    background: Theme.bg-surface;
+    background: Theme.glass-header;
+
+    // Drag region behind bar content
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.drag-window();
+            }
+        }
+        double-clicked => {
+            root.toggle-maximize();
+        }
+    }
 
     VerticalLayout {
         HorizontalLayout {
             vertical-stretch: 1;
-            padding-left: Theme.space-lg;
-            padding-right: Theme.space-lg;
-            spacing: Theme.space-md;
+            padding-left: Theme.pad-sidebar;
+            padding-right: 0px;
+            spacing: Theme.gap;
 
-            // macOS Traffic-Light Window Controls on Top-Left
-            VerticalLayout {
+            // Left: App Logo & Title
+            HorizontalLayout {
                 horizontal-stretch: 0;
-                alignment: center;
+                spacing: 10px;
 
-                lights-hover := TouchArea {
-                    width: 54px;
-                    height: 22px;
-
-                    HorizontalLayout {
-                        spacing: 8px;
-                        alignment: center;
-
-                        TrafficLightDot {
-                            fill-color: Theme.traffic-close;
-                            ring-color: Theme.traffic-close-border;
-                            show-glyph: lights-hover.has-hover;
-                            glyph: "×";
-                            clicked => { root.close-window(); }
-                        }
-
-                        TrafficLightDot {
-                            fill-color: Theme.traffic-min;
-                            ring-color: Theme.traffic-min-border;
-                            show-glyph: lights-hover.has-hover;
-                            glyph: "–";
-                            clicked => { root.minimize-window(); }
-                        }
-
-                        TrafficLightDot {
-                            fill-color: Theme.traffic-max;
-                            ring-color: Theme.traffic-max-border;
-                            show-glyph: lights-hover.has-hover;
-                            glyph: "+";
-                            clicked => { root.toggle-maximize(); }
-                        }
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    Image {
+                        source: @image-url("../../assets/clearframe_icon.png");
+                        width: 26px;
+                        height: 26px;
+                        image-fit: contain;
                     }
                 }
-            }
 
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                Rectangle {
-                    width: 1px;
-                    height: 18px;
-                    background: Theme.border-hairline;
+                Text {
+                    text: root.app-title;
+                    font-family: Theme.font-title;
+                    font-size: Theme.fs-title;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
                 }
             }
 
-            // Draggable Brand + Status Region
-            Rectangle {
+            // Center: Summary text
+            HorizontalLayout {
                 horizontal-stretch: 1;
-                background: transparent;
+                alignment: center;
+                spacing: 4px;
 
-                drag-area := TouchArea {
-                    property <length> start-x;
-                    property <length> start-y;
-
-                    pointer-event(event) => {
-                        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                            self.start-x = self.mouse-x;
-                            self.start-y = self.mouse-y;
-                        }
-                    }
-
-                    moved => {
-                        if (self.pressed) {
-                            root.drag-window-by(
-                                (self.mouse-x - self.start-x) / 1px,
-                                (self.mouse-y - self.start-y) / 1px
-                            );
-                        }
-                    }
-
-                    double-clicked => {
-                        root.toggle-maximize();
-                    }
+                if root.is-scanning || root.group-count == 0 : Text {
+                    text: root.status-summary;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 500;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
 
-                HorizontalLayout {
-                    spacing: Theme.space-sm;
+                if !root.is-scanning && root.group-count > 0 : Text {
+                    text: root.group-count + " groups · ";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
 
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        Image {
-                            source: @image-url("../../assets/clearframe_icon.png");
-                            width: 22px;
-                            height: 22px;
-                            image-fit: contain;
-                        }
-                    }
+                if !root.is-scanning && root.group-count > 0 : Text {
+                    text: root.reclaimable-label;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.accent;
+                    vertical-alignment: center;
+                }
 
-                    Text {
-                        text: root.app-title;
-                        font-size: Theme.font-title;
-                        font-weight: 700;
-                        color: Theme.text-primary;
-                        horizontal-stretch: 0;
-                        vertical-alignment: center;
-                    }
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        Rectangle {
-                            width: 1px;
-                            height: 15px;
-                            background: Theme.border-hairline;
-                        }
-                    }
-
-                    Text {
-                        text: root.status-summary;
-                        font-size: 12px;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                        overflow: elide;
-                    }
+                if !root.is-scanning && root.group-count > 0 : Text {
+                    text: "can be freed";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 400;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
                 }
             }
 
-            // Compact macOS Toolbar Action Cluster
+            // Right: Toolbar Actions
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
                 HorizontalLayout {
-                    spacing: Theme.space-sm;
+                    spacing: Theme.gap-sm;
 
                     AppButton {
-                        label: "Folders (" + root.folder-count + ")";
+                        label: "Folders · " + root.folder-count;
+                        titlebar: true;
                         variant: ButtonVariant.Secondary;
-                        has-icon: true;
                         clicked => { root.open-folders(); }
+                    }
 
-                        FolderIcon {
-                            icon-color: Theme.accent-primary;
+                    recycle-btn := AppIconButton {
+                        accessible-text: "Move all selected duplicates to Recycle Bin";
+                        badge-count: root.selected-file-count;
+                        enabled: root.selected-file-count > 0;
+                        clicked => { root.request-recycle(); }
+
+                        TrashIcon {
+                            icon-color: root.selected-file-count > 0 ? Theme.text : Theme.text-muted;
                         }
                     }
 
                     settings-btn := AppIconButton {
+                        accessible-text: "Open scan and safety settings";
                         clicked => { root.open-settings(); }
 
                         SettingsIcon {
-                            icon-color: settings-btn.hovered ? Theme.text-primary : Theme.text-secondary;
-                        }
-                    }
-
-                    AppButton {
-                        label: root.selected-file-count > 0
-                            ? "Recycle (" + root.selected-file-count + ")"
-                            : "Recycle";
-                        variant: ButtonVariant.SoftDanger;
-                        enabled: root.selected-file-count > 0;
-                        has-icon: true;
-                        clicked => { root.request-recycle(); }
-
-                        TrashIcon {
-                            icon-color: root.selected-file-count > 0 ? Theme.status-danger : Theme.text-muted;
+                            icon-color: settings-btn.hovered ? Theme.text : Theme.text-muted;
                         }
                     }
 
                     AppButton {
                         label: root.is-scanning ? "Stop" : "Scan";
+                        titlebar: true;
                         variant: root.is-scanning ? ButtonVariant.Secondary : ButtonVariant.Primary;
-                        has-icon: true;
                         clicked => {
-                            if root.is-scanning {
+                            if (root.is-scanning) {
                                 root.cancel-scan();
                             } else {
                                 root.start-scan();
                             }
                         }
+                    }
+                }
+            }
 
-                        if root.is-scanning : StopIcon {
-                            icon-color: Theme.text-primary;
-                        }
-                        if !root.is-scanning : PlayIcon {
-                            icon-color: Theme.text-on-accent;
-                        }
+            // Windows 11 Native Window Controls (46px wide, full bar height, no gap)
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: 0px;
+
+                WinCaptionButton {
+                    accessible-text: "Minimize window";
+                    clicked => { root.minimize-window(); }
+                    WinMinimizeIcon {
+                        icon-color: Theme.text;
+                    }
+                }
+
+                WinCaptionButton {
+                    accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
+                    clicked => { root.toggle-maximize(); }
+                    if !root.is-maximized : WinMaximizeIcon {
+                        icon-color: Theme.text;
+                    }
+                    if root.is-maximized : WinRestoreIcon {
+                        icon-color: Theme.text;
+                    }
+                }
+
+                close-btn := WinCaptionButton {
+                    accessible-text: "Close window";
+                    is-close: true;
+                    clicked => { root.close-window(); }
+                    WinCloseIcon {
+                        icon-color: close-btn.hovered ? Theme.on-accent : Theme.text;
                     }
                 }
             }
@@ -250,7 +240,7 @@ export component CustomTitleBar inherits Rectangle {
 
         Rectangle {
             height: 1px;
-            background: Theme.border-hairline;
+            background: Theme.hairline;
         }
     }
 }

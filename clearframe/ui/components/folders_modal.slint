@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
-import { Theme } from "../theme/tokens.slint";
+import { Theme } from "../theme.slint";
 import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { HairlineDivider, SectionHeading, SurfaceCard } from "./common.slint";
+import { GlassModalSurface, HairlineDivider, SectionHeading } from "./common.slint";
 import { FolderItem, FolderPanel } from "./folder_panel.slint";
 import { CloseIcon } from "./icons.slint";
 
@@ -19,14 +19,13 @@ export component FolderModal inherits Rectangle {
     if root.visible-dialog : Rectangle {
         width: 100%;
         height: 100%;
-        background: #0F172A38;
+        background: Theme.backdrop-scrim;
 
         TouchArea {
             clicked => { root.close(); }
         }
 
-        SurfaceCard {
-            background: Theme.bg-surface-solid;
+        GlassModalSurface {
             width: 540px;
             height: 500px;
             x: (parent.width - self.width) / 2;
@@ -37,27 +36,27 @@ export component FolderModal inherits Rectangle {
 
             VerticalLayout {
                 HorizontalLayout {
-                    padding-left: Theme.space-xl;
-                    padding-right: Theme.space-lg;
-                    padding-top: Theme.space-lg;
-                    padding-bottom: Theme.space-md;
+                    padding-left: Theme.pad-main-h;
+                    padding-right: Theme.pad-sidebar;
+                    padding-top: Theme.pad-sidebar;
+                    padding-bottom: Theme.gap;
                     alignment: space-between;
 
                     SectionHeading {
                         text: "Scan Folders";
-                        font-size: 16px;
-                        font-weight: 700;
+                        font-family: Theme.font-title;
+                        font-size: Theme.fs-title;
+                        font-weight: 600;
                         vertical-alignment: center;
                     }
 
                     close-btn := AppIconButton {
+                        accessible-text: "Close folders modal";
                         subtle: true;
-                        width: 30px;
-                        height: 30px;
                         clicked => { root.close(); }
 
                         CloseIcon {
-                            icon-color: close-btn.hovered ? Theme.text-primary : Theme.text-muted;
+                            icon-color: close-btn.hovered ? Theme.text : Theme.text-muted;
                         }
                     }
                 }
@@ -68,7 +67,7 @@ export component FolderModal inherits Rectangle {
                     vertical-stretch: 1;
 
                     VerticalLayout {
-                        padding: Theme.space-xl;
+                        padding: Theme.pad-main-h;
 
                         FolderPanel {
                             folders: root.folders;
@@ -84,16 +83,17 @@ export component FolderModal inherits Rectangle {
                 Rectangle {
                     height: 60px;
                     vertical-stretch: 0;
-                    background: Theme.bg-subtle;
+                    background: Theme.glass-sidebar;
 
                     HorizontalLayout {
-                        padding-left: Theme.space-xl;
-                        padding-right: Theme.space-xl;
+                        padding-left: Theme.pad-main-h;
+                        padding-right: Theme.pad-main-h;
                         alignment: space-between;
 
                         Text {
                             text: root.folders.length + " folders · Drag & drop supported";
-                            font-size: 12px;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
                             color: Theme.text-muted;
                             horizontal-stretch: 0;
                             vertical-alignment: center;
@@ -101,7 +101,7 @@ export component FolderModal inherits Rectangle {
 
                         HorizontalLayout {
                             horizontal-stretch: 0;
-                            spacing: Theme.space-sm;
+                            spacing: Theme.gap-sm;
 
                             VerticalLayout {
                                 horizontal-stretch: 0;

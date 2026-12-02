@@ -5,9 +5,20 @@ use crate::{
     AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
 };
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+
+struct GroupRowDraft {
+    group_id: i32,
+    title: String,
+    kind_label: &'static str,
+    similarity_pct: i32,
+    member_count: i32,
+    reclaimable_label: String,
+    has_warning: bool,
+    thumb_path: Option<PathBuf>,
+}
 
 pub fn sync_progress_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     let guard = match state.lock() {
@@ -33,22 +44,6 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     window.set_is_scanning(guard.is_scanning);
     window.set_scan_progress(guard.progress.percent);
     window.set_status_message(SharedString::from(&guard.progress.stage_label));
-
-    let diag = &guard.diagnostics;
-    let mut diag_parts: Vec<String> = Vec::new();
-    if diag.skipped_cloud_placeholders > 0 {
-        diag_parts.push(format!("{} cloud", diag.skipped_cloud_placeholders));
-    }
-    if diag.skipped_reparse_points > 0 {
-        diag_parts.push(format!("{} reparse", diag.skipped_reparse_points));
-    }
-    if diag.skipped_system_paths > 0 {
-        diag_parts.push(format!("{} protected", diag.skipped_system_paths));
-    }
-    if !diag.permission_or_io_errors.is_empty() {
-        diag_parts.push(format!("{} I/O errors", diag.permission_or_io_errors.len()));
-    }
-    window.set_diagnostics_label(SharedString::from(diag_parts.join(" · ")));
 
     let (exact_count, similar_count, selected_count, reclaim_bytes) = guard.summary_counts();
     window.set_exact_group_count(exact_count as i32);
@@ -80,28 +75,25 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
         .collect();
     window.set_folder_items(ModelRc::from(Rc::new(VecModel::from(folder_rows))));
 
-    let (model_rows, active_selection) = {
+    let (row_drafts, active_selection) = {
         let visible = guard.filtered_groups();
-        let rows: Vec<GroupSummaryItem> = visible
+        let drafts: Vec<GroupRowDraft> = visible
             .iter()
             .map(|g| {
-                let primary_name = g
-                    .members
-                    .first()
-                    .map(|m| m.entry.file_name.clone())
-                    .unwrap_or_default();
-                GroupSummaryItem {
+                let first = g.members.first();
+                GroupRowDraft {
                     group_id: g.group_id as i32,
-                    title: SharedString::from(primary_name),
-                    kind_label: SharedString::from(match g.kind {
+                    title: first.map(|m| m.entry.file_name.clone()).unwrap_or_default(),
+                    kind_label: match g.kind {
                         MatchKind::Exact => "Exact",
                         MatchKind::Similar if guard.config.use_offline_ai => "Hybrid AI",
                         MatchKind::Similar => "Similar",
-                    }),
+                    },
                     similarity_pct: g.similarity_pct as i32,
                     member_count: g.members.len() as i32,
-                    reclaimable_label: SharedString::from(format_bytes(g.reclaimable_bytes)),
+                    reclaimable_label: format_bytes(g.reclaimable_bytes),
                     has_warning: group_has_warning(g),
+                    thumb_path: first.map(|m| m.entry.path.clone()),
                 }
             })
             .collect();
@@ -117,34 +109,57 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                 .position(|g| g.group_id == ag.group_id)
                 .map(|i| (i, ag.clone()))
         });
-        (rows, owned_selection)
+        (drafts, owned_selection)
     };
-    window.set_group_items(ModelRc::from(Rc::new(VecModel::from(model_rows))));
 
-    if let Some((idx, group)) = active_selection {
-        window.set_active_group_index(idx as i32);
-        window.set_active_group_id(group.group_id as i32);
-        let group_selected = group
-            .members
-            .iter()
-            .filter(|m| m.selected_for_removal)
-            .count() as i32;
-        window.set_active_group_selected_count(group_selected);
-        let group_title = group
-            .members
-            .first()
-            .map(|m| m.entry.file_name.as_str())
-            .unwrap_or("");
-        window.set_active_group_title(SharedString::from(group_title));
+    let weak = window.as_weak();
+    let focused_id = guard.focused_entry_id;
+    let cache_epoch = guard.cache_epoch;
+    drop(guard);
 
-        let weak = window.as_weak();
-        let focused_id = guard.focused_entry_id;
-        let hybrid_active = guard.config.use_offline_ai;
-        let cache_epoch = guard.cache_epoch;
-        drop(guard);
+    with_ui_image_cache(|cache| {
+        cache.sync_epoch(cache_epoch);
 
-        with_ui_image_cache(|cache| {
-            cache.sync_epoch(cache_epoch);
+        let model_rows: Vec<GroupSummaryItem> = row_drafts
+            .into_iter()
+            .map(|d| {
+                let thumbnail = d
+                    .thumb_path
+                    .as_deref()
+                    .map(|p| cache.load_or_queue_thumbnail(p, &weak, state))
+                    .unwrap_or_default();
+                GroupSummaryItem {
+                    group_id: d.group_id,
+                    title: SharedString::from(d.title),
+                    kind_label: SharedString::from(d.kind_label),
+                    similarity_pct: d.similarity_pct,
+                    member_count: d.member_count,
+                    reclaimable_label: SharedString::from(d.reclaimable_label),
+                    has_warning: d.has_warning,
+                    thumbnail,
+                }
+            })
+            .collect();
+        window.set_group_items(ModelRc::from(Rc::new(VecModel::from(model_rows))));
+
+        if let Some((idx, group)) = active_selection {
+            window.set_active_group_index(idx as i32);
+            window.set_active_group_id(group.group_id as i32);
+            let group_selected = group
+                .members
+                .iter()
+                .filter(|m| m.selected_for_removal)
+                .count() as i32;
+            window.set_active_group_selected_count(group_selected);
+            window.set_active_group_reclaimable_label(SharedString::from(format_bytes(
+                group.reclaimable_bytes,
+            )));
+            let group_title = group
+                .members
+                .first()
+                .map(|m| m.entry.file_name.as_str())
+                .unwrap_or("");
+            window.set_active_group_title(SharedString::from(group_title));
 
             let member_rows: Vec<GroupMemberItem> = group
                 .members
@@ -184,21 +199,22 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                 window.set_focused_entry_id(c.entry.id as i32);
                 window.set_keep_preview(keep_img);
                 window.set_candidate_preview(cand_img);
-                window.set_comparison_meta(build_comparison_meta(k, c, group_kind, hybrid_active));
+                window.set_comparison_meta(build_comparison_meta(k, c, group_kind));
             }
-        });
-    } else {
-        window.set_active_group_index(-1);
-        window.set_active_group_id(-1);
-        window.set_active_group_selected_count(0);
-        window.set_focused_entry_id(-1);
-        window.set_active_group_title(SharedString::default());
-        window.set_keep_preview(slint::Image::default());
-        window.set_candidate_preview(slint::Image::default());
-        window.set_active_group_members(ModelRc::from(Rc::new(
-            VecModel::<GroupMemberItem>::default(),
-        )));
-    }
+        } else {
+            window.set_active_group_index(-1);
+            window.set_active_group_id(-1);
+            window.set_active_group_selected_count(0);
+            window.set_active_group_reclaimable_label(SharedString::from("0.0 MB"));
+            window.set_focused_entry_id(-1);
+            window.set_active_group_title(SharedString::default());
+            window.set_keep_preview(slint::Image::default());
+            window.set_candidate_preview(slint::Image::default());
+            window.set_active_group_members(ModelRc::from(Rc::new(
+                VecModel::<GroupMemberItem>::default(),
+            )));
+        }
+    });
 }
 
 pub fn load_large_preview_for_window(
@@ -235,34 +251,41 @@ pub fn apply_decoded_image_to_window(
     path: &Path,
     img: Image,
 ) {
-    let (keep_match, cand_match, large_match, matching_entry_ids) = {
+    let (keep_match, cand_match, large_match, matching_entry_ids, matching_group_ids) = {
         let Ok(guard) = state.lock() else {
             return;
         };
         let visible = guard.filtered_groups();
-        let Some(active) = guard
+        let group_ids: Vec<i32> = visible
+            .iter()
+            .filter(|g| g.members.first().is_some_and(|m| m.entry.path == path))
+            .map(|g| g.group_id as i32)
+            .collect();
+
+        let active = guard
             .selected_group_id
             .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
-            .or_else(|| visible.first().copied())
-        else {
-            return;
-        };
-        let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
-        let keep_match = keep.is_some_and(|k| k.entry.path == path);
-        let cand_match = cand.is_some_and(|c| c.entry.path == path);
-        let large_match = guard.large_entry_id.is_some_and(|lid| {
-            active
+            .or_else(|| visible.first().copied());
+        if let Some(active) = active {
+            let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
+            let keep_match = keep.is_some_and(|k| k.entry.path == path);
+            let cand_match = cand.is_some_and(|c| c.entry.path == path);
+            let large_match = guard.large_entry_id.is_some_and(|lid| {
+                active
+                    .members
+                    .iter()
+                    .any(|m| m.entry.id == lid && m.entry.path == path)
+            });
+            let ids: Vec<i32> = active
                 .members
                 .iter()
-                .any(|m| m.entry.id == lid && m.entry.path == path)
-        });
-        let ids: Vec<i32> = active
-            .members
-            .iter()
-            .filter(|m| m.entry.path == path)
-            .map(|m| m.entry.id as i32)
-            .collect();
-        (keep_match, cand_match, large_match, ids)
+                .filter(|m| m.entry.path == path)
+                .map(|m| m.entry.id as i32)
+                .collect();
+            (keep_match, cand_match, large_match, ids, group_ids)
+        } else {
+            (false, false, false, Vec::new(), group_ids)
+        }
     };
 
     match kind {
@@ -279,19 +302,32 @@ pub fn apply_decoded_image_to_window(
                 window.set_large_preview(img);
             }
         }
-        ImageSlotKind::Thumbnail if !matching_entry_ids.is_empty() => {
-            let model = window.get_active_group_members();
-            for row_idx in 0..model.row_count() {
-                let Some(mut row) = model.row_data(row_idx) else {
-                    continue;
-                };
-                if matching_entry_ids.contains(&row.entry_id) {
-                    row.thumbnail = img.clone();
-                    model.set_row_data(row_idx, row);
+        ImageSlotKind::Thumbnail => {
+            if !matching_entry_ids.is_empty() {
+                let model = window.get_active_group_members();
+                for row_idx in 0..model.row_count() {
+                    let Some(mut row) = model.row_data(row_idx) else {
+                        continue;
+                    };
+                    if matching_entry_ids.contains(&row.entry_id) {
+                        row.thumbnail = img.clone();
+                        model.set_row_data(row_idx, row);
+                    }
+                }
+            }
+            if !matching_group_ids.is_empty() {
+                let gmodel = window.get_group_items();
+                for row_idx in 0..gmodel.row_count() {
+                    let Some(mut row) = gmodel.row_data(row_idx) else {
+                        continue;
+                    };
+                    if matching_group_ids.contains(&row.group_id) {
+                        row.thumbnail = img.clone();
+                        gmodel.set_row_data(row_idx, row);
+                    }
                 }
             }
         }
-        ImageSlotKind::Thumbnail => {}
     }
 }
 
@@ -318,12 +354,10 @@ fn build_comparison_meta(
     keep: &GroupMember,
     cand: &GroupMember,
     kind: MatchKind,
-    hybrid_active: bool,
 ) -> ComparisonMetadata {
     let sim_label = match kind {
-        MatchKind::Exact => "100% Exact".to_string(),
-        MatchKind::Similar if hybrid_active => format!("{}% · Hybrid AI", cand.similarity_pct),
-        MatchKind::Similar => format!("{}% · Visual", cand.similarity_pct),
+        MatchKind::Exact => "100% match".to_string(),
+        MatchKind::Similar => format!("{}% match", cand.similarity_pct),
     };
     let keep_dir = keep
         .entry

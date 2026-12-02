@@ -119,6 +119,17 @@ pub fn find_exact_groups(
         if verified_idxs.len() < 2 {
             continue;
         }
+        verified_idxs.sort_by(|&a, &b| {
+            entries[a]
+                .modified_epoch_secs
+                .cmp(&entries[b].modified_epoch_secs)
+                .then_with(|| {
+                    let la = entries[a].path.as_os_str().len();
+                    let lb = entries[b].path.as_os_str().len();
+                    la.cmp(&lb)
+                })
+                .then_with(|| entries[a].path.cmp(&entries[b].path))
+        });
 
         // Read image dimensions & EXIF orientation once per unique full_blake3 group and copy
         let group_dims = verified_idxs
@@ -207,6 +218,7 @@ fn is_jpeg_extension(path: &Path) -> bool {
             ext.eq_ignore_ascii_case("jpg")
                 || ext.eq_ignore_ascii_case("jpeg")
                 || ext.eq_ignore_ascii_case("jpe")
+                || ext.eq_ignore_ascii_case("jfif")
         })
 }
 

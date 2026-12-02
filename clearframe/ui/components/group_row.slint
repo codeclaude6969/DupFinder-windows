@@ -1,6 +1,25 @@
-import { Theme } from "../theme/tokens.slint";
-import { AppCheckBox } from "./checkbox.slint";
+import { Theme } from "../theme.slint";
 import { TrashIcon } from "./icons.slint";
+
+export struct ComparisonMetadata {
+    keep_entry_id: int,
+    keep_name: string,
+    keep_dir: string,
+    keep_resolution: string,
+    keep_size: string,
+    keep_modified: string,
+    keep_hash: string,
+    keep_recycle: string,
+    cand_entry_id: int,
+    cand_name: string,
+    cand_dir: string,
+    cand_resolution: string,
+    cand_size: string,
+    cand_modified: string,
+    cand_hash: string,
+    cand_similarity: string,
+    cand_recycle: string,
+}
 
 export struct GroupSummaryItem {
     group_id: int,
@@ -10,6 +29,7 @@ export struct GroupSummaryItem {
     member_count: int,
     reclaimable_label: string,
     has_warning: bool,
+    thumbnail: image,
 }
 
 export struct GroupMemberItem {
@@ -31,76 +51,87 @@ export component GroupSummaryCard inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    height: 62px;
+    height: 60px;
     vertical-stretch: 0;
     background: transparent;
 
-    row-pill := Rectangle {
-        x: 8px;
-        y: 3px;
-        width: parent.width - 16px;
-        height: parent.height - 6px;
-        border-radius: Theme.radius-md;
+    row-box := Rectangle {
+        x: 0px;
+        y: 2px;
+        width: parent.width;
+        height: parent.height - 4px;
+        border-radius: Theme.radius-btn;
         border-width: root.selected ? 1px : 0px;
-        border-color: root.selected ? #007AFF33 : transparent;
+        border-color: root.selected ? Theme.accent : transparent;
         background: root.selected
-            ? Theme.bg-selected
-            : (touch.has-hover ? Theme.bg-hover : transparent);
+            ? Theme.row-selected
+            : (touch.has-hover ? Theme.row-hover : transparent);
 
-        animate background, border-color { duration: 110ms; easing: ease-out; }
+        animate background, border-color { duration: 100ms; easing: ease-out; }
 
         touch := TouchArea {
             mouse-cursor: pointer;
             clicked => { root.clicked(); }
         }
 
-        VerticalLayout {
-            padding-left: 11px;
-            padding-right: 11px;
-            spacing: 4px;
-            alignment: center;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 10px;
+            spacing: 10px;
 
-            HorizontalLayout {
-                spacing: Theme.space-sm;
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Rectangle {
+                    width: Theme.list-thumb-w;
+                    height: Theme.list-thumb-h;
+                    border-radius: Theme.radius-thumb;
+                    background: Theme.preview-bg;
+                    clip: true;
 
-                Text {
-                    text: root.item.title;
-                    font-size: 13px;
-                    font-weight: root.selected ? 700 : 600;
-                    color: root.selected ? Theme.accent-primary : Theme.text-primary;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                    vertical-alignment: center;
-                }
-
-                Text {
-                    text: root.item.reclaimable_label;
-                    font-size: 12px;
-                    font-weight: 700;
-                    color: root.selected ? Theme.accent-primary : Theme.text-secondary;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
+                    Image {
+                        source: root.item.thumbnail;
+                        width: 100%;
+                        height: 100%;
+                        image-fit: cover;
+                    }
                 }
             }
 
-            HorizontalLayout {
-                spacing: Theme.space-xs;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
 
                 Text {
-                    text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies";
-                    font-size: 11.5px;
-                    color: root.selected ? Theme.text-secondary : Theme.text-muted;
+                    text: root.item.title;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: root.selected ? 600 : 500;
+                    color: Theme.text;
                     overflow: elide;
-                    horizontal-stretch: 1;
-                    vertical-alignment: center;
                 }
 
-                if root.item.has_warning : Text {
-                    text: "Alert";
-                    font-size: 11px;
+                Text {
+                    text: root.item.similarity_pct + "% · " + root.item.member_count + " copies"
+                        + (root.item.has_warning ? " · Alert" : "");
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    color: root.item.has_warning ? Theme.danger : Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Text {
+                    text: root.item.reclaimable_label;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
                     font-weight: 600;
-                    color: Theme.status-warn;
-                    horizontal-stretch: 0;
+                    color: Theme.text;
+                    horizontal-alignment: right;
                     vertical-alignment: center;
                 }
             }
@@ -115,122 +146,89 @@ export component CopyFilmstripCard inherits Rectangle {
     callback inspect();
     callback delete-single();
 
-    width: 214px;
-    height: 146px;
+    width: Theme.copy-thumb-w;
+    height: Theme.copy-thumb-h;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: Theme.radius-lg;
-    border-width: root.focused ? 2px : 1px;
-    border-color: root.focused
-        ? Theme.accent-primary
-        : Theme.border-hairline;
-    background: root.focused
-        ? Theme.bg-selected
-        : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+    border-radius: Theme.radius-thumb-lg;
+    border-width: Theme.preview-border;
+    border-color: root.member.selected_for_removal ? Theme.danger : Theme.accent;
+    background: Theme.preview-bg;
     clip: true;
+    drop-shadow-blur: root.focused ? 12px : 0px;
+    drop-shadow-offset-y: root.focused ? 3px : 0px;
+    drop-shadow-color: root.focused ? Theme.shadow-card : transparent;
 
-    animate background, border-color { duration: 100ms; easing: ease-out; }
+    Image {
+        source: root.member.thumbnail;
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+    }
 
+    // Main click inspects copy in Compare frame; bottom-left badge toggles Keep/Remove
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.inspect(); }
     }
 
-    VerticalLayout {
-        padding: 8px;
-        spacing: 8px;
+    // Bottom subtle scrim for legible Keep / Remove role label
+    Rectangle {
+        x: 0px;
+        y: parent.height - 24px;
+        width: parent.width;
+        height: 24px;
+        background: @linear-gradient(180deg, transparent 0%, Theme.preview-scrim 100%);
+    }
 
-        // Clean Visual Preview Thumbnail
-        Rectangle {
-            height: 78px;
-            vertical-stretch: 0;
-            border-radius: Theme.radius-md;
-            background: Theme.bg-subtle;
-            clip: true;
+    // Bottom-left Keep / Remove role label (clickable toggle)
+    role-pill := Rectangle {
+        x: 6px;
+        y: parent.height - 24px;
+        width: role-txt.preferred-width + 8px;
+        height: 22px;
+        border-radius: 6px;
+        background: role-touch.has-hover ? Theme.preview-bg : transparent;
 
-            Image {
-                source: root.member.thumbnail;
-                width: 100%;
-                height: 100%;
-                image-fit: cover;
-            }
+        role-txt := Text {
+            text: root.member.selected_for_removal ? "Remove" : "Keep";
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-label;
+            font-weight: 600;
+            color: root.member.selected_for_removal ? Theme.danger : Theme.accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
 
-        // Clean File Info, Checkbox & Individual Recycle Row
-        HorizontalLayout {
-            spacing: 6px;
-            vertical-stretch: 1;
+        role-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.toggle-remove(); }
+        }
+    }
 
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                AppCheckBox {
-                    checked: root.member.selected_for_removal;
-                    danger: true;
-                    toggled => { root.toggle-remove(); }
-                }
-            }
+    // Subtle top-right single delete button visible on hover
+    if touch.has-hover || del-touch.has-hover : Rectangle {
+        x: parent.width - 32px;
+        y: 4px;
+        width: 28px;
+        height: 28px;
+        border-radius: Theme.radius-thumb;
+        background: del-touch.has-hover ? Theme.danger : Theme.preview-scrim;
 
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 2px;
+        accessible-role: button;
+        accessible-label: "Move " + root.member.file_name + " to Recycle Bin";
 
-                HorizontalLayout {
-                    spacing: 4px;
-                    Text {
-                        text: root.member.file_name;
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: Theme.text-primary;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: root.member.selected_for_removal ? "Remove" : "Keep";
-                        font-size: 11px;
-                        font-weight: 700;
-                        color: root.member.selected_for_removal ? Theme.status-danger : Theme.status-safe;
-                        horizontal-stretch: 0;
-                        vertical-alignment: center;
-                    }
-                }
+        TrashIcon {
+            width: 13px;
+            height: 13px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            icon-color: Theme.on-accent;
+        }
 
-                Text {
-                    text: root.member.resolution_label
-                        + " · " + (root.member.is_hardlink_sibling ? "Hard link" : root.member.size_label)
-                        + (root.member.recycle_supported ? "" : " · UNC");
-                    font-size: 11px;
-                    color: root.member.recycle_supported ? Theme.text-muted : Theme.status-warn;
-                    overflow: elide;
-                }
-            }
-
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-
-                del-btn := Rectangle {
-                    width: 26px;
-                    height: 26px;
-                    border-radius: Theme.radius-sm;
-                    background: del-touch.has-hover ? Theme.status-danger-bg : transparent;
-
-                    TrashIcon {
-                        width: 13px;
-                        height: 13px;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        icon-color: del-touch.has-hover ? Theme.status-danger : Theme.text-muted;
-                    }
-
-                    del-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.delete-single(); }
-                    }
-                }
-            }
+        del-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.delete-single(); }
         }
     }
 }

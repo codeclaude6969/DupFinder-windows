@@ -235,7 +235,14 @@ pub fn apply_auto_select(groups: &mut [DuplicateGroup], rule: AutoSelectRule) {
                 .members
                 .iter()
                 .enumerate()
-                .max_by_key(|(_, m)| (m.entry.width as u64) * (m.entry.height as u64))
+                .max_by_key(|(_, m)| {
+                    (
+                        (m.entry.width as u64) * (m.entry.height as u64),
+                        m.entry.size_bytes,
+                        std::cmp::Reverse(m.entry.modified_epoch_secs),
+                        std::cmp::Reverse(m.entry.path.as_os_str().len()),
+                    )
+                })
                 .map(|(i, _)| i)
                 .unwrap_or(0),
             AutoSelectRule::KeepOldest => group
@@ -256,7 +263,14 @@ pub fn apply_auto_select(groups: &mut [DuplicateGroup], rule: AutoSelectRule) {
                 .members
                 .iter()
                 .enumerate()
-                .max_by_key(|(_, m)| m.entry.size_bytes)
+                .max_by_key(|(_, m)| {
+                    (
+                        m.entry.size_bytes,
+                        (m.entry.width as u64) * (m.entry.height as u64),
+                        std::cmp::Reverse(m.entry.modified_epoch_secs),
+                        std::cmp::Reverse(m.entry.path.as_os_str().len()),
+                    )
+                })
                 .map(|(i, _)| i)
                 .unwrap_or(0),
             AutoSelectRule::KeepShortestPath => group

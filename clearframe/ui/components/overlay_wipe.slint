@@ -1,4 +1,4 @@
-import { Theme } from "../theme/tokens.slint";
+import { Theme } from "../theme.slint";
 
 export component OverlayWipeView inherits VerticalLayout {
     in property <image> keep-preview;
@@ -8,13 +8,18 @@ export component OverlayWipeView inherits VerticalLayout {
     in-out property <int> wipe-percent: 50;
 
     vertical-stretch: 1;
-    spacing: Theme.space-sm;
+    spacing: Theme.gap;
 
     wipe-stage := Rectangle {
         vertical-stretch: 1;
-        border-radius: Theme.radius-lg;
-        background: Theme.bg-subtle;
+        border-radius: Theme.radius-card;
+        border-width: Theme.preview-border;
+        border-color: Theme.border;
+        background: Theme.preview-bg;
         clip: true;
+        drop-shadow-blur: 24px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: Theme.shadow-card;
 
         Image {
             source: root.candidate-preview;
@@ -45,23 +50,22 @@ export component OverlayWipeView inherits VerticalLayout {
             y: 0px;
             width: 2px;
             height: 100%;
-            background: Theme.accent-primary;
+            background: Theme.accent;
         }
 
         Rectangle {
             x: 12px;
-            y: wipe-stage.height - 36px;
-            width: 180px;
+            y: wipe-stage.height - 38px;
+            width: 196px;
             height: 26px;
-            border-radius: 6px;
-            border-width: 1px;
-            border-color: Theme.border-hairline;
-            background: #FFFFFFEB;
+            border-radius: Theme.radius-thumb;
+            background: Theme.glass-modal;
             Text {
-                text: "Keep: " + root.keep-name;
-                font-size: 11px;
+                text: "KEEP · " + root.keep-name;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
                 font-weight: 600;
-                color: Theme.status-safe;
+                color: Theme.accent;
                 overflow: elide;
                 x: 8px;
                 width: parent.width - 16px;
@@ -70,19 +74,18 @@ export component OverlayWipeView inherits VerticalLayout {
         }
 
         Rectangle {
-            x: wipe-stage.width - 192px;
-            y: wipe-stage.height - 36px;
-            width: 180px;
+            x: wipe-stage.width - 208px;
+            y: wipe-stage.height - 38px;
+            width: 196px;
             height: 26px;
-            border-radius: 6px;
-            border-width: 1px;
-            border-color: Theme.border-hairline;
-            background: #FFFFFFEB;
+            border-radius: Theme.radius-thumb;
+            background: Theme.glass-modal;
             Text {
-                text: "Compare: " + root.cand-name;
-                font-size: 11px;
+                text: "REMOVE · " + root.cand-name;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
                 font-weight: 600;
-                color: Theme.status-danger;
+                color: Theme.danger;
                 overflow: elide;
                 x: 8px;
                 width: parent.width - 16px;
@@ -92,14 +95,16 @@ export component OverlayWipeView inherits VerticalLayout {
     }
 
     HorizontalLayout {
-        height: 28px;
+        height: Theme.btn-h;
         vertical-stretch: 0;
-        spacing: Theme.space-md;
+        spacing: Theme.gap;
 
         Text {
             text: "Overlay wipe";
-            font-size: 12px;
-            color: Theme.text-secondary;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-small;
+            font-weight: 500;
+            color: Theme.text-muted;
             horizontal-stretch: 0;
             vertical-alignment: center;
         }
@@ -125,14 +130,14 @@ export component OverlayWipeView inherits VerticalLayout {
                 height: 6px;
                 y: (parent.height - self.height) / 2;
                 border-radius: 3px;
-                background: Theme.bg-track;
+                background: Theme.border-soft;
 
                 Rectangle {
                     x: 0px;
                     height: 100%;
                     width: parent.width * wipe-track.ratio;
                     border-radius: 3px;
-                    background: Theme.accent-primary;
+                    background: Theme.accent;
                 }
             }
 
@@ -142,17 +147,21 @@ export component OverlayWipeView inherits VerticalLayout {
                 border-radius: 8px;
                 x: Math.clamp(parent.width * wipe-track.ratio - self.width / 2, 0px, parent.width - self.width);
                 y: (parent.height - self.height) / 2;
-                background: Theme.bg-surface;
-                border-width: 2.5px;
-                border-color: Theme.accent-primary;
+                background: Theme.segment-active;
+                border-width: 2px;
+                border-color: Theme.accent;
+                drop-shadow-blur: 6px;
+                drop-shadow-offset-y: 2px;
+                drop-shadow-color: Theme.shadow-bar;
             }
         }
 
         Text {
             text: root.wipe-percent + "%";
-            font-size: 12px;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-small;
             font-weight: 600;
-            color: Theme.text-primary;
+            color: Theme.text;
             width: 36px;
             horizontal-stretch: 0;
             horizontal-alignment: right;

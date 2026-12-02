@@ -143,8 +143,8 @@ pub fn vision_component_scores(a: &VisionDescriptor, b: &VisionDescriptor) -> Vi
     let luma_sim =
         ((cosine_i8(&a.luma_structure, &b.luma_structure, 0.5) + 1.0) * 0.5).clamp(0.0, 1.0);
     let chroma_sim =
-        ((cosine_i8(&a.spatial_chroma, &b.spatial_chroma, 0.0) + 1.0) * 0.5).clamp(0.0, 1.0);
-    let palette_sim = cosine_i8(&a.color_palette, &b.color_palette, 0.5).max(0.0);
+        ((cosine_i8(&a.spatial_chroma, &b.spatial_chroma, 1.0) + 1.0) * 0.5).clamp(0.0, 1.0);
+    let palette_sim = cosine_i8(&a.color_palette, &b.color_palette, 1.0).max(0.0);
 
     VisionScores {
         edge_sim,
@@ -180,7 +180,20 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
     }
 
     if w < GRID || h < GRID {
-        let resized = img.resize_exact(GRID as u32, GRID as u32, FilterType::Triangle);
+        let rgba = img.to_rgba8();
+        let mut flat = image::RgbImage::new(img.width(), img.height());
+        for (dst, src) in flat.as_mut().chunks_exact_mut(3).zip(rgba.as_raw().chunks_exact(4)) {
+            let a = src[3] as u16;
+            let inv = 255 - a;
+            dst[0] = ((src[0] as u16 * a + 255 * inv + 127) / 255) as u8;
+            dst[1] = ((src[1] as u16 * a + 255 * inv + 127) / 255) as u8;
+            dst[2] = ((src[2] as u16 * a + 255 * inv + 127) / 255) as u8;
+        }
+        let resized = DynamicImage::ImageRgb8(flat).resize_exact(
+            GRID as u32,
+            GRID as u32,
+            FilterType::Triangle,
+        );
         let rgb = resized.to_rgb8();
         for (i, px) in rgb.as_raw().as_chunks::<3>().0.iter().enumerate() {
             r[i] = px[0] as f32;
@@ -211,11 +224,10 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
             );
         }
         DynamicImage::ImageRgba8(rgba) => {
-            accumulate_planes(
+            accumulate_rgba_planes(
                 rgba.as_raw(),
                 w,
                 h,
-                4,
                 &x_bucket,
                 &mut sr,
                 &mut sg,
@@ -237,6 +249,19 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
                     counts[cell] += 1;
                 }
             }
+        }
+        _ if img.color().has_alpha() => {
+            let rgba = img.to_rgba8();
+            accumulate_rgba_planes(
+                rgba.as_raw(),
+                w,
+                h,
+                &x_bucket,
+                &mut sr,
+                &mut sg,
+                &mut sb,
+                &mut counts,
+            );
         }
         _ => {
             let rgb = img.to_rgb8();
@@ -287,6 +312,33 @@ fn accumulate_planes(
             sr[cell] += px[0] as f64;
             sg[cell] += px[1] as f64;
             sb[cell] += px[2] as f64;
+            counts[cell] += 1;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn accumulate_rgba_planes(
+    raw: &[u8],
+    w: usize,
+    h: usize,
+    x_bucket: &[usize],
+    sr: &mut [f64; PIXELS],
+    sg: &mut [f64; PIXELS],
+    sb: &mut [f64; PIXELS],
+    counts: &mut [u32; PIXELS],
+) {
+    let stride = w * 4;
+    for y in 0..h {
+        let row_off = ((y * GRID) / h) * GRID;
+        let row = &raw[y * stride..(y + 1) * stride];
+        for (x, px) in row.chunks_exact(4).enumerate() {
+            let cell = row_off + x_bucket[x];
+            let a = px[3] as f64 / 255.0;
+            let inv = 255.0 * (1.0 - a);
+            sr[cell] += px[0] as f64 * a + inv;
+            sg[cell] += px[1] as f64 * a + inv;
+            sb[cell] += px[2] as f64 * a + inv;
             counts[cell] += 1;
         }
     }
@@ -442,5 +494,39 @@ mod tests {
         let lsh_flip = vision_lsh_hash(&d_mir_flipped);
         let lsh_dist = (lsh_orig ^ lsh_flip).count_ones();
         assert!(lsh_dist <= 4, "expected tight mirror LSH, got {lsh_dist}");
+    }
+
+    #[test]
+    fn transparent_rgba_with_hidden_rgb_garbage_matches_identically() {
+        let mut a = image::RgbaImage::new(64, 64);
+        let mut b = image::RgbaImage::new(64, 64);
+        for y in 0..64 {
+            for x in 0..64 {
+                if (16..48).contains(&x) && (16..48).contains(&y) {
+                    let px = image::Rgba([200, 60, 40, 255]);
+                    a.put_pixel(x, y, px);
+                    b.put_pixel(x, y, px);
+                } else {
+                    a.put_pixel(x, y, image::Rgba([0, 0, 0, 0]));
+                    b.put_pixel(x, y, image::Rgba([255, 255, 255, 0]));
+                }
+            }
+        }
+        let da = extract_vision_descriptor(&DynamicImage::ImageRgba8(a));
+        let db = extract_vision_descriptor(&DynamicImage::ImageRgba8(b));
+        assert!(vision_similarity_ratio(&da, &db) >= 0.99);
+    }
+
+    #[test]
+    fn monochrome_images_score_full_similarity_without_chroma_penalty() {
+        let mut a = RgbImage::new(64, 64);
+        for y in 0..64 {
+            for x in 0..64 {
+                let v = ((x * 5 + y * 3) % 250) as u8;
+                a.put_pixel(x, y, Rgb([v, v, v]));
+            }
+        }
+        let da = extract_vision_descriptor(&DynamicImage::ImageRgb8(a));
+        assert!(vision_similarity_ratio(&da, &da) >= 0.99);
     }
 }

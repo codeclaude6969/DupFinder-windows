@@ -12,12 +12,22 @@ pub struct PreFlightReport {
 }
 
 pub fn audit_cleanup_selection(groups: &[DuplicateGroup]) -> PreFlightReport {
+    audit_group_cleanup(groups, None)
+}
+
+pub fn audit_group_cleanup(
+    groups: &[DuplicateGroup],
+    target_group_id: Option<u64>,
+) -> PreFlightReport {
     let mut total_selected = 0usize;
     let mut total_bytes = 0u64;
     let mut groups_leaving_zero_copies = Vec::new();
     let mut non_recyclable_paths = Vec::new();
 
     for group in groups {
+        if target_group_id.is_some_and(|gid| group.group_id != gid) {
+            continue;
+        }
         let selected_count = group
             .members
             .iter()
@@ -55,7 +65,16 @@ pub fn execute_safe_recycle(
     allow_last_copy_override: bool,
     skip_non_recyclable: bool,
 ) -> CleanupOutcome {
-    let report = audit_cleanup_selection(groups);
+    execute_safe_recycle_filtered(groups, None, allow_last_copy_override, skip_non_recyclable)
+}
+
+pub fn execute_safe_recycle_filtered(
+    groups: &mut Vec<DuplicateGroup>,
+    target_group_id: Option<u64>,
+    allow_last_copy_override: bool,
+    skip_non_recyclable: bool,
+) -> CleanupOutcome {
+    let report = audit_group_cleanup(groups, target_group_id);
     let mut outcome = CleanupOutcome::default();
 
     if !report.groups_leaving_zero_copies.is_empty() && !allow_last_copy_override {
@@ -67,6 +86,9 @@ pub fn execute_safe_recycle(
     }
 
     for group in groups.iter_mut() {
+        if target_group_id.is_some_and(|gid| group.group_id != gid) {
+            continue;
+        }
         let mut retained = Vec::with_capacity(group.members.len());
         for member in group.members.drain(..) {
             if !member.selected_for_removal {
@@ -108,6 +130,7 @@ pub fn execute_safe_recycle(
             }
         }
         group.members = retained;
+        group.reclaimable_bytes = crate::hashing::compute_reclaimable_bytes(&group.members);
     }
 
     groups.retain(|g| g.members.len() > 1);

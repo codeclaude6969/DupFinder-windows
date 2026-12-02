@@ -8,7 +8,8 @@ use crate::hashing::{
     apply_auto_select, compute_reclaimable_bytes, hash_and_group_images, regroup_cached_entries,
 };
 use crate::safety::{
-    audit_cleanup_selection, execute_safe_recycle, execute_single_recycle, PreFlightReport,
+    audit_cleanup_selection, audit_group_cleanup, execute_safe_recycle_filtered,
+    execute_single_recycle, PreFlightReport,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -304,8 +305,9 @@ impl AppState {
         apply_auto_select(&mut self.groups, rule);
     }
 
-    pub fn preflight_audit(&self) -> PreFlightReport {
-        audit_cleanup_selection(&self.groups)
+    pub fn preflight_audit(&self, active_group_only: bool) -> PreFlightReport {
+        let gid = active_group_only.then_some(self.selected_group_id).flatten();
+        audit_group_cleanup(&self.groups, gid)
     }
 
     pub fn summary_counts(&self) -> (usize, usize, usize, u64) {
@@ -327,9 +329,15 @@ impl AppState {
         &mut self,
         override_last_copy: bool,
         skip_non_recyclable: bool,
+        active_group_only: bool,
     ) -> String {
-        let outcome =
-            execute_safe_recycle(&mut self.groups, override_last_copy, skip_non_recyclable);
+        let gid = active_group_only.then_some(self.selected_group_id).flatten();
+        let outcome = execute_safe_recycle_filtered(
+            &mut self.groups,
+            gid,
+            override_last_copy,
+            skip_non_recyclable,
+        );
         self.cache_epoch = self.cache_epoch.wrapping_add(1);
         // Prune deleted paths from cached_entries in memory (zero disk stat syscalls)
         if !outcome.deleted_paths.is_empty() {

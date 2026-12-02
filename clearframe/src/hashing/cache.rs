@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-const CACHE_MAGIC: &[u8; 8] = b"CFSC0001";
+const CACHE_MAGIC: &[u8; 8] = b"CFSC0002";
 const MAX_CACHE_ENTRIES: usize = 250_000;
 const MAX_KEY_BYTES: usize = 32_768;
 

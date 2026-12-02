@@ -1,5 +1,7 @@
+import { Theme } from "../theme.slint";
+
 export component FolderIcon inherits Path {
-    in property <color> icon-color: #2563EB;
+    in property <color> icon-color: Theme.accent;
 
     width: 15px;
     height: 15px;
@@ -16,7 +18,7 @@ export component FolderIcon inherits Path {
 }
 
 export component SettingsIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text;
 
     width: 15px;
     height: 15px;
@@ -33,10 +35,10 @@ export component SettingsIcon inherits Path {
 }
 
 export component TrashIcon inherits Path {
-    in property <color> icon-color: #DC2626;
+    in property <color> icon-color: Theme.text;
 
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     viewbox-x: -1;
     viewbox-y: -1;
     viewbox-width: 26;
@@ -50,7 +52,7 @@ export component TrashIcon inherits Path {
 }
 
 export component PlayIcon inherits Path {
-    in property <color> icon-color: #FFFFFF;
+    in property <color> icon-color: Theme.on-accent;
 
     width: 12px;
     height: 12px;
@@ -63,16 +65,16 @@ export component PlayIcon inherits Path {
 }
 
 export component StopIcon inherits Rectangle {
-    in property <color> icon-color: #0B0F19;
+    in property <color> icon-color: Theme.text;
 
     width: 10px;
     height: 10px;
-    border-radius: 2.5px;
+    border-radius: 2px;
     background: root.icon-color;
 }
 
 export component CloseIcon inherits Path {
-    in property <color> icon-color: #667085;
+    in property <color> icon-color: Theme.text-muted;
 
     width: 12px;
     height: 12px;
@@ -89,7 +91,7 @@ export component CloseIcon inherits Path {
 }
 
 export component CheckIcon inherits Path {
-    in property <color> icon-color: #FFFFFF;
+    in property <color> icon-color: Theme.on-accent;
 
     width: 11px;
     height: 11px;
@@ -106,7 +108,7 @@ export component CheckIcon inherits Path {
 }
 
 export component SearchIcon inherits Path {
-    in property <color> icon-color: #667085;
+    in property <color> icon-color: Theme.text-muted;
 
     width: 14px;
     height: 14px;
@@ -123,10 +125,10 @@ export component SearchIcon inherits Path {
 }
 
 export component SidebarLeftIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text-muted;
 
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     viewbox-x: -1;
     viewbox-y: -1;
     viewbox-width: 26;
@@ -139,25 +141,8 @@ export component SidebarLeftIcon inherits Path {
     commands: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M9 3v18";
 }
 
-export component SidebarRightIcon inherits Path {
-    in property <color> icon-color: #475467;
-
-    width: 16px;
-    height: 16px;
-    viewbox-x: -1;
-    viewbox-y: -1;
-    viewbox-width: 26;
-    viewbox-height: 26;
-    fill: transparent;
-    stroke: root.icon-color;
-    stroke-width: 1.6px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    commands: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M15 3v18";
-}
-
 export component ExternalOpenIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text-muted;
 
     width: 14px;
     height: 14px;
@@ -174,27 +159,44 @@ export component ExternalOpenIcon inherits Path {
 }
 
 export component ChevronLeftIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text;
 
-    width: 12px;
-    height: 12px;
+    width: 13px;
+    height: 13px;
     viewbox-x: -1;
     viewbox-y: -1;
     viewbox-width: 26;
     viewbox-height: 26;
     fill: transparent;
     stroke: root.icon-color;
-    stroke-width: 2px;
+    stroke-width: 1.8px;
     stroke-line-cap: round;
     stroke-line-join: round;
     commands: "M15 18l-6-6 6-6";
 }
 
 export component ChevronRightIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text;
 
-    width: 12px;
-    height: 12px;
+    width: 13px;
+    height: 13px;
+    viewbox-x: -1;
+    viewbox-y: -1;
+    viewbox-width: 26;
+    viewbox-height: 26;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 1.8px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M9 18l6-6-6-6";
+}
+
+export component ChevronDownIcon inherits Path {
+    in property <color> icon-color: Theme.text-muted;
+
+    width: 10px;
+    height: 10px;
     viewbox-x: -1;
     viewbox-y: -1;
     viewbox-width: 26;
@@ -204,11 +206,11 @@ export component ChevronRightIcon inherits Path {
     stroke-width: 2px;
     stroke-line-cap: round;
     stroke-line-join: round;
-    commands: "M9 18l6-6-6-6";
+    commands: "M6 9l6 6 6-6";
 }
 
 export component ZoomInIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text;
 
     width: 14px;
     height: 14px;
@@ -225,7 +227,7 @@ export component ZoomInIcon inherits Path {
 }
 
 export component ZoomOutIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text;
 
     width: 14px;
     height: 14px;
@@ -242,7 +244,7 @@ export component ZoomOutIcon inherits Path {
 }
 
 export component MaximizeViewIcon inherits Path {
-    in property <color> icon-color: #475467;
+    in property <color> icon-color: Theme.text;
 
     width: 13px;
     height: 13px;
@@ -256,4 +258,68 @@ export component MaximizeViewIcon inherits Path {
     stroke-line-cap: round;
     stroke-line-join: round;
     commands: "M15 3h6v6 M9 21H3v-6 M21 3l-7 7 M3 21l7-7";
+}
+
+export component WinMinimizeIcon inherits Path {
+    in property <color> icon-color: Theme.text;
+
+    width: 12px;
+    height: 12px;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 1.2px;
+    stroke-line-cap: round;
+    commands: "M1.5 6h9";
+}
+
+export component WinMaximizeIcon inherits Path {
+    in property <color> icon-color: Theme.text;
+
+    width: 12px;
+    height: 12px;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 1.2px;
+    stroke-line-join: round;
+    commands: "M1.75 1.75h8.5v8.5h-8.5z";
+}
+
+export component WinRestoreIcon inherits Path {
+    in property <color> icon-color: Theme.text;
+
+    width: 12px;
+    height: 12px;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 1.2px;
+    stroke-line-join: round;
+    commands: "M3.75 3.75v-2h6.5v6.5h-2 M1.75 3.75h6.5v6.5h-6.5z";
+}
+
+export component WinCloseIcon inherits Path {
+    in property <color> icon-color: Theme.text;
+
+    width: 12px;
+    height: 12px;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    fill: transparent;
+    stroke: root.icon-color;
+    stroke-width: 1.2px;
+    stroke-line-cap: round;
+    commands: "M2 2l8 8 M10 2L2 10";
 }

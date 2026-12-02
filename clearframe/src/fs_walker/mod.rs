@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
-const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "gif"];
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "jpg", "jpeg", "jpe", "jfif", "png", "webp", "bmp", "tif", "tiff", "gif",
+];
 
 const PROTECTED_SEGMENTS: &[&str] = &[
     "windows",
@@ -245,7 +247,7 @@ pub fn collect_image_entries(
         .collect();
 
     let mut entries = Vec::with_capacity(outcomes.len());
-    let mut seen_paths: HashSet<PathBuf> = HashSet::with_capacity(outcomes.len());
+    let mut seen_paths: HashSet<String> = HashSet::with_capacity(outcomes.len());
     let mut next_id: u64 = 1;
 
     for outcome in outcomes {
@@ -256,7 +258,7 @@ pub fn collect_image_entries(
                 size_bytes,
                 modified_epoch_secs,
             } => {
-                if !seen_paths.insert(dedup_key) {
+                if !seen_paths.insert(crate::hashing::cache::cache_path_key(&dedup_key)) {
                     continue;
                 }
                 let file_name = path

@@ -1,20 +1,55 @@
-# macOS-Inspired Light Studio Glass & Vibrancy Design Tokens
+# ClearFrame – theme.md (Rust + Slint)
 
-Authoritative Slint implementation: `clearframe/ui/theme/tokens.slint`.
+Single theme: **Light, white-first, light-blue accent, soft glass panels.**
+No theme toggle in the UI, so no theme button and no runtime switching. Everything lives in one `Theme` global (`clearframe/ui/theme.slint`).
 
-## Pure Light macOS Studio Workspace
-- **Workspace Layout**: Collapsible macOS Vibrancy Group Sidebar (`288px`) + Full-Width Light Gallery Comparison Stage (with inline Keep/Compare metadata diff, Prev/Next navigation & horizontal Visual Copies Filmstrip), plus Interactive Large View Zoom Lightbox.
-- **Ambient Backdrop (`bg-backdrop`)**: Soft airy gradient `@linear-gradient(145deg, #E6EEF9 0%, #F4F6FB 48%, #E9EFF8 100%)` with subtle radial studio glow accents (`#007AFF18`, `#5856D614`) behind translucent frosted glass panels.
-- **Frosted Glass Card (`bg-surface`)**: `#FFFFFFEB` with `1px solid #DCE3EF` specular border (`16px` radius) and layered elevation (`18px` blur).
-- **Sidebar Vibrancy (`bg-sidebar`)**: `#F2F5FAEA` with floating rounded inset selection items (`#007AFF18`).
-- **Traffic-Light Window Controls**: Top-left macOS dots (`#FF5F57`, `#FEBC2E`, `#28C840`) with hover glyphs inside the unified titlebar.
-- **Subtle / Gallery Matte (`bg-subtle`)**: `#F7F9FDCC`
-- **Control Track (`bg-track`)**: `#0F172A0E` (macOS segmented control recessed track + `#FFFFFFF7` floating active capsule)
-- **Primary Ink (`text-primary`)**: `#0F172A`
-- **Secondary Ink (`text-secondary`)**: `#475569`
-- **Muted Ink (`text-muted`)**: `#64748B`
-- **macOS System Blue Accent (`accent-primary`)**: `#007AFF` (`#0066D6` hover, `#0051A8` pressed)
-- **Semantic Status** (paired with explicit text labels):
-  - Keep / Verified Safe: `#1D9A45` on `#F0FDF4`
-  - Warning / Guard: `#C26D00` on `#FFFBEB`
-  - Remove / Danger: `#E03E36` on `#FEF2F2`
+---
+
+## 1. Principles
+
+- White first: the window is almost white, blue appears only as a faint tint and as the accent.
+- Image first: previews get the most space, chrome stays thin.
+- One accent (blue) for "keep" and primary actions, one danger color (red) for "remove".
+- Glass = translucent white + hairline border + soft shadow. Slint has no backdrop blur.
+
+---
+
+## 2. Colors
+
+| Token | Value | Use |
+|---|---|---|
+| `bg-top` | `#FFFFFF` | Window gradient start |
+| `bg-mid` | `#F8FBFF` | Window gradient middle (55%) |
+| `bg-bottom` | `#EEF5FF` | Window gradient end |
+| `glow-a` | `#96C8FF52` | Top-right soft blue glow |
+| `glow-b` | `#AAD2FF42` | Bottom-left soft blue glow |
+| `text` | `#1B2230` | Primary text |
+| `text-muted` | `#566174` | Secondary text, hints |
+| `accent` | `#1F5FBF` | Primary button, Keep, selection outline |
+| `accent-soft` | `#1F5FBF1F` | Chip background (match %) |
+| `on-accent` | `#FFFFFF` | Text on accent / danger |
+| `danger` | `#C2352B` | Remove label, danger border, Recycle button |
+| `glass-header` | `#FFFFFF73` | Title bar fill (45%) |
+| `glass-sidebar` | `#FFFFFF66` | Sidebar fill (40%) |
+| `glass-bar` | `#FFFFFF8C` | Action bar, segmented control (55%) |
+| `glass-input` | `#FFFFFFA6` | Search field (65%) |
+| `row-selected` | `#FFFFFFD9` | Selected group row (85%) |
+| `row-hover` | `#FFFFFF99` | Row hover (60%) |
+| `segment-active` | `#FFFFFF` | Active segmented item |
+| `hairline` | `#1F5FBF1F` | Header/sidebar dividers |
+| `border` | `#1B22302E` | Outlined buttons |
+| `border-soft` | `#1B22301F` | Inputs, action bar |
+| `preview-bg` | `#05070A` | Behind images in compare view |
+| `win-hover` | `#80808033` | Window button hover |
+| `win-close-hover` | `#C42B1C` | Close button hover |
+| `shadow-card` | `#1B223038` | Image cards (22%) |
+| `shadow-bar` | `#1B22301F` | Action bar (12%) |
+
+---
+
+## 3. Typography & Sizes
+
+- Fonts: `Inter` (`13px` UI, `12px` meta/chips, `11px` 600 tracked labels) and `Space Grotesk` (`18px` 600 app & group titles), bundled in `clearframe/ui/fonts/`.
+- `titlebar-h`: `48px`, `window-btn-w`: `46px`, `sidebar-w`: `292px`, `btn-h`: `32px` (title bar) / `36px` (elsewhere).
+- Radii: `radius-btn`: `10px`, `radius-card`: `18px`, `radius-thumb`: `8px` (`10px` copies strip), `radius-chip`: `20px`.
+- Rules: Never use pure black for text; keep/primary = blue, remove/delete = red; accessible labels on every icon-only button; hit targets `>= 32px`; all values sourced from `Theme`.

@@ -1,14 +1,21 @@
-import { Theme } from "./theme/tokens.slint";
+import "./fonts/Inter-Regular.ttf";
+import "./fonts/Inter-SemiBold.ttf";
+import "./fonts/SpaceGrotesk-SemiBold.ttf";
+
+import { Theme } from "./theme.slint";
+import { GlassModalSurface } from "./components/common.slint";
+import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./components/dialogs.slint";
 import { FolderItem } from "./components/folder_panel.slint";
 import { FolderModal } from "./components/folders_modal.slint";
 import { GroupBrowserPane } from "./components/group_browser.slint";
-import { GroupMemberItem, GroupSummaryItem } from "./components/group_row.slint";
-import { ComparisonMetadata } from "./components/inline_details.slint";
+import {
+    ComparisonMetadata,
+    GroupMemberItem,
+    GroupSummaryItem,
+} from "./components/group_row.slint";
 import { LargeImageViewer } from "./components/large_viewer.slint";
-import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./components/dialogs.slint";
 import { ScanSettingsState, SettingsModal } from "./components/settings_modal.slint";
 import { StudioStagePane } from "./components/studio_stage.slint";
-import { SummaryRulesRibbon } from "./components/summary_ribbon.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
 
 export {
@@ -22,13 +29,14 @@ export {
 export component AppWindow inherits Window {
     title: "ClearFrame";
     icon: @image-url("../assets/clearframe_icon.png");
+    default-font-family: Theme.font-ui;
     no-frame: true;
     resize-border-width: 6px;
     preferred-width: 1440px;
     preferred-height: 880px;
-    min-width: 1120px;
-    min-height: 720px;
-    background: Theme.bg-canvas;
+    min-width: 960px;
+    min-height: 600px;
+    background: Theme.window-bg;
 
     // Window & Scan State
     in property <string> app-version: "";
@@ -37,7 +45,6 @@ export component AppWindow inherits Window {
     in property <bool> is-scanning: false;
     in property <float> scan-progress: 0.0;
     in property <string> status-message: "Ready";
-    in property <string> diagnostics-label: "";
     in property <int> exact-group-count: 0;
     in property <int> similar-group-count: 0;
     in property <int> selected-file-count: 0;
@@ -52,6 +59,7 @@ export component AppWindow inherits Window {
     in-out property <int> active-group-index: -1;
     in property <int> active-group-id: -1;
     in property <int> active-group-selected-count: 0;
+    in property <string> active-group-reclaimable-label: "0.0 MB";
     in-out property <int> focused-entry-id: -1;
     in property <string> active-group-title: "";
     in property <image> keep-preview;
@@ -80,6 +88,9 @@ export component AppWindow inherits Window {
     in-out property <bool> show-folders-dialog: false;
     in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
+    in-out property <bool> recycle-scope-active-group: false;
+    in-out property <int> confirm-recycle-count: 0;
+    in-out property <string> confirm-recycle-label: "0.0 MB";
     in-out property <bool> show-single-confirm-dialog: false;
     in-out property <int> single-recycle-group-id: -1;
     in-out property <int> single-recycle-entry-id: -1;
@@ -93,7 +104,7 @@ export component AppWindow inherits Window {
     callback minimize-window();
     callback toggle-maximize();
     callback close-window();
-    callback drag-window-by(float, float);
+    callback drag-window();
 
     // App Callbacks
     callback start-scan();
@@ -112,8 +123,8 @@ export component AppWindow inherits Window {
     callback select-group(int);
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
-    callback prepare-recycle-dialog();
-    callback confirm-recycle(bool, bool);
+    callback prepare-recycle-dialog(bool);
+    callback confirm-recycle(bool, bool, bool);
     callback confirm-single-recycle(int, int);
     callback reveal-in-explorer(int, int);
     callback open-image-file(int, int);
@@ -253,34 +264,36 @@ export component AppWindow inherits Window {
         Rectangle {
             width: 100%;
             height: 100%;
-            background: Theme.bg-backdrop;
+            background: Theme.window-bg;
             border-width: root.is-maximized ? 0px : 1px;
-            border-color: Theme.border-strong;
+            border-color: Theme.border-soft;
             clip: true;
 
-            // Subtle macOS ambient studio glow behind frosted glass surfaces
-            Rectangle {
-                x: -120px;
-                y: -90px;
-                width: 480px;
-                height: 480px;
-                background: @radial-gradient(circle, #007AFF18 0%, #007AFF00 70%);
-            }
+            // Soft blue ambient glows behind translucent glass panels
             Rectangle {
                 x: parent.width - 420px;
-                y: parent.height - 360px;
-                width: 520px;
+                y: -160px;
+                width: 700px;
+                height: 560px;
+                background: @radial-gradient(circle, Theme.glow-a 0%, transparent 100%);
+            }
+
+            Rectangle {
+                x: -180px;
+                y: parent.height - 380px;
+                width: 640px;
                 height: 520px;
-                background: @radial-gradient(circle, #5856D614 0%, #5856D600 70%);
+                background: @radial-gradient(circle, Theme.glow-b 0%, transparent 100%);
             }
 
             VerticalLayout {
                 CustomTitleBar {
-                    app-title: "ClearFrame " + root.app-version;
+                    app-title: "ClearFrame";
                     status-summary: root.status-message;
                     is-scanning: root.is-scanning;
                     is-maximized: root.is-maximized;
                     folder-count: root.folder-items.length;
+                    group-count: root.exact-group-count + root.similar-group-count;
                     selected-file-count: root.selected-file-count;
                     reclaimable-label: root.reclaimable-label;
                     start-scan => { root.start-scan(); }
@@ -288,42 +301,33 @@ export component AppWindow inherits Window {
                     open-folders => { root.show-folders-dialog = true; }
                     open-settings => { root.show-settings-dialog = true; }
                     request-recycle => {
+                        root.recycle-scope-active-group = false;
                         root.recycle-override-confirmed = false;
                         root.recycle-skip-non-recyclable = true;
-                        root.prepare-recycle-dialog();
+                        root.prepare-recycle-dialog(false);
                         root.show-confirm-dialog = true;
                     }
                     minimize-window => { root.minimize-window(); }
                     toggle-maximize => { root.toggle-maximize(); }
                     close-window => { root.close-window(); }
-                    drag-window-by(dx, dy) => { root.drag-window-by(dx, dy); }
+                    drag-window => { root.drag-window(); }
                 }
 
                 if root.is-scanning : Rectangle {
                     height: 2px;
                     vertical-stretch: 0;
-                    background: Theme.border-hairline;
+                    background: Theme.hairline;
 
                     Rectangle {
                         height: 100%;
                         width: parent.width * Math.clamp(root.scan-progress, 0.0, 1.0);
-                        background: Theme.accent-primary;
+                        background: Theme.accent;
                     }
                 }
 
-                SummaryRulesRibbon {
-                    reclaimable-label: root.reclaimable-label;
-                    exact-group-count: root.exact-group-count;
-                    similar-group-count: root.similar-group-count;
-                    selected-file-count: root.selected-file-count;
-                    diagnostics-label: root.diagnostics-label;
-                    apply-auto-select(rule) => { root.apply-auto-select(rule); }
-                }
-
-                // 3-Column Studio Workspace: Left Queue | Center Gallery Stage + Filmstrip | Right Metadata Diff
+                // Docked Glass Sidebar + Main Comparison Stage
                 HorizontalLayout {
-                    padding: Theme.space-md;
-                    spacing: Theme.space-md;
+                    spacing: 0px;
                     vertical-stretch: 1;
 
                     if root.show-groups-sidebar : GroupBrowserPane {
@@ -346,6 +350,7 @@ export component AppWindow inherits Window {
                         total-group-count: root.group-items.length;
                         active-group-id: root.active-group-id;
                         active-group-selected-count: root.active-group-selected-count;
+                        active-group-reclaimable-label: root.active-group-reclaimable-label;
                         group-title: root.active-group-title;
                         keep-preview: root.keep-preview;
                         candidate-preview: root.candidate-preview;
@@ -368,11 +373,18 @@ export component AppWindow inherits Window {
                             root.single-recycle-name = fname;
                             root.show-single-confirm-dialog = true;
                         }
-                        group-select-action(gid, sel) => { root.group-select-action(gid, sel); }
+                        group-deselect(gid) => { root.group-select-action(gid, false); }
+                        apply-auto-select(rule) => { root.apply-auto-select(rule); }
                         keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
                         reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
                         dismiss-group(gid) => { root.dismiss-group(gid); }
-                        open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
+                        request-group-recycle => {
+                            root.recycle-scope-active-group = true;
+                            root.recycle-override-confirmed = false;
+                            root.recycle-skip-non-recyclable = true;
+                            root.prepare-recycle-dialog(true);
+                            root.show-confirm-dialog = true;
+                        }
                         open-large-view(is_compare) => {
                             workspace-focus.focus();
                             root.large-viewer-compare = is_compare;
@@ -395,38 +407,35 @@ export component AppWindow inherits Window {
     if root.is-drag-over : Rectangle {
         width: 100%;
         height: 100%;
-        background: #F4F5F7DC;
+        background: Theme.backdrop-scrim;
 
-        Rectangle {
+        GlassModalSurface {
             width: 380px;
             height: 164px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            background: Theme.bg-surface;
-            border-radius: Theme.radius-xl;
             border-width: 2px;
-            border-color: Theme.accent-primary;
-            drop-shadow-blur: 16px;
-            drop-shadow-offset-y: 4px;
-            drop-shadow-color: Theme.shadow-accent;
+            border-color: Theme.accent;
 
             VerticalLayout {
                 alignment: center;
-                spacing: Theme.space-sm;
-                padding: Theme.space-xl;
+                spacing: Theme.gap-sm;
+                padding: Theme.pad-main-h;
 
                 Text {
                     text: "Drop to Add Folders";
-                    font-size: 16px;
-                    font-weight: 700;
-                    color: Theme.accent-primary;
+                    font-family: Theme.font-title;
+                    font-size: Theme.fs-title;
+                    font-weight: 600;
+                    color: Theme.accent;
                     horizontal-alignment: center;
                 }
 
                 Text {
                     text: "Folders or image files will be added to your scan list";
-                    font-size: Theme.font-body;
-                    color: Theme.text-secondary;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    color: Theme.text-muted;
                     horizontal-alignment: center;
                     wrap: word-wrap;
                 }
@@ -465,8 +474,8 @@ export component AppWindow inherits Window {
 
     RecycleConfirmDialog {
         visible-dialog: root.show-confirm-dialog;
-        selected-count: root.selected-file-count;
-        reclaimable-label: root.reclaimable-label;
+        selected-count: root.confirm-recycle-count;
+        reclaimable-label: root.confirm-recycle-label;
         has-last-copy-warning: root.has-last-copy-warning;
         non-recyclable-count: root.non-recyclable-count;
         override-confirmed <=> root.recycle-override-confirmed;
@@ -474,7 +483,7 @@ export component AppWindow inherits Window {
         cancel => { root.show-confirm-dialog = false; }
         confirm(override_last, skip_unc) => {
             root.show-confirm-dialog = false;
-            root.confirm-recycle(override_last, skip_unc);
+            root.confirm-recycle(override_last, skip_unc, root.recycle-scope-active-group);
         }
     }
 

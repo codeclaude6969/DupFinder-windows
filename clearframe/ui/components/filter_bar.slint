@@ -1,5 +1,5 @@
-import { LineEdit } from "std-widgets.slint";
-import { Theme } from "../theme/tokens.slint";
+import { Theme } from "../theme.slint";
+import { SearchIcon } from "./icons.slint";
 
 component SegmentedFilterTab inherits Rectangle {
     in property <string> label;
@@ -7,21 +7,23 @@ component SegmentedFilterTab inherits Rectangle {
     callback clicked();
 
     horizontal-stretch: 1;
-    border-radius: Theme.radius-sm;
+    height: Theme.btn-h;
+    border-radius: Theme.radius-seg;
     background: root.is-active
-        ? Theme.bg-surface-solid
-        : (touch.has-hover ? Theme.bg-hover : transparent);
-    drop-shadow-blur: root.is-active ? 4px : 0px;
-    drop-shadow-offset-y: root.is-active ? 1px : 0px;
-    drop-shadow-color: root.is-active ? Theme.shadow-elevated : transparent;
+        ? Theme.segment-active
+        : (touch.has-hover ? Theme.row-hover : transparent);
+    drop-shadow-blur: root.is-active ? 8px : 0px;
+    drop-shadow-offset-y: root.is-active ? 2px : 0px;
+    drop-shadow-color: root.is-active ? Theme.shadow-bar : transparent;
 
     animate background { duration: 100ms; easing: ease-out; }
 
     Text {
         text: root.label;
-        font-size: 12px;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-ui;
         font-weight: root.is-active ? 600 : 500;
-        color: root.is-active ? Theme.text-primary : (touch.has-hover ? Theme.text-primary : Theme.text-secondary);
+        color: root.is-active ? Theme.text : Theme.text-muted;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -33,20 +35,21 @@ component SegmentedFilterTab inherits Rectangle {
 }
 
 export component FilterBar inherits VerticalLayout {
-    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Alerts
-    in-out property <int> active-sort: 0; // 0: Space, 1: Match %, 2: Copies
+    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar
     in-out property <string> search-text: "";
 
     callback filter-changed(int);
-    callback sort-changed(int);
     callback search-changed(string);
 
-    spacing: Theme.space-sm;
+    spacing: Theme.gap;
 
+    // Segmented Filter Control: All | Exact | Similar
     Rectangle {
-        height: 34px;
-        border-radius: Theme.radius-md;
-        background: Theme.bg-track;
+        height: 38px;
+        border-radius: Theme.radius-btn;
+        border-width: 1px;
+        border-color: Theme.border-soft;
+        background: Theme.glass-bar;
 
         HorizontalLayout {
             padding: 3px;
@@ -76,70 +79,50 @@ export component FilterBar inherits VerticalLayout {
                     root.filter-changed(2);
                 }
             }
-            SegmentedFilterTab {
-                label: "Alerts";
-                is-active: root.active-tab == 3;
-                clicked => {
-                    root.active-tab = 3;
-                    root.filter-changed(3);
+        }
+    }
+
+    // Translucent Glass Search Input
+    Rectangle {
+        height: Theme.btn-h-lg;
+        border-radius: Theme.radius-btn;
+        border-width: 1px;
+        border-color: search-input.has-focus ? Theme.accent : Theme.border-soft;
+        background: Theme.glass-input;
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: Theme.gap-sm;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                SearchIcon {
+                    icon-color: Theme.text-muted;
                 }
             }
-        }
-    }
 
-    LineEdit {
-        height: 34px;
-        placeholder-text: "Search filename or path...";
-        text <=> root.search-text;
-        edited(val) => { root.search-changed(val); }
-    }
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
 
-    HorizontalLayout {
-        height: 28px;
-        spacing: 6px;
-
-        Text {
-            text: "Sort";
-            font-size: 11px;
-            font-weight: 600;
-            color: Theme.text-muted;
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-        }
-
-        Rectangle {
-            horizontal-stretch: 1;
-            height: 28px;
-            border-radius: Theme.radius-md;
-            background: Theme.bg-track;
-
-            HorizontalLayout {
-                padding: 2px;
-                spacing: 2px;
-
-                SegmentedFilterTab {
-                    label: "Space";
-                    is-active: root.active-sort == 0;
-                    clicked => {
-                        root.active-sort = 0;
-                        root.sort-changed(0);
-                    }
+                if root.search-text == "" : Text {
+                    text: "Search groups";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
                 }
-                SegmentedFilterTab {
-                    label: "Match %";
-                    is-active: root.active-sort == 1;
-                    clicked => {
-                        root.active-sort = 1;
-                        root.sort-changed(1);
-                    }
-                }
-                SegmentedFilterTab {
-                    label: "Copies";
-                    is-active: root.active-sort == 2;
-                    clicked => {
-                        root.active-sort = 2;
-                        root.sort-changed(2);
-                    }
+
+                search-input := TextInput {
+                    text <=> root.search-text;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.search-changed(self.text); }
                 }
             }
         }
