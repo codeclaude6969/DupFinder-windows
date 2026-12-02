@@ -84,14 +84,16 @@ export component BottomActionBar inherits Rectangle {
                 spacing: Theme.gap-sm;
 
                 Rectangle {
-                    width: auto-btn.preferred-width;
-                    height: Theme.btn-h-lg;
                     horizontal-stretch: 0;
+                    height: Theme.btn-h-lg;
 
-                    auto-btn := AppButton {
-                        label: "Auto-select ▾";
-                        variant: ButtonVariant.Secondary;
-                        clicked => { root.menu-open = !root.menu-open; }
+                    HorizontalLayout {
+                        padding: 0px;
+                        auto-btn := AppButton {
+                            label: "Auto-select ▾";
+                            variant: ButtonVariant.Secondary;
+                            clicked => { root.menu-open = !root.menu-open; }
+                        }
                     }
 
                     if root.menu-open : Rectangle {
