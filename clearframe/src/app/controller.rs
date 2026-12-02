@@ -313,7 +313,11 @@ impl AppState {
     }
 
     pub fn summary_counts(&self) -> (usize, usize, usize, u64) {
-        let exact = self.groups.iter().filter(|g| g.kind == MatchKind::Exact).count();
+        let exact = self
+            .groups
+            .iter()
+            .filter(|g| g.kind == MatchKind::Exact)
+            .count();
         let similar = self.groups.len().saturating_sub(exact);
         let report = audit_cleanup_selection(&self.groups);
         (exact, similar, report.total_selected, report.total_bytes)
