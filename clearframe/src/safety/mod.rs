@@ -60,14 +60,6 @@ pub fn audit_group_cleanup(
     }
 }
 
-pub fn execute_safe_recycle(
-    groups: &mut Vec<DuplicateGroup>,
-    allow_last_copy_override: bool,
-    skip_non_recyclable: bool,
-) -> CleanupOutcome {
-    execute_safe_recycle_filtered(groups, None, allow_last_copy_override, skip_non_recyclable)
-}
-
 pub fn execute_safe_recycle_filtered(
     groups: &mut Vec<DuplicateGroup>,
     target_group_id: Option<u64>,

@@ -103,7 +103,7 @@ pub fn find_exact_groups(
         }
 
         // Optional Stage 4: Strict byte-by-byte verification against the anchor file
-        let verified_idxs = if byte_verify_exact {
+        let mut verified_idxs = if byte_verify_exact {
             let anchor = &entries[idxs[0]].path;
             let mut kept = vec![idxs[0]];
             for &idx in &idxs[1..] {
