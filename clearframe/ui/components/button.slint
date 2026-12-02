@@ -13,7 +13,6 @@ export component AppButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> titlebar: false;
     in property <bool> has-icon: false;
-    in property <bool> has-trailing-icon: false;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
@@ -45,10 +44,10 @@ export component AppButton inherits Rectangle {
     HorizontalLayout {
         padding-left: root.titlebar ? 14px : 16px;
         padding-right: root.titlebar ? 14px : 16px;
-        spacing: (root.has-icon || root.has-trailing-icon) ? 6px : 0px;
+        spacing: root.has-icon ? 6px : 0px;
         alignment: center;
 
-        if root.has-icon : VerticalLayout {
+        VerticalLayout {
             alignment: center;
             horizontal-stretch: 0;
             @children

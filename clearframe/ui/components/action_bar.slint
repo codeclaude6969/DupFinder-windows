@@ -83,10 +83,80 @@ export component BottomActionBar inherits Rectangle {
                 horizontal-stretch: 0;
                 spacing: Theme.gap-sm;
 
-                auto-btn := AppButton {
-                    label: "Auto-select ▾";
-                    variant: ButtonVariant.Secondary;
-                    clicked => { root.menu-open = !root.menu-open; }
+                Rectangle {
+                    width: auto-btn.preferred-width;
+                    height: Theme.btn-h-lg;
+                    horizontal-stretch: 0;
+
+                    auto-btn := AppButton {
+                        label: "Auto-select ▾";
+                        variant: ButtonVariant.Secondary;
+                        clicked => { root.menu-open = !root.menu-open; }
+                    }
+
+                    if root.menu-open : Rectangle {
+                        x: 0px;
+                        y: -self.height - 8px;
+                        width: 204px;
+                        height: 212px;
+                        border-radius: Theme.radius-btn;
+                        border-width: 1px;
+                        border-color: Theme.border-soft;
+                        background: Theme.glass-modal;
+                        drop-shadow-blur: 24px;
+                        drop-shadow-offset-y: 8px;
+                        drop-shadow-color: Theme.shadow-card;
+
+                        VerticalLayout {
+                            padding: 6px;
+                            spacing: 2px;
+
+                            AutoSelectMenuRow {
+                                label: "Keep Best Quality";
+                                clicked => {
+                                    root.menu-open = false;
+                                    root.apply-auto-select(0);
+                                }
+                            }
+                            AutoSelectMenuRow {
+                                label: "Keep Oldest";
+                                clicked => {
+                                    root.menu-open = false;
+                                    root.apply-auto-select(1);
+                                }
+                            }
+                            AutoSelectMenuRow {
+                                label: "Keep Newest";
+                                clicked => {
+                                    root.menu-open = false;
+                                    root.apply-auto-select(2);
+                                }
+                            }
+                            AutoSelectMenuRow {
+                                label: "Keep Largest File";
+                                clicked => {
+                                    root.menu-open = false;
+                                    root.apply-auto-select(3);
+                                }
+                            }
+                            HairlineDivider {}
+                            AutoSelectMenuRow {
+                                label: "Deselect Group";
+                                clicked => {
+                                    root.menu-open = false;
+                                    root.group-deselect(root.active-group-id);
+                                }
+                            }
+                            AutoSelectMenuRow {
+                                label: "Deselect All Groups";
+                                danger: true;
+                                clicked => {
+                                    root.menu-open = false;
+                                    root.apply-auto-select(4);
+                                }
+                            }
+                        }
+                    }
                 }
 
                 AppButton {
@@ -107,70 +177,6 @@ export component BottomActionBar inherits Rectangle {
                         root.menu-open = false;
                         root.request-group-recycle();
                     }
-                }
-            }
-        }
-    }
-
-    if root.menu-open : Rectangle {
-        x: auto-btn.x;
-        y: -self.height - 8px;
-        width: 204px;
-        height: 212px;
-        border-radius: Theme.radius-btn;
-        border-width: 1px;
-        border-color: Theme.border-soft;
-        background: Theme.glass-modal;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-y: 8px;
-        drop-shadow-color: Theme.shadow-card;
-
-        VerticalLayout {
-            padding: 6px;
-            spacing: 2px;
-
-            AutoSelectMenuRow {
-                label: "Keep Best Quality";
-                clicked => {
-                    root.menu-open = false;
-                    root.apply-auto-select(0);
-                }
-            }
-            AutoSelectMenuRow {
-                label: "Keep Oldest";
-                clicked => {
-                    root.menu-open = false;
-                    root.apply-auto-select(1);
-                }
-            }
-            AutoSelectMenuRow {
-                label: "Keep Newest";
-                clicked => {
-                    root.menu-open = false;
-                    root.apply-auto-select(2);
-                }
-            }
-            AutoSelectMenuRow {
-                label: "Keep Largest File";
-                clicked => {
-                    root.menu-open = false;
-                    root.apply-auto-select(3);
-                }
-            }
-            HairlineDivider {}
-            AutoSelectMenuRow {
-                label: "Deselect Group";
-                clicked => {
-                    root.menu-open = false;
-                    root.group-deselect(root.active-group-id);
-                }
-            }
-            AutoSelectMenuRow {
-                label: "Deselect All Groups";
-                danger: true;
-                clicked => {
-                    root.menu-open = false;
-                    root.apply-auto-select(4);
                 }
             }
         }

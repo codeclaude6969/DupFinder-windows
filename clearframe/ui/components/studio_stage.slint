@@ -93,7 +93,8 @@ component ComparePreviewColumn inherits VerticalLayout {
             vertical-alignment: center;
         }
 
-        if card-touch.has-hover || expand-btn.hovered : expand-btn := AppIconButton {
+        expand-btn := AppIconButton {
+            visible: card-touch.has-hover || expand-btn.hovered;
             x: parent.width - self.width - 10px;
             y: 10px;
             accessible-text: "Open large view with zoom";

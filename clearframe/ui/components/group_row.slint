@@ -207,7 +207,8 @@ export component CopyFilmstripCard inherits Rectangle {
     }
 
     // Subtle top-right single delete button visible on hover
-    if touch.has-hover || del-touch.has-hover : Rectangle {
+    Rectangle {
+        visible: touch.has-hover || del-touch.has-hover;
         x: parent.width - 32px;
         y: 4px;
         width: 28px;
