@@ -367,6 +367,9 @@ fn compute_phash_from_grid(grid: &[f32; 1024]) -> u64 {
 
     let mut ac = coeffs[1..64].to_vec();
     ac.sort_by(|a, b| a.total_cmp(b));
+    if ac[62] - ac[0] <= 0.05 {
+        return 0;
+    }
     let median = ac[ac.len() / 2];
 
     let mut hash: u64 = 0;
