@@ -212,7 +212,10 @@ pub fn load_large_preview_for_window(
             return;
         };
         guard.large_entry_id = Some(entry_id);
-        (guard.find_member_path(group_id, entry_id), guard.cache_epoch)
+        (
+            guard.find_member_path(group_id, entry_id),
+            guard.cache_epoch,
+        )
     };
     let Some(path) = path_opt else {
         return;
