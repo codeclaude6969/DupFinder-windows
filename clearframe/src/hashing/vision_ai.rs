@@ -184,8 +184,10 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
         let mut flat = image::RgbImage::new(img.width(), img.height());
         for (dst, src) in flat
             .as_mut()
-            .chunks_exact_mut(3)
-            .zip(rgba.as_raw().chunks_exact(4))
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .zip(rgba.as_raw().as_chunks::<4>().0.iter())
         {
             let a = src[3] as u16;
             let inv = 255 - a;
@@ -336,7 +338,7 @@ fn accumulate_rgba_planes(
     for y in 0..h {
         let row_off = ((y * GRID) / h) * GRID;
         let row = &raw[y * stride..(y + 1) * stride];
-        for (x, px) in row.chunks_exact(4).enumerate() {
+        for (x, px) in row.as_chunks::<4>().0.iter().enumerate() {
             let cell = row_off + x_bucket[x];
             let a = px[3] as f64 / 255.0;
             let inv = 255.0 * (1.0 - a);

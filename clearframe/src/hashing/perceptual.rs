@@ -86,8 +86,10 @@ fn flatten_alpha_over_white(img: &DynamicImage) -> RgbImage {
     let mut flat = RgbImage::new(img.width(), img.height());
     for (dst, src) in flat
         .as_mut()
-        .chunks_exact_mut(3)
-        .zip(rgba.as_raw().chunks_exact(4))
+        .as_chunks_mut::<3>()
+        .0
+        .iter_mut()
+        .zip(rgba.as_raw().as_chunks::<4>().0.iter())
     {
         let a = src[3] as u16;
         let inv = 255 - a;
