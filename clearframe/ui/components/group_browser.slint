@@ -10,11 +10,13 @@ export component GroupBrowserPane inherits SurfaceCard {
     in-out property <int> active-group-index: -1;
 
     callback filter-changed(int);
+    callback sort-changed(int);
     callback search-changed(string);
     callback select-group(int);
 
     width: Theme.sidebar-width;
     horizontal-stretch: 0;
+    background: Theme.bg-sidebar;
     clip: true;
 
     VerticalLayout {
@@ -49,6 +51,7 @@ export component GroupBrowserPane inherits SurfaceCard {
 
             FilterBar {
                 filter-changed(tab) => { root.filter-changed(tab); }
+                sort-changed(s) => { root.sort-changed(s); }
                 search-changed(q) => { root.search-changed(q); }
             }
         }

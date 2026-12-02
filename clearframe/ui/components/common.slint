@@ -5,8 +5,8 @@ export component SurfaceCard inherits Rectangle {
     border-radius: Theme.radius-xl;
     border-width: 1px;
     border-color: Theme.border-hairline;
-    drop-shadow-blur: 6px;
-    drop-shadow-offset-y: 1px;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 5px;
     drop-shadow-color: Theme.shadow-subtle;
 }
 
@@ -34,6 +34,8 @@ export component EmptyStateBox inherits Rectangle {
 
     background: Theme.bg-subtle;
     border-radius: root.corner-radius;
+    border-width: 1px;
+    border-color: Theme.border-hairline;
 
     Text {
         text: root.message;

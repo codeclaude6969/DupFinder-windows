@@ -1,0 +1,114 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme/tokens.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+import { SurfaceCard } from "./common.slint";
+import { CopyFilmstripCard, GroupMemberItem } from "./group_row.slint";
+
+export component CopiesFilmstripBar inherits SurfaceCard {
+    in property <int> active-group-id: -1;
+    in property <int> active-group-selected-count: 0;
+    in property <[GroupMemberItem]> active-group-members: [];
+    in-out property <int> focused-entry-id: -1;
+
+    callback select-candidate(int);
+    callback toggle-member-selection(int, int);
+    callback delete-single-member(int, int, string);
+    callback group-select-action(int, bool);
+
+    height: 196px;
+    vertical-stretch: 0;
+    clip: true;
+
+    VerticalLayout {
+        padding-top: Theme.space-sm;
+        padding-bottom: Theme.space-xs;
+        spacing: 6px;
+
+        HorizontalLayout {
+            height: 30px;
+            vertical-stretch: 0;
+            padding-left: Theme.space-lg;
+            padding-right: Theme.space-lg;
+            alignment: space-between;
+
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: Theme.space-sm;
+
+                Text {
+                    text: "Copies in Group (" + root.active-group-members.length + ")";
+                    font-size: 13px;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: "· Prev/Next or Up/Down: groups · Left/Right: copies · F: zoom · Del: delete";
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: 6px;
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    AppButton {
+                        label: "Select Copies";
+                        compact: true;
+                        variant: ButtonVariant.Secondary;
+                        clicked => { root.group-select-action(root.active-group-id, true); }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    AppButton {
+                        label: "Deselect Group";
+                        compact: true;
+                        variant: ButtonVariant.Subtle;
+                        enabled: root.active-group-selected-count > 0;
+                        clicked => { root.group-select-action(root.active-group-id, false); }
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
+            vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+
+            HorizontalLayout {
+                padding-left: Theme.space-lg;
+                padding-right: Theme.space-lg;
+                padding-top: 2px;
+                spacing: Theme.space-sm;
+                alignment: start;
+
+                for member in root.active-group-members : CopyFilmstripCard {
+                    member: member;
+                    focused: member.entry_id == root.focused-entry-id;
+                    toggle-remove => {
+                        root.toggle-member-selection(member.group_id, member.entry_id);
+                    }
+                    inspect => {
+                        root.focused-entry-id = member.entry_id;
+                        root.select-candidate(member.entry_id);
+                    }
+                    delete-single => {
+                        root.delete-single-member(member.group_id, member.entry_id, member.file_name);
+                    }
+                }
+            }
+        }
+    }
+}

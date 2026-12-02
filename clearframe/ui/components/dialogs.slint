@@ -18,11 +18,12 @@ export component RecycleConfirmDialog inherits Rectangle {
     if root.visible-dialog : Rectangle {
         width: 100%;
         height: 100%;
-        background: #0B0F1955;
+        background: #0F172A38;
 
         TouchArea {}
 
         SurfaceCard {
+            background: Theme.bg-surface-solid;
             width: 480px;
             height: 236px + (root.has-last-copy-warning ? 84px : 0px) + (root.non-recyclable-count > 0 ? 84px : 0px);
             x: (parent.width - self.width) / 2;
@@ -106,6 +107,89 @@ export component RecycleConfirmDialog inherits Rectangle {
                                 clicked => {
                                     root.confirm(root.override-confirmed, root.skip-non-recyclable);
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SingleFileRecycleDialog inherits Rectangle {
+    in property <bool> visible-dialog: false;
+    in property <string> file-name: "";
+
+    callback cancel();
+    callback confirm();
+
+    if root.visible-dialog : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #0F172A38;
+
+        TouchArea {}
+
+        SurfaceCard {
+            background: Theme.bg-surface-solid;
+            width: 440px;
+            height: 204px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            clip: true;
+
+            VerticalLayout {
+                VerticalLayout {
+                    padding: Theme.space-xl;
+                    spacing: Theme.space-md;
+                    vertical-stretch: 1;
+
+                    SectionHeading {
+                        text: "Delete Single Image?";
+                        font-size: 16px;
+                        font-weight: 700;
+                    }
+
+                    Text {
+                        text: "\"" + root.file-name + "\" will be safely moved to the Windows Recycle Bin.";
+                        font-size: Theme.font-body;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    Rectangle { vertical-stretch: 1; }
+                }
+
+                HairlineDivider {}
+
+                Rectangle {
+                    height: 60px;
+                    vertical-stretch: 0;
+                    background: Theme.bg-subtle;
+
+                    HorizontalLayout {
+                        padding-left: Theme.space-xl;
+                        padding-right: Theme.space-xl;
+                        alignment: end;
+                        spacing: Theme.space-sm;
+
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Cancel";
+                                variant: ButtonVariant.Secondary;
+                                clicked => { root.cancel(); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Move to Bin";
+                                variant: ButtonVariant.Danger;
+                                clicked => { root.confirm(); }
                             }
                         }
                     }

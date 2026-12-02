@@ -123,6 +123,13 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
 
     if let Some((idx, group)) = active_selection {
         window.set_active_group_index(idx as i32);
+        window.set_active_group_id(group.group_id as i32);
+        let group_selected = group
+            .members
+            .iter()
+            .filter(|m| m.selected_for_removal)
+            .count() as i32;
+        window.set_active_group_selected_count(group_selected);
         let group_title = group
             .members
             .first()
@@ -182,6 +189,8 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
         });
     } else {
         window.set_active_group_index(-1);
+        window.set_active_group_id(-1);
+        window.set_active_group_selected_count(0);
         window.set_focused_entry_id(-1);
         window.set_active_group_title(SharedString::default());
         window.set_keep_preview(slint::Image::default());
@@ -192,6 +201,30 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     }
 }
 
+pub fn load_large_preview_for_window(
+    window: &AppWindow,
+    state: &Arc<Mutex<AppState>>,
+    group_id: u64,
+    entry_id: u64,
+) {
+    let (path_opt, epoch) = {
+        let Ok(mut guard) = state.lock() else {
+            return;
+        };
+        guard.large_entry_id = Some(entry_id);
+        (guard.find_member_path(group_id, entry_id), guard.cache_epoch)
+    };
+    let Some(path) = path_opt else {
+        return;
+    };
+    let weak = window.as_weak();
+    with_ui_image_cache(|cache| {
+        cache.sync_epoch(epoch);
+        let img = cache.load_or_queue_large_preview(&path, &weak, state);
+        window.set_large_preview(img);
+    });
+}
+
 pub fn apply_decoded_image_to_window(
     window: &AppWindow,
     state: &Arc<Mutex<AppState>>,
@@ -199,7 +232,7 @@ pub fn apply_decoded_image_to_window(
     path: &Path,
     img: Image,
 ) {
-    let (keep_match, cand_match, matching_entry_ids) = {
+    let (keep_match, cand_match, large_match, matching_entry_ids) = {
         let Ok(guard) = state.lock() else {
             return;
         };
@@ -214,13 +247,19 @@ pub fn apply_decoded_image_to_window(
         let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
         let keep_match = keep.is_some_and(|k| k.entry.path == path);
         let cand_match = cand.is_some_and(|c| c.entry.path == path);
+        let large_match = guard.large_entry_id.is_some_and(|lid| {
+            active
+                .members
+                .iter()
+                .any(|m| m.entry.id == lid && m.entry.path == path)
+        });
         let ids: Vec<i32> = active
             .members
             .iter()
             .filter(|m| m.entry.path == path)
             .map(|m| m.entry.id as i32)
             .collect();
-        (keep_match, cand_match, ids)
+        (keep_match, cand_match, large_match, ids)
     };
 
     match kind {
@@ -230,6 +269,11 @@ pub fn apply_decoded_image_to_window(
             }
             if cand_match {
                 window.set_candidate_preview(img);
+            }
+        }
+        ImageSlotKind::Large => {
+            if large_match {
+                window.set_large_preview(img);
             }
         }
         ImageSlotKind::Thumbnail if !matching_entry_ids.is_empty() => {
@@ -278,14 +322,30 @@ fn build_comparison_meta(
         MatchKind::Similar if hybrid_active => format!("{}% · Hybrid AI", cand.similarity_pct),
         MatchKind::Similar => format!("{}% · Visual", cand.similarity_pct),
     };
+    let keep_dir = keep
+        .entry
+        .path
+        .parent()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let cand_dir = cand
+        .entry
+        .path
+        .parent()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
     ComparisonMetadata {
+        keep_entry_id: keep.entry.id as i32,
         keep_name: SharedString::from(&keep.entry.file_name),
+        keep_dir: SharedString::from(keep_dir),
         keep_resolution: SharedString::from(format!("{}×{}", keep.entry.width, keep.entry.height)),
         keep_size: SharedString::from(format_bytes(keep.entry.size_bytes)),
         keep_modified: SharedString::from(format_epoch_utc(keep.entry.modified_epoch_secs)),
         keep_hash: SharedString::from(format_hash_prefix(keep.entry.full_blake3)),
         keep_recycle: SharedString::from(recycle_label(keep.entry.recycle_support)),
+        cand_entry_id: cand.entry.id as i32,
         cand_name: SharedString::from(&cand.entry.file_name),
+        cand_dir: SharedString::from(cand_dir),
         cand_resolution: SharedString::from(format!("{}×{}", cand.entry.width, cand.entry.height)),
         cand_size: SharedString::from(format_bytes(cand.entry.size_bytes)),
         cand_modified: SharedString::from(format_epoch_utc(cand.entry.modified_epoch_secs)),

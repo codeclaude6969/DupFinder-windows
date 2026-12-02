@@ -114,6 +114,68 @@ pub fn execute_safe_recycle(
     outcome
 }
 
+pub fn execute_single_recycle(
+    groups: &mut Vec<DuplicateGroup>,
+    group_id: u64,
+    entry_id: u64,
+) -> CleanupOutcome {
+    let mut outcome = CleanupOutcome::default();
+
+    let Some(group) = groups.iter_mut().find(|g| g.group_id == group_id) else {
+        outcome
+            .errors
+            .push("Selected group is no longer available.".to_string());
+        return outcome;
+    };
+
+    let Some(idx) = group.members.iter().position(|m| m.entry.id == entry_id) else {
+        outcome
+            .errors
+            .push("Selected image is no longer in this group.".to_string());
+        return outcome;
+    };
+
+    if group.members[idx].entry.recycle_support != RecycleSupport::Supported {
+        outcome
+            .blocked_permanent_delete
+            .push(group.members[idx].entry.path.display().to_string());
+        return outcome;
+    }
+
+    if !revalidate_member(&group.members[idx]) {
+        outcome
+            .skipped_changed
+            .push(group.members[idx].entry.path.display().to_string());
+        return outcome;
+    }
+
+    let member = group.members.remove(idx);
+    match trash::delete(&member.entry.path) {
+        Ok(()) => {
+            outcome.moved_to_recycle_bin = 1;
+            if !member.is_hardlink_sibling {
+                outcome.reclaimed_bytes = member.entry.size_bytes;
+            }
+            outcome.deleted_paths.insert(member.entry.path);
+            group.reclaimable_bytes = group
+                .members
+                .iter()
+                .filter(|m| m.selected_for_removal && !m.is_hardlink_sibling)
+                .map(|m| m.entry.size_bytes)
+                .sum();
+        }
+        Err(err) => {
+            outcome
+                .errors
+                .push(format!("{}: {err}", member.entry.path.display()));
+            group.members.insert(idx, member);
+        }
+    }
+
+    groups.retain(|g| g.members.len() > 1);
+    outcome
+}
+
 fn revalidate_member(member: &GroupMember) -> bool {
     let path = &member.entry.path;
     let meta = match fs::symlink_metadata(path) {
@@ -198,5 +260,23 @@ mod tests {
         assert_eq!(report.total_selected, 2);
         assert_eq!(report.total_bytes, 500);
         assert_eq!(report.groups_leaving_zero_copies, vec![1]);
+    }
+
+    #[test]
+    fn single_recycle_blocks_unc_network_paths() {
+        let mut unc_member = sample_member(2, 1024, false, false);
+        unc_member.entry.recycle_support = RecycleSupport::NetworkSharePermanent;
+        let mut groups = vec![DuplicateGroup {
+            group_id: 1,
+            kind: MatchKind::Exact,
+            similarity_pct: 100,
+            reclaimable_bytes: 0,
+            members: vec![sample_member(1, 1024, false, false), unc_member],
+        }];
+
+        let outcome = execute_single_recycle(&mut groups, 1, 2);
+        assert_eq!(outcome.moved_to_recycle_bin, 0);
+        assert_eq!(outcome.blocked_permanent_delete.len(), 1);
+        assert_eq!(groups[0].members.len(), 2);
     }
 }

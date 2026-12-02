@@ -136,10 +136,10 @@ export component SidebarToggleButton inherits Rectangle {
     border-radius: Theme.radius-md;
     border-width: 1px;
     border-color: root.sidebar-open
-        ? (touch.has-hover ? #93C5FD : #BFDBFE)
+        ? (touch.has-hover ? #007AFF55 : #007AFF38)
         : (touch.has-hover ? Theme.border-strong : Theme.border-hairline);
     background: root.sidebar-open
-        ? (touch.has-hover ? #DBEAFE : Theme.bg-selected)
+        ? (touch.has-hover ? #007AFF22 : Theme.bg-selected)
         : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
 
     animate background, border-color { duration: 100ms; easing: ease-out; }

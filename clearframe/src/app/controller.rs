@@ -1,3 +1,4 @@
+use crate::app::shell::default_picture_folders;
 use crate::domain::{
     AutoSelectRule, DuplicateGroup, ImageEntry, MatchKind, RecycleSupport, ScanConfig,
     ScanDiagnostics, ScanFolderEntry, ScanProgress,
@@ -6,7 +7,9 @@ use crate::fs_walker::collect_image_entries;
 use crate::hashing::{
     apply_auto_select, compute_reclaimable_bytes, hash_and_group_images, regroup_cached_entries,
 };
-use crate::safety::{audit_cleanup_selection, execute_safe_recycle, PreFlightReport};
+use crate::safety::{
+    audit_cleanup_selection, execute_safe_recycle, execute_single_recycle, PreFlightReport,
+};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,6 +24,13 @@ pub enum FilterMode {
     Warnings,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortMode {
+    Reclaimable,
+    Similarity,
+    Copies,
+}
+
 pub struct AppState {
     pub folders: Vec<ScanFolderEntry>,
     pub next_folder_id: i32,
@@ -32,9 +42,11 @@ pub struct AppState {
     pub is_scanning: bool,
     pub cancel_flag: Arc<AtomicBool>,
     pub filter_mode: FilterMode,
+    pub sort_mode: SortMode,
     pub search_query: String,
     pub selected_group_id: Option<u64>,
     pub focused_entry_id: Option<u64>,
+    pub large_entry_id: Option<u64>,
     pub cache_epoch: u64,
     pub perceptual_ready: bool,
 }
@@ -84,9 +96,11 @@ impl AppState {
             is_scanning: false,
             cancel_flag: Arc::new(AtomicBool::new(false)),
             filter_mode: FilterMode::All,
+            sort_mode: SortMode::Reclaimable,
             search_query: String::new(),
             selected_group_id: None,
             focused_entry_id: None,
+            large_entry_id: None,
             cache_epoch: 0,
             perceptual_ready: false,
         }
@@ -148,7 +162,8 @@ impl AppState {
 
     pub fn filtered_groups(&self) -> Vec<&DuplicateGroup> {
         let q = self.search_query.trim().to_ascii_lowercase();
-        self.groups
+        let mut list: Vec<&DuplicateGroup> = self
+            .groups
             .iter()
             .filter(|g| {
                 match self.filter_mode {
@@ -173,7 +188,29 @@ impl AppState {
                 }
                 true
             })
-            .collect()
+            .collect();
+
+        match self.sort_mode {
+            SortMode::Reclaimable => {
+                list.sort_by_key(|g| std::cmp::Reverse(g.reclaimable_bytes));
+            }
+            SortMode::Similarity => {
+                list.sort_by(|a, b| {
+                    b.similarity_pct
+                        .cmp(&a.similarity_pct)
+                        .then_with(|| b.reclaimable_bytes.cmp(&a.reclaimable_bytes))
+                });
+            }
+            SortMode::Copies => {
+                list.sort_by(|a, b| {
+                    b.members
+                        .len()
+                        .cmp(&a.members.len())
+                        .then_with(|| b.reclaimable_bytes.cmp(&a.reclaimable_bytes))
+                });
+            }
+        }
+        list
     }
 
     pub fn toggle_member(&mut self, group_id: u64, entry_id: u64) {
@@ -183,6 +220,84 @@ impl AppState {
             }
             group.reclaimable_bytes = compute_reclaimable_bytes(&group.members);
         }
+    }
+
+    pub fn set_group_selection(&mut self, group_id: u64, select_duplicates: bool) {
+        if let Some(group) = self.groups.iter_mut().find(|g| g.group_id == group_id) {
+            if select_duplicates {
+                apply_auto_select(
+                    std::slice::from_mut(group),
+                    AutoSelectRule::KeepHighestResolution,
+                );
+            } else {
+                for m in &mut group.members {
+                    m.selected_for_removal = false;
+                }
+                group.reclaimable_bytes = 0;
+            }
+        }
+    }
+
+    pub fn keep_only_member(&mut self, group_id: u64, entry_id: u64) {
+        if let Some(group) = self.groups.iter_mut().find(|g| g.group_id == group_id) {
+            for m in &mut group.members {
+                m.selected_for_removal = m.entry.id != entry_id && !m.is_hardlink_sibling;
+            }
+            group.reclaimable_bytes = compute_reclaimable_bytes(&group.members);
+        }
+    }
+
+    pub fn dismiss_group(&mut self, group_id: u64) {
+        self.groups.retain(|g| g.group_id != group_id);
+        if self.selected_group_id == Some(group_id) {
+            self.selected_group_id = self.groups.first().map(|g| g.group_id);
+            self.focused_entry_id = None;
+        }
+    }
+
+    pub fn step_navigation(&mut self, group_delta: i32, member_delta: i32) {
+        let visible_ids: Vec<u64> = self.filtered_groups().iter().map(|g| g.group_id).collect();
+        if visible_ids.is_empty() {
+            return;
+        }
+        let current_gid = self
+            .selected_group_id
+            .filter(|id| visible_ids.contains(id))
+            .unwrap_or(visible_ids[0]);
+        if group_delta != 0 {
+            let pos = visible_ids
+                .iter()
+                .position(|&id| id == current_gid)
+                .unwrap_or(0) as isize;
+            let max_idx = (visible_ids.len() - 1) as isize;
+            let next = (pos + group_delta as isize).clamp(0, max_idx) as usize;
+            self.selected_group_id = Some(visible_ids[next]);
+            self.focused_entry_id = None;
+            return;
+        }
+        if member_delta == 0 {
+            return;
+        }
+        if let Some(group) = self.groups.iter().find(|g| g.group_id == current_gid) {
+            if group.members.is_empty() {
+                return;
+            }
+            let pos = self
+                .focused_entry_id
+                .and_then(|eid| group.members.iter().position(|m| m.entry.id == eid))
+                .unwrap_or(0) as isize;
+            let max_idx = (group.members.len() - 1) as isize;
+            let next = (pos + member_delta as isize).clamp(0, max_idx) as usize;
+            self.focused_entry_id = Some(group.members[next].entry.id);
+        }
+    }
+
+    pub fn find_member_path(&self, group_id: u64, entry_id: u64) -> Option<PathBuf> {
+        self.groups
+            .iter()
+            .find(|g| g.group_id == group_id)
+            .and_then(|g| g.members.iter().find(|m| m.entry.id == entry_id))
+            .map(|m| m.entry.path.clone())
     }
 
     pub fn apply_rule(&mut self, rule: AutoSelectRule) {
@@ -228,11 +343,55 @@ impl AppState {
             self.selected_group_id = self.groups.first().map(|g| g.group_id);
             self.focused_entry_id = None;
         }
-        format!(
+        let msg = format!(
             "Moved {} file(s) ({:.1} MB) to Recycle Bin.",
             outcome.moved_to_recycle_bin,
             outcome.reclaimed_bytes as f64 / (1024.0 * 1024.0),
-        )
+        );
+        self.progress.stage_label = msg.clone();
+        msg
+    }
+
+    pub fn run_single_recycle(&mut self, group_id: u64, entry_id: u64) -> String {
+        let file_name = self
+            .groups
+            .iter()
+            .find(|g| g.group_id == group_id)
+            .and_then(|g| g.members.iter().find(|m| m.entry.id == entry_id))
+            .map(|m| m.entry.file_name.clone())
+            .unwrap_or_else(|| "file".to_string());
+
+        let outcome = execute_single_recycle(&mut self.groups, group_id, entry_id);
+        let msg = if outcome.moved_to_recycle_bin > 0 {
+            self.cache_epoch = self.cache_epoch.wrapping_add(1);
+            if !outcome.deleted_paths.is_empty() {
+                self.cached_entries
+                    .retain(|e| !outcome.deleted_paths.contains(&e.path));
+            }
+            if self
+                .selected_group_id
+                .is_some_and(|id| !self.groups.iter().any(|g| g.group_id == id))
+            {
+                self.selected_group_id = self.groups.first().map(|g| g.group_id);
+            }
+            self.focused_entry_id = None;
+            format!(
+                "Moved {file_name} ({:.1} MB) to Recycle Bin.",
+                outcome.reclaimed_bytes as f64 / (1024.0 * 1024.0),
+            )
+        } else if !outcome.blocked_permanent_delete.is_empty() {
+            format!("Blocked: {file_name} is on a path without Recycle Bin support.")
+        } else if !outcome.skipped_changed.is_empty() {
+            format!("Skipped: {file_name} changed on disk since scan.")
+        } else {
+            outcome
+                .errors
+                .first()
+                .cloned()
+                .unwrap_or_else(|| format!("Could not recycle {file_name}."))
+        };
+        self.progress.stage_label = msg.clone();
+        msg
     }
 }
 
@@ -378,14 +537,4 @@ pub fn spawn_background_regroup(
         }
         on_ui_tick();
     });
-}
-
-fn default_picture_folders() -> Vec<PathBuf> {
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let pics = PathBuf::from(profile).join("Pictures");
-        if pics.exists() {
-            return vec![pics];
-        }
-    }
-    Vec::new()
 }

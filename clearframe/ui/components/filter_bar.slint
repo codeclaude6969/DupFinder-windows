@@ -9,11 +9,11 @@ component SegmentedFilterTab inherits Rectangle {
     horizontal-stretch: 1;
     border-radius: Theme.radius-sm;
     background: root.is-active
-        ? Theme.bg-surface
-        : (touch.has-hover ? #E4E7EE : transparent);
-    drop-shadow-blur: root.is-active ? 3px : 0px;
+        ? Theme.bg-surface-solid
+        : (touch.has-hover ? Theme.bg-hover : transparent);
+    drop-shadow-blur: root.is-active ? 4px : 0px;
     drop-shadow-offset-y: root.is-active ? 1px : 0px;
-    drop-shadow-color: root.is-active ? Theme.shadow-subtle : transparent;
+    drop-shadow-color: root.is-active ? Theme.shadow-elevated : transparent;
 
     animate background { duration: 100ms; easing: ease-out; }
 
@@ -34,9 +34,11 @@ component SegmentedFilterTab inherits Rectangle {
 
 export component FilterBar inherits VerticalLayout {
     in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Alerts
+    in-out property <int> active-sort: 0; // 0: Space, 1: Match %, 2: Copies
     in-out property <string> search-text: "";
 
     callback filter-changed(int);
+    callback sort-changed(int);
     callback search-changed(string);
 
     spacing: Theme.space-sm;
@@ -90,5 +92,56 @@ export component FilterBar inherits VerticalLayout {
         placeholder-text: "Search filename or path...";
         text <=> root.search-text;
         edited(val) => { root.search-changed(val); }
+    }
+
+    HorizontalLayout {
+        height: 28px;
+        spacing: 6px;
+
+        Text {
+            text: "Sort";
+            font-size: 11px;
+            font-weight: 600;
+            color: Theme.text-muted;
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 28px;
+            border-radius: Theme.radius-md;
+            background: Theme.bg-track;
+
+            HorizontalLayout {
+                padding: 2px;
+                spacing: 2px;
+
+                SegmentedFilterTab {
+                    label: "Space";
+                    is-active: root.active-sort == 0;
+                    clicked => {
+                        root.active-sort = 0;
+                        root.sort-changed(0);
+                    }
+                }
+                SegmentedFilterTab {
+                    label: "Match %";
+                    is-active: root.active-sort == 1;
+                    clicked => {
+                        root.active-sort = 1;
+                        root.sort-changed(1);
+                    }
+                }
+                SegmentedFilterTab {
+                    label: "Copies";
+                    is-active: root.active-sort == 2;
+                    clicked => {
+                        root.active-sort = 2;
+                        root.sort-changed(2);
+                    }
+                }
+            }
+        }
     }
 }

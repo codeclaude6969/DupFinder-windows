@@ -1,8 +1,43 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/tokens.slint";
-import { SidebarToggleButton } from "./button.slint";
+import { AppButton, ButtonVariant, SidebarToggleButton } from "./button.slint";
 import { EmptyStateBox, SurfaceCard } from "./common.slint";
-import { CopyFilmstripCard, GroupMemberItem } from "./group_row.slint";
+import { CopiesFilmstripBar } from "./filmstrip_bar.slint";
+import { GroupMemberItem } from "./group_row.slint";
+import { ChevronLeftIcon, ChevronRightIcon, MaximizeViewIcon } from "./icons.slint";
+import { ComparisonMetadata, InlineCompareDetails } from "./inline_details.slint";
+import { OverlayWipeView } from "./overlay_wipe.slint";
+
+component FrameActionChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> accent: false;
+    callback clicked();
+
+    height: 22px;
+    horizontal-stretch: 0;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.border-strong : Theme.border-hairline;
+    background: touch.has-hover ? Theme.bg-subtle : Theme.bg-surface;
+
+    HorizontalLayout {
+        padding-left: 7px;
+        padding-right: 7px;
+        alignment: center;
+        Text {
+            text: root.label;
+            font-size: 11px;
+            font-weight: 600;
+            color: (touch.has-hover || root.accent) ? Theme.accent-primary : Theme.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
 
 component StageModeTab inherits Rectangle {
     in property <string> label;
@@ -13,11 +48,11 @@ component StageModeTab inherits Rectangle {
     height: 28px;
     border-radius: Theme.radius-sm;
     background: root.active
-        ? Theme.bg-surface
-        : (touch.has-hover ? #E4E7EE : transparent);
-    drop-shadow-blur: root.active ? 3px : 0px;
+        ? Theme.bg-surface-solid
+        : (touch.has-hover ? Theme.bg-hover : transparent);
+    drop-shadow-blur: root.active ? 4px : 0px;
     drop-shadow-offset-y: root.active ? 1px : 0px;
-    drop-shadow-color: root.active ? Theme.shadow-subtle : transparent;
+    drop-shadow-color: root.active ? Theme.shadow-elevated : transparent;
 
     animate background { duration: 100ms; easing: ease-out; }
 
@@ -36,21 +71,82 @@ component StageModeTab inherits Rectangle {
     }
 }
 
+component NavStepButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> icon-right: false;
+    callback clicked();
+
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    height: 30px;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: !root.enabled
+        ? Theme.border-hairline
+        : (touch.has-hover ? Theme.border-strong : Theme.border-hairline);
+    background: !root.enabled
+        ? Theme.bg-subtle
+        : (touch.pressed ? Theme.bg-hover : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface));
+
+    animate background, border-color { duration: 100ms; easing: ease-out; }
+
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        spacing: 4px;
+        alignment: center;
+
+        if !root.icon-right : VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            ChevronLeftIcon {
+                icon-color: root.enabled ? Theme.text-primary : Theme.text-muted;
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: 600;
+            color: root.enabled ? Theme.text-primary : Theme.text-muted;
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+        }
+
+        if root.icon-right : VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            ChevronRightIcon {
+                icon-color: root.enabled ? Theme.text-primary : Theme.text-muted;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
 component GalleryFrame inherits VerticalLayout {
     in property <string> role-label;
     in property <string> file-name;
     in property <string> resolution-label;
     in property <color> role-color;
     in property <image> preview;
+    callback open-large();
+    callback open-file();
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
-    spacing: Theme.space-sm;
+    spacing: Theme.space-xs;
 
     HorizontalLayout {
         height: 22px;
         vertical-stretch: 0;
-        spacing: Theme.space-sm;
+        spacing: 6px;
 
         Text {
             text: root.role-label;
@@ -78,6 +174,17 @@ component GalleryFrame inherits VerticalLayout {
             horizontal-stretch: 0;
             vertical-alignment: center;
         }
+
+        FrameActionChip {
+            label: "Zoom";
+            accent: true;
+            clicked => { root.open-large(); }
+        }
+
+        FrameActionChip {
+            label: "App";
+            clicked => { root.open-file(); }
+        }
     }
 
     Rectangle {
@@ -93,6 +200,11 @@ component GalleryFrame inherits VerticalLayout {
             image-fit: contain;
         }
 
+        TouchArea {
+            mouse-cursor: pointer;
+            double-clicked => { root.open-large(); }
+        }
+
         if root.preview.width == 0 : Text {
             text: "Loading preview...";
             font-size: 12px;
@@ -105,28 +217,35 @@ component GalleryFrame inherits VerticalLayout {
 
 export component StudioStagePane inherits VerticalLayout {
     in property <bool> has-selection: false;
+    in property <int> active-group-index: -1;
+    in property <int> total-group-count: 0;
+    in property <int> active-group-id: -1;
+    in property <int> active-group-selected-count: 0;
     in property <string> group-title: "";
     in property <image> keep-preview;
     in property <image> candidate-preview;
-    in property <string> keep-name: "";
-    in property <string> keep-resolution: "";
-    in property <string> cand-name: "";
-    in property <string> cand-resolution: "";
-    in property <string> similarity-label: "";
+    in property <ComparisonMetadata> meta;
     in property <[GroupMemberItem]> active-group-members: [];
     in-out property <int> focused-entry-id: -1;
     in-out property <bool> overlay-mode: false;
     in-out property <int> wipe-percent: 50;
     in-out property <bool> show-groups-sidebar: true;
-    in-out property <bool> show-details-sidebar: true;
 
+    callback navigate-group(int);
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
+    callback delete-single-member(int, int, string);
+    callback group-select-action(int, bool);
+    callback keep-only-member(int, int);
+    callback reveal-in-explorer(int, int);
+    callback dismiss-group(int);
+    callback open-image-file(int, int);
+    callback open-large-view(bool);
 
     horizontal-stretch: 1;
     spacing: Theme.space-md;
 
-    // Clean Borderless Gallery Stage inside Single SurfaceCard
+    // Clean Borderless Gallery Stage + Inline Details inside Single SurfaceCard
     SurfaceCard {
         vertical-stretch: 1;
         clip: true;
@@ -138,19 +257,12 @@ export component StudioStagePane inherits VerticalLayout {
             HorizontalLayout {
                 height: 34px;
                 vertical-stretch: 0;
-                alignment: space-between;
+                alignment: start;
 
                 SidebarToggleButton {
                     label: "Groups";
                     sidebar-open: root.show-groups-sidebar;
                     clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
-                }
-
-                SidebarToggleButton {
-                    label: "Details";
-                    icon-right: true;
-                    sidebar-open: root.show-details-sidebar;
-                    clicked => { root.show-details-sidebar = !root.show-details-sidebar; }
                 }
             }
 
@@ -162,18 +274,21 @@ export component StudioStagePane inherits VerticalLayout {
         }
 
         if root.has-selection : VerticalLayout {
-            padding: Theme.space-lg;
-            spacing: Theme.space-md;
+            padding-left: Theme.space-lg;
+            padding-right: Theme.space-lg;
+            padding-top: Theme.space-md;
+            padding-bottom: Theme.space-md;
+            spacing: 10px;
 
             HorizontalLayout {
                 height: 34px;
                 vertical-stretch: 0;
                 spacing: Theme.space-md;
 
-                // Left Cluster: Groups Sidebar Toggle + Title + Match %
+                // Left Cluster: Groups Toggle + Prev/Next Nav + Title + Match %
                 HorizontalLayout {
                     horizontal-stretch: 1;
-                    spacing: Theme.space-md;
+                    spacing: Theme.space-sm;
 
                     VerticalLayout {
                         horizontal-stretch: 0;
@@ -182,6 +297,38 @@ export component StudioStagePane inherits VerticalLayout {
                             label: "Groups";
                             sidebar-open: root.show-groups-sidebar;
                             clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 4px;
+
+                            NavStepButton {
+                                label: "Prev";
+                                enabled: root.active-group-index > 0;
+                                clicked => { root.navigate-group(-1); }
+                            }
+
+                            Text {
+                                text: (root.active-group-index + 1) + " / " + root.total-group-count;
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                width: 48px;
+                                horizontal-stretch: 0;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            NavStepButton {
+                                label: "Next";
+                                icon-right: true;
+                                enabled: root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count;
+                                clicked => { root.navigate-group(1); }
+                            }
                         }
                     }
 
@@ -196,16 +343,16 @@ export component StudioStagePane inherits VerticalLayout {
                     }
 
                     Text {
-                        text: root.similarity-label;
+                        text: root.meta.cand_similarity;
                         font-size: 12px;
-                        font-weight: 600;
+                        font-weight: 700;
                         color: Theme.accent-primary;
                         horizontal-stretch: 0;
                         vertical-alignment: center;
                     }
                 }
 
-                // Right Cluster: Split/Overlay Switch + Details Sidebar Toggle
+                // Right Cluster: Ignore Group + Large View + Split/Overlay
                 HorizontalLayout {
                     horizontal-stretch: 0;
                     spacing: Theme.space-sm;
@@ -213,10 +360,38 @@ export component StudioStagePane inherits VerticalLayout {
                     VerticalLayout {
                         horizontal-stretch: 0;
                         alignment: center;
+                        AppButton {
+                            label: "Ignore";
+                            compact: true;
+                            variant: ButtonVariant.Subtle;
+                            clicked => { root.dismiss-group(root.active-group-id); }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        AppButton {
+                            label: "Large";
+                            compact: true;
+                            has-icon: true;
+                            variant: ButtonVariant.Secondary;
+                            clicked => { root.open-large-view(true); }
+                            MaximizeViewIcon {
+                                width: 12px;
+                                height: 12px;
+                                icon-color: Theme.accent-primary;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
 
                         Rectangle {
                             height: 34px;
-                            width: 156px;
+                            width: 152px;
                             border-radius: Theme.radius-md;
                             background: Theme.bg-track;
 
@@ -237,17 +412,6 @@ export component StudioStagePane inherits VerticalLayout {
                             }
                         }
                     }
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-                        SidebarToggleButton {
-                            label: "Details";
-                            icon-right: true;
-                            sidebar-open: root.show-details-sidebar;
-                            clicked => { root.show-details-sidebar = !root.show-details-sidebar; }
-                        }
-                    }
                 }
             }
 
@@ -257,239 +421,54 @@ export component StudioStagePane inherits VerticalLayout {
 
                 GalleryFrame {
                     role-label: "Keep";
-                    file-name: root.keep-name;
-                    resolution-label: root.keep-resolution;
+                    file-name: root.meta.keep_name;
+                    resolution-label: root.meta.keep_resolution;
                     role-color: Theme.status-safe;
                     preview: root.keep-preview;
+                    open-large => { root.open-large-view(false); }
+                    open-file => { root.open-image-file(root.active-group-id, root.meta.keep_entry_id); }
                 }
 
                 GalleryFrame {
                     role-label: "Compare";
-                    file-name: root.cand-name;
-                    resolution-label: root.cand-resolution;
+                    file-name: root.meta.cand_name;
+                    resolution-label: root.meta.cand_resolution;
                     role-color: Theme.status-danger;
                     preview: root.candidate-preview;
+                    open-large => { root.open-large-view(true); }
+                    open-file => { root.open-image-file(root.active-group-id, root.meta.cand_entry_id); }
                 }
             }
 
-            if root.overlay-mode : VerticalLayout {
-                vertical-stretch: 1;
-                spacing: Theme.space-sm;
+            if root.overlay-mode : OverlayWipeView {
+                keep-preview: root.keep-preview;
+                candidate-preview: root.candidate-preview;
+                keep-name: root.meta.keep_name;
+                cand-name: root.meta.cand_name;
+                wipe-percent <=> root.wipe-percent;
+            }
 
-                wipe-stage := Rectangle {
-                    vertical-stretch: 1;
-                    border-radius: Theme.radius-lg;
-                    background: Theme.bg-subtle;
-                    clip: true;
-
-                    Image {
-                        source: root.candidate-preview;
-                        width: 100%;
-                        height: 100%;
-                        image-fit: contain;
-                    }
-
-                    Rectangle {
-                        x: 0px;
-                        y: 0px;
-                        width: wipe-stage.width * (root.wipe-percent * 1.0 / 100.0);
-                        height: 100%;
-                        clip: true;
-
-                        Image {
-                            source: root.keep-preview;
-                            x: 0px;
-                            y: 0px;
-                            width: wipe-stage.width;
-                            height: wipe-stage.height;
-                            image-fit: contain;
-                        }
-                    }
-
-                    Rectangle {
-                        x: wipe-stage.width * (root.wipe-percent * 1.0 / 100.0) - 1px;
-                        y: 0px;
-                        width: 2px;
-                        height: 100%;
-                        background: Theme.accent-primary;
-                    }
-
-                    Rectangle {
-                        x: 12px;
-                        y: wipe-stage.height - 36px;
-                        width: 180px;
-                        height: 26px;
-                        border-radius: 6px;
-                        border-width: 1px;
-                        border-color: Theme.border-hairline;
-                        background: #FFFFFFEB;
-                        Text {
-                            text: "Keep: " + root.keep-name;
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: Theme.status-safe;
-                            overflow: elide;
-                            x: 8px;
-                            width: parent.width - 16px;
-                            vertical-alignment: center;
-                        }
-                    }
-
-                    Rectangle {
-                        x: wipe-stage.width - 192px;
-                        y: wipe-stage.height - 36px;
-                        width: 180px;
-                        height: 26px;
-                        border-radius: 6px;
-                        border-width: 1px;
-                        border-color: Theme.border-hairline;
-                        background: #FFFFFFEB;
-                        Text {
-                            text: "Compare: " + root.cand-name;
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: Theme.status-danger;
-                            overflow: elide;
-                            x: 8px;
-                            width: parent.width - 16px;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-
-                HorizontalLayout {
-                    height: 28px;
-                    vertical-stretch: 0;
-                    spacing: Theme.space-md;
-
-                    Text {
-                        text: "Overlay wipe";
-                        font-size: 12px;
-                        color: Theme.text-secondary;
-                        horizontal-stretch: 0;
-                        vertical-alignment: center;
-                    }
-
-                    wipe-track := TouchArea {
-                        property <float> ratio: Math.clamp(root.wipe-percent / 100.0, 0.0, 1.0);
-                        horizontal-stretch: 1;
-                        mouse-cursor: pointer;
-
-                        pointer-event(ev) => {
-                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
-                                root.wipe-percent = Math.round(Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * 100);
-                            }
-                        }
-
-                        moved => {
-                            if (self.pressed) {
-                                root.wipe-percent = Math.round(Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * 100);
-                            }
-                        }
-
-                        Rectangle {
-                            height: 6px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: 3px;
-                            background: Theme.bg-track;
-
-                            Rectangle {
-                                x: 0px;
-                                height: 100%;
-                                width: parent.width * wipe-track.ratio;
-                                border-radius: 3px;
-                                background: Theme.accent-primary;
-                            }
-                        }
-
-                        Rectangle {
-                            width: 16px;
-                            height: 16px;
-                            border-radius: 8px;
-                            x: Math.clamp(parent.width * wipe-track.ratio - self.width / 2, 0px, parent.width - self.width);
-                            y: (parent.height - self.height) / 2;
-                            background: Theme.bg-surface;
-                            border-width: 2.5px;
-                            border-color: Theme.accent-primary;
-                        }
-                    }
-
-                    Text {
-                        text: root.wipe-percent + "%";
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: Theme.text-primary;
-                        width: 36px;
-                        horizontal-stretch: 0;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                    }
+            // Inline Metadata Diff & Actions inside Preview Panel
+            InlineCompareDetails {
+                active-group-id: root.active-group-id;
+                meta: root.meta;
+                keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
+                reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                request-single-recycle(gid, eid, fname) => {
+                    root.delete-single-member(gid, eid, fname);
                 }
             }
         }
     }
 
-    // Horizontal Visual Copies Filmstrip
-    if root.has-selection : SurfaceCard {
-        height: 192px;
-        vertical-stretch: 0;
-        clip: true;
-
-        VerticalLayout {
-            padding-top: Theme.space-md;
-            padding-bottom: Theme.space-xs;
-            spacing: 8px;
-
-            HorizontalLayout {
-                height: 20px;
-                vertical-stretch: 0;
-                padding-left: Theme.space-lg;
-                padding-right: Theme.space-lg;
-                alignment: space-between;
-
-                Text {
-                    text: "Copies in Group (" + root.active-group-members.length + ")";
-                    font-size: 13px;
-                    font-weight: 700;
-                    color: Theme.text-primary;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-
-                Text {
-                    text: "Select card to inspect · Toggle box to mark for Recycle Bin";
-                    font-size: 11px;
-                    color: Theme.text-muted;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-            }
-
-            ScrollView {
-                vertical-stretch: 1;
-                horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
-                vertical-scrollbar-policy: ScrollBarPolicy.always-off;
-
-                HorizontalLayout {
-                    padding-left: Theme.space-lg;
-                    padding-right: Theme.space-lg;
-                    padding-top: 2px;
-                    spacing: Theme.space-sm;
-                    alignment: start;
-
-                    for member in root.active-group-members : CopyFilmstripCard {
-                        member: member;
-                        focused: member.entry_id == root.focused-entry-id;
-                        toggle-remove => {
-                            root.toggle-member-selection(member.group_id, member.entry_id);
-                        }
-                        inspect => {
-                            root.focused-entry-id = member.entry_id;
-                            root.select-candidate(member.entry_id);
-                        }
-                    }
-                }
-            }
-        }
+    if root.has-selection : CopiesFilmstripBar {
+        active-group-id: root.active-group-id;
+        active-group-selected-count: root.active-group-selected-count;
+        active-group-members: root.active-group-members;
+        focused-entry-id <=> root.focused-entry-id;
+        select-candidate(eid) => { root.select-candidate(eid); }
+        toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+        delete-single-member(gid, eid, fname) => { root.delete-single-member(gid, eid, fname); }
+        group-select-action(gid, sel) => { root.group-select-action(gid, sel); }
     }
 }

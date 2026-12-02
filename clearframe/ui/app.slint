@@ -1,13 +1,14 @@
 import { Theme } from "./theme/tokens.slint";
-import { AppButton, ButtonVariant } from "./components/button.slint";
 import { FolderItem } from "./components/folder_panel.slint";
 import { FolderModal } from "./components/folders_modal.slint";
 import { GroupBrowserPane } from "./components/group_browser.slint";
 import { GroupMemberItem, GroupSummaryItem } from "./components/group_row.slint";
-import { ComparisonMetadata, InspectorPane } from "./components/inspector_pane.slint";
-import { RecycleConfirmDialog } from "./components/dialogs.slint";
+import { ComparisonMetadata } from "./components/inline_details.slint";
+import { LargeImageViewer } from "./components/large_viewer.slint";
+import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./components/dialogs.slint";
 import { ScanSettingsState, SettingsModal } from "./components/settings_modal.slint";
 import { StudioStagePane } from "./components/studio_stage.slint";
+import { SummaryRulesRibbon } from "./components/summary_ribbon.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
 
 export {
@@ -49,10 +50,13 @@ export component AppWindow inherits Window {
 
     // Active Selection & Inspector State
     in-out property <int> active-group-index: -1;
+    in property <int> active-group-id: -1;
+    in property <int> active-group-selected-count: 0;
     in-out property <int> focused-entry-id: -1;
     in property <string> active-group-title: "";
     in property <image> keep-preview;
     in property <image> candidate-preview;
+    in property <image> large-preview;
     in property <ComparisonMetadata> comparison-meta;
     in-out property <ScanSettingsState> scan-settings: {
         detect_exact: true,
@@ -67,10 +71,19 @@ export component AppWindow inherits Window {
 
     // Dialog & Layout State
     in-out property <bool> show-groups-sidebar: true;
-    in-out property <bool> show-details-sidebar: true;
+    in-out property <bool> show-large-viewer: false;
+    in-out property <bool> large-viewer-compare: true;
+    in-out property <bool> large-viewer-fit: true;
+    in-out property <int> large-viewer-zoom: 100;
+    in-out property <length> large-viewer-pan-x: 0px;
+    in-out property <length> large-viewer-pan-y: 0px;
     in-out property <bool> show-folders-dialog: false;
     in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
+    in-out property <bool> show-single-confirm-dialog: false;
+    in-out property <int> single-recycle-group-id: -1;
+    in-out property <int> single-recycle-entry-id: -1;
+    in-out property <string> single-recycle-name: "";
     in-out property <bool> recycle-override-confirmed: false;
     in-out property <bool> recycle-skip-non-recyclable: true;
     in property <bool> has-last-copy-warning: false;
@@ -90,217 +103,289 @@ export component AppWindow inherits Window {
     callback remove-folder(int);
     callback settings-changed(ScanSettingsState);
     callback filter-changed(int);
+    callback sort-changed(int);
     callback search-changed(string);
     callback apply-auto-select(int);
+    callback group-select-action(int, bool);
+    callback keep-only-member(int, int);
+    callback dismiss-group(int);
     callback select-group(int);
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
     callback prepare-recycle-dialog();
     callback confirm-recycle(bool, bool);
+    callback confirm-single-recycle(int, int);
+    callback reveal-in-explorer(int, int);
+    callback open-image-file(int, int);
+    callback open-with-app(int, int);
+    callback request-large-preview(int, int);
+    callback navigate-step(int, int);
 
-    Rectangle {
+    init => { workspace-focus.focus(); }
+
+    workspace-focus := FocusScope {
         width: 100%;
         height: 100%;
-        background: Theme.bg-canvas;
-        border-width: root.is-maximized ? 0px : 1px;
-        border-color: Theme.border-strong;
 
-        VerticalLayout {
-            CustomTitleBar {
-                app-title: "ClearFrame " + root.app-version;
-                status-summary: root.status-message;
-                is-scanning: root.is-scanning;
-                is-maximized: root.is-maximized;
-                folder-count: root.folder-items.length;
-                selected-file-count: root.selected-file-count;
-                reclaimable-label: root.reclaimable-label;
-                start-scan => { root.start-scan(); }
-                cancel-scan => { root.cancel-scan(); }
-                open-folders => { root.show-folders-dialog = true; }
-                open-settings => { root.show-settings-dialog = true; }
-                request-recycle => {
-                    root.recycle-override-confirmed = false;
-                    root.recycle-skip-non-recyclable = true;
-                    root.prepare-recycle-dialog();
-                    root.show-confirm-dialog = true;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.show-single-confirm-dialog) {
+                    root.show-single-confirm-dialog = false;
+                    return accept;
                 }
-                minimize-window => { root.minimize-window(); }
-                toggle-maximize => { root.toggle-maximize(); }
-                close-window => { root.close-window(); }
-                drag-window-by(dx, dy) => { root.drag-window-by(dx, dy); }
-            }
-
-            if root.is-scanning : Rectangle {
-                height: 2px;
-                background: Theme.border-hairline;
-
-                Rectangle {
-                    height: 100%;
-                    width: parent.width * Math.clamp(root.scan-progress, 0.0, 1.0);
-                    background: Theme.accent-primary;
+                if (root.show-confirm-dialog) {
+                    root.show-confirm-dialog = false;
+                    return accept;
+                }
+                if (root.show-settings-dialog) {
+                    root.show-settings-dialog = false;
+                    return accept;
+                }
+                if (root.show-folders-dialog) {
+                    root.show-folders-dialog = false;
+                    return accept;
+                }
+                if (root.show-large-viewer) {
+                    root.show-large-viewer = false;
+                    return accept;
                 }
             }
+            if (!(root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
+                if (root.show-large-viewer) {
+                    if (event.text == Key.Tab || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                        root.large-viewer-compare = event.text == Key.Tab
+                            ? !root.large-viewer-compare
+                            : (event.text == Key.RightArrow);
+                        root.large-viewer-fit = true;
+                        root.large-viewer-zoom = 100;
+                        root.large-viewer-pan-x = 0px;
+                        root.large-viewer-pan-y = 0px;
+                        root.request-large-preview(
+                            root.active-group-id,
+                            root.large-viewer-compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
+                        );
+                        return accept;
+                    }
+                    if (event.text == "+" || event.text == "=") {
+                        if (root.large-viewer-fit) {
+                            root.large-viewer-fit = false;
+                            root.large-viewer-zoom = 150;
+                        } else {
+                            root.large-viewer-zoom = Math.min(500, root.large-viewer-zoom + 25);
+                        }
+                        return accept;
+                    }
+                    if (event.text == "-") {
+                        if (root.large-viewer-fit) {
+                            root.large-viewer-fit = false;
+                            root.large-viewer-zoom = 75;
+                        } else if (root.large-viewer-zoom <= 75) {
+                            root.large-viewer-fit = true;
+                            root.large-viewer-zoom = 100;
+                            root.large-viewer-pan-x = 0px;
+                            root.large-viewer-pan-y = 0px;
+                        } else {
+                            root.large-viewer-zoom = Math.max(50, root.large-viewer-zoom - 25);
+                        }
+                        return accept;
+                    }
+                    if (event.text == "0") {
+                        root.large-viewer-fit = true;
+                        root.large-viewer-zoom = 100;
+                        root.large-viewer-pan-x = 0px;
+                        root.large-viewer-pan-y = 0px;
+                        return accept;
+                    }
+                    if (event.text == Key.Delete && root.active-group-id >= 0) {
+                        root.single-recycle-group-id = root.active-group-id;
+                        root.single-recycle-entry-id = root.large-viewer-compare
+                            ? root.comparison-meta.cand_entry_id
+                            : root.comparison-meta.keep_entry_id;
+                        root.single-recycle-name = root.large-viewer-compare
+                            ? root.comparison-meta.cand_name
+                            : root.comparison-meta.keep_name;
+                        root.show-single-confirm-dialog = true;
+                        return accept;
+                    }
+                    return accept;
+                }
+                if (event.text == Key.UpArrow || event.text == Key.PageUp) {
+                    root.navigate-step(-1, 0);
+                    return accept;
+                }
+                if (event.text == Key.DownArrow || event.text == Key.PageDown) {
+                    root.navigate-step(1, 0);
+                    return accept;
+                }
+                if (event.text == Key.LeftArrow) {
+                    root.navigate-step(0, -1);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow) {
+                    root.navigate-step(0, 1);
+                    return accept;
+                }
+                if (event.text == Key.Space && root.active-group-id >= 0 && root.focused-entry-id >= 0) {
+                    root.toggle-member-selection(root.active-group-id, root.focused-entry-id);
+                    return accept;
+                }
+                if ((event.text == "f" || event.text == "F") && root.active-group-id >= 0 && root.comparison-meta.cand_entry_id >= 0) {
+                    root.large-viewer-compare = true;
+                    root.large-viewer-fit = true;
+                    root.large-viewer-zoom = 100;
+                    root.large-viewer-pan-x = 0px;
+                    root.large-viewer-pan-y = 0px;
+                    root.request-large-preview(root.active-group-id, root.comparison-meta.cand_entry_id);
+                    root.show-large-viewer = true;
+                    return accept;
+                }
+                if (event.text == Key.Delete && root.active-group-id >= 0 && root.comparison-meta.cand_entry_id >= 0) {
+                    root.single-recycle-group-id = root.active-group-id;
+                    root.single-recycle-entry-id = root.comparison-meta.cand_entry_id;
+                    root.single-recycle-name = root.comparison-meta.cand_name;
+                    root.show-single-confirm-dialog = true;
+                    return accept;
+                }
+            }
+            reject
+        }
 
-            // Studio Summary & Smart Rules Ribbon
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.bg-backdrop;
+            border-width: root.is-maximized ? 0px : 1px;
+            border-color: Theme.border-strong;
+            clip: true;
+
+            // Subtle macOS ambient studio glow behind frosted glass surfaces
             Rectangle {
-                height: 48px;
-                vertical-stretch: 0;
-                background: Theme.bg-surface;
-
-                VerticalLayout {
-                    HorizontalLayout {
-                        vertical-stretch: 1;
-                        padding-left: Theme.space-lg;
-                        padding-right: Theme.space-lg;
-                        spacing: Theme.space-md;
-
-                        HorizontalLayout {
-                            horizontal-stretch: 0;
-                            spacing: Theme.space-lg;
-
-                            HorizontalLayout {
-                                horizontal-stretch: 0;
-                                spacing: 6px;
-                                Text {
-                                    text: "Reclaimable";
-                                    font-size: 12px;
-                                    color: Theme.text-muted;
-                                    horizontal-stretch: 0;
-                                    vertical-alignment: center;
-                                }
-                                Text {
-                                    text: root.reclaimable-label;
-                                    font-size: 14px;
-                                    font-weight: 700;
-                                    color: Theme.accent-primary;
-                                    horizontal-stretch: 0;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-                                Rectangle { width: 1px; height: 18px; background: Theme.border-hairline; }
-                            }
-
-                            Text {
-                                text: root.exact-group-count + " Exact · " + root.similar-group-count + " Similar";
-                                font-size: 13px;
-                                font-weight: 600;
-                                color: Theme.text-primary;
-                                horizontal-stretch: 0;
-                                vertical-alignment: center;
-                            }
-
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-                                Rectangle { width: 1px; height: 18px; background: Theme.border-hairline; }
-                            }
-
-                            Text {
-                                text: root.selected-file-count + " queued";
-                                font-size: 13px;
-                                font-weight: 600;
-                                color: root.selected-file-count > 0 ? Theme.status-danger : Theme.text-muted;
-                                horizontal-stretch: 0;
-                                vertical-alignment: center;
-                            }
-
-                            if root.diagnostics-label != "" : Text {
-                                text: "· " + root.diagnostics-label;
-                                font-size: 12px;
-                                color: Theme.text-muted;
-                                horizontal-stretch: 0;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        Rectangle { horizontal-stretch: 1; }
-
-                        VerticalLayout {
-                            horizontal-stretch: 0;
-                            alignment: center;
-                            HorizontalLayout {
-                                horizontal-stretch: 0;
-                                spacing: 8px;
-
-                                AppButton {
-                                    label: "Keep Best";
-                                    compact: true;
-                                    variant: ButtonVariant.Secondary;
-                                    clicked => { root.apply-auto-select(0); }
-                                }
-                                AppButton {
-                                    label: "Keep Oldest";
-                                    compact: true;
-                                    variant: ButtonVariant.Secondary;
-                                    clicked => { root.apply-auto-select(1); }
-                                }
-                                AppButton {
-                                    label: "Clear";
-                                    compact: true;
-                                    variant: ButtonVariant.Subtle;
-                                    clicked => { root.apply-auto-select(4); }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        height: 1px;
-                        vertical-stretch: 0;
-                        background: Theme.border-hairline;
-                    }
-                }
+                x: -120px;
+                y: -90px;
+                width: 480px;
+                height: 480px;
+                background: @radial-gradient(circle, #007AFF18 0%, #007AFF00 70%);
+            }
+            Rectangle {
+                x: parent.width - 420px;
+                y: parent.height - 360px;
+                width: 520px;
+                height: 520px;
+                background: @radial-gradient(circle, #5856D614 0%, #5856D600 70%);
             }
 
-            // 3-Column Studio Workspace: Left Queue | Center Gallery Stage + Filmstrip | Right Metadata Diff
-            HorizontalLayout {
-                padding: Theme.space-md;
-                spacing: Theme.space-md;
-                vertical-stretch: 1;
-
-                if root.show-groups-sidebar : GroupBrowserPane {
+            VerticalLayout {
+                CustomTitleBar {
+                    app-title: "ClearFrame " + root.app-version;
+                    status-summary: root.status-message;
                     is-scanning: root.is-scanning;
-                    group-items: root.group-items;
-                    active-group-index <=> root.active-group-index;
-                    filter-changed(tab) => { root.filter-changed(tab); }
-                    search-changed(q) => { root.search-changed(q); }
-                    select-group(gid) => { root.select-group(gid); }
-                }
-
-                StudioStagePane {
-                    horizontal-stretch: 1;
-                    has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
-                    group-title: root.active-group-title;
-                    keep-preview: root.keep-preview;
-                    candidate-preview: root.candidate-preview;
-                    keep-name: root.comparison-meta.keep_name;
-                    keep-resolution: root.comparison-meta.keep_resolution;
-                    cand-name: root.comparison-meta.cand_name;
-                    cand-resolution: root.comparison-meta.cand_resolution;
-                    similarity-label: root.comparison-meta.cand_similarity;
-                    active-group-members: root.active-group-members;
-                    focused-entry-id <=> root.focused-entry-id;
-                    show-groups-sidebar <=> root.show-groups-sidebar;
-                    show-details-sidebar <=> root.show-details-sidebar;
-                    select-candidate(eid) => { root.select-candidate(eid); }
-                    toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
-                }
-
-                if root.show-details-sidebar : InspectorPane {
-                    has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
-                    group-title: root.active-group-title;
+                    is-maximized: root.is-maximized;
+                    folder-count: root.folder-items.length;
                     selected-file-count: root.selected-file-count;
                     reclaimable-label: root.reclaimable-label;
-                    meta: root.comparison-meta;
+                    start-scan => { root.start-scan(); }
+                    cancel-scan => { root.cancel-scan(); }
+                    open-folders => { root.show-folders-dialog = true; }
+                    open-settings => { root.show-settings-dialog = true; }
                     request-recycle => {
                         root.recycle-override-confirmed = false;
                         root.recycle-skip-non-recyclable = true;
                         root.prepare-recycle-dialog();
                         root.show-confirm-dialog = true;
+                    }
+                    minimize-window => { root.minimize-window(); }
+                    toggle-maximize => { root.toggle-maximize(); }
+                    close-window => { root.close-window(); }
+                    drag-window-by(dx, dy) => { root.drag-window-by(dx, dy); }
+                }
+
+                if root.is-scanning : Rectangle {
+                    height: 2px;
+                    vertical-stretch: 0;
+                    background: Theme.border-hairline;
+
+                    Rectangle {
+                        height: 100%;
+                        width: parent.width * Math.clamp(root.scan-progress, 0.0, 1.0);
+                        background: Theme.accent-primary;
+                    }
+                }
+
+                SummaryRulesRibbon {
+                    reclaimable-label: root.reclaimable-label;
+                    exact-group-count: root.exact-group-count;
+                    similar-group-count: root.similar-group-count;
+                    selected-file-count: root.selected-file-count;
+                    diagnostics-label: root.diagnostics-label;
+                    apply-auto-select(rule) => { root.apply-auto-select(rule); }
+                }
+
+                // 3-Column Studio Workspace: Left Queue | Center Gallery Stage + Filmstrip | Right Metadata Diff
+                HorizontalLayout {
+                    padding: Theme.space-md;
+                    spacing: Theme.space-md;
+                    vertical-stretch: 1;
+
+                    if root.show-groups-sidebar : GroupBrowserPane {
+                        is-scanning: root.is-scanning;
+                        group-items: root.group-items;
+                        active-group-index <=> root.active-group-index;
+                        filter-changed(tab) => { root.filter-changed(tab); }
+                        sort-changed(s) => { root.sort-changed(s); }
+                        search-changed(q) => { root.search-changed(q); }
+                        select-group(gid) => {
+                            workspace-focus.focus();
+                            root.select-group(gid);
+                        }
+                    }
+
+                    StudioStagePane {
+                        horizontal-stretch: 1;
+                        has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
+                        active-group-index: root.active-group-index;
+                        total-group-count: root.group-items.length;
+                        active-group-id: root.active-group-id;
+                        active-group-selected-count: root.active-group-selected-count;
+                        group-title: root.active-group-title;
+                        keep-preview: root.keep-preview;
+                        candidate-preview: root.candidate-preview;
+                        meta: root.comparison-meta;
+                        active-group-members: root.active-group-members;
+                        focused-entry-id <=> root.focused-entry-id;
+                        show-groups-sidebar <=> root.show-groups-sidebar;
+                        navigate-group(delta) => {
+                            workspace-focus.focus();
+                            root.navigate-step(delta, 0);
+                        }
+                        select-candidate(eid) => {
+                            workspace-focus.focus();
+                            root.select-candidate(eid);
+                        }
+                        toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+                        delete-single-member(gid, eid, fname) => {
+                            root.single-recycle-group-id = gid;
+                            root.single-recycle-entry-id = eid;
+                            root.single-recycle-name = fname;
+                            root.show-single-confirm-dialog = true;
+                        }
+                        group-select-action(gid, sel) => { root.group-select-action(gid, sel); }
+                        keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
+                        reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                        dismiss-group(gid) => { root.dismiss-group(gid); }
+                        open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
+                        open-large-view(is_compare) => {
+                            workspace-focus.focus();
+                            root.large-viewer-compare = is_compare;
+                            root.large-viewer-fit = true;
+                            root.large-viewer-zoom = 100;
+                            root.large-viewer-pan-x = 0px;
+                            root.large-viewer-pan-y = 0px;
+                            root.request-large-preview(
+                                root.active-group-id,
+                                is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
+                            );
+                            root.show-large-viewer = true;
+                        }
                     }
                 }
             }
@@ -349,6 +434,35 @@ export component AppWindow inherits Window {
         }
     }
 
+    LargeImageViewer {
+        visible-viewer: root.show-large-viewer && root.active-group-index >= 0;
+        active-group-id: root.active-group-id;
+        meta: root.comparison-meta;
+        preview: root.large-preview;
+        viewing-compare <=> root.large-viewer-compare;
+        fit-mode <=> root.large-viewer-fit;
+        zoom-pct <=> root.large-viewer-zoom;
+        pan-x <=> root.large-viewer-pan-x;
+        pan-y <=> root.large-viewer-pan-y;
+        close => { root.show-large-viewer = false; }
+        switch-target(is_compare) => {
+            root.large-viewer-compare = is_compare;
+            root.request-large-preview(
+                root.active-group-id,
+                is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
+            );
+        }
+        open-external(gid, eid) => { root.open-image-file(gid, eid); }
+        open-with(gid, eid) => { root.open-with-app(gid, eid); }
+        reveal-in-folder(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+        request-single-recycle(gid, eid, fname) => {
+            root.single-recycle-group-id = gid;
+            root.single-recycle-entry-id = eid;
+            root.single-recycle-name = fname;
+            root.show-single-confirm-dialog = true;
+        }
+    }
+
     RecycleConfirmDialog {
         visible-dialog: root.show-confirm-dialog;
         selected-count: root.selected-file-count;
@@ -361,6 +475,17 @@ export component AppWindow inherits Window {
         confirm(override_last, skip_unc) => {
             root.show-confirm-dialog = false;
             root.confirm-recycle(override_last, skip_unc);
+        }
+    }
+
+    SingleFileRecycleDialog {
+        visible-dialog: root.show-single-confirm-dialog;
+        file-name: root.single-recycle-name;
+        cancel => { root.show-single-confirm-dialog = false; }
+        confirm => {
+            root.show-single-confirm-dialog = false;
+            root.show-large-viewer = false;
+            root.confirm-single-recycle(root.single-recycle-group-id, root.single-recycle-entry-id);
         }
     }
 

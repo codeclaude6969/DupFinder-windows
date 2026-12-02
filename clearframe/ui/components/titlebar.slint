@@ -1,27 +1,28 @@
 import { Theme } from "../theme/tokens.slint";
 import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { CloseIcon, FolderIcon, PlayIcon, SettingsIcon, StopIcon, TrashIcon } from "./icons.slint";
+import { FolderIcon, PlayIcon, SettingsIcon, StopIcon, TrashIcon } from "./icons.slint";
 
-component CaptionButton inherits Rectangle {
-    in property <bool> is-close: false;
-    out property <bool> hovered: touch.has-hover;
+component TrafficLightDot inherits Rectangle {
+    in property <color> fill-color;
+    in property <color> ring-color;
+    in property <bool> show-glyph: false;
+    in property <string> glyph: "";
     callback clicked();
 
-    horizontal-stretch: 0;
-    width: 44px;
-    height: 100%;
-    background: touch.has-hover
-        ? (root.is-close ? Theme.status-danger : Theme.bg-track)
-        : transparent;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: root.ring-color;
+    background: touch.pressed ? root.ring-color : root.fill-color;
 
-    animate background { duration: 100ms; easing: ease-out; }
-
-    VerticalLayout {
-        alignment: center;
-        HorizontalLayout {
-            alignment: center;
-            @children
-        }
+    if root.show-glyph || touch.has-hover : Text {
+        text: root.glyph;
+        font-size: 9px;
+        font-weight: 800;
+        color: #1F2937B8;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 
     touch := TouchArea {
@@ -57,9 +58,60 @@ export component CustomTitleBar inherits Rectangle {
         HorizontalLayout {
             vertical-stretch: 1;
             padding-left: Theme.space-lg;
+            padding-right: Theme.space-lg;
             spacing: Theme.space-md;
 
-            // Draggable Brand + Status Region (takes remaining flexible width)
+            // macOS Traffic-Light Window Controls on Top-Left
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                lights-hover := TouchArea {
+                    width: 54px;
+                    height: 22px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: center;
+
+                        TrafficLightDot {
+                            fill-color: Theme.traffic-close;
+                            ring-color: Theme.traffic-close-border;
+                            show-glyph: lights-hover.has-hover;
+                            glyph: "×";
+                            clicked => { root.close-window(); }
+                        }
+
+                        TrafficLightDot {
+                            fill-color: Theme.traffic-min;
+                            ring-color: Theme.traffic-min-border;
+                            show-glyph: lights-hover.has-hover;
+                            glyph: "–";
+                            clicked => { root.minimize-window(); }
+                        }
+
+                        TrafficLightDot {
+                            fill-color: Theme.traffic-max;
+                            ring-color: Theme.traffic-max-border;
+                            show-glyph: lights-hover.has-hover;
+                            glyph: "+";
+                            clicked => { root.toggle-maximize(); }
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Rectangle {
+                    width: 1px;
+                    height: 18px;
+                    background: Theme.border-hairline;
+                }
+            }
+
+            // Draggable Brand + Status Region
             Rectangle {
                 horizontal-stretch: 1;
                 background: transparent;
@@ -90,7 +142,7 @@ export component CustomTitleBar inherits Rectangle {
                 }
 
                 HorizontalLayout {
-                    spacing: Theme.space-md;
+                    spacing: Theme.space-sm;
 
                     VerticalLayout {
                         horizontal-stretch: 0;
@@ -117,7 +169,7 @@ export component CustomTitleBar inherits Rectangle {
                         alignment: center;
                         Rectangle {
                             width: 1px;
-                            height: 16px;
+                            height: 15px;
                             background: Theme.border-hairline;
                         }
                     }
@@ -133,7 +185,7 @@ export component CustomTitleBar inherits Rectangle {
                 }
             }
 
-            // Compact Non-Stretching Action Cluster
+            // Compact macOS Toolbar Action Cluster
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
@@ -191,53 +243,6 @@ export component CustomTitleBar inherits Rectangle {
                         if !root.is-scanning : PlayIcon {
                             icon-color: Theme.text-on-accent;
                         }
-                    }
-                }
-            }
-
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                Rectangle {
-                    width: 1px;
-                    height: 20px;
-                    background: Theme.border-hairline;
-                }
-            }
-
-            // Minimal Window Caption Controls
-            HorizontalLayout {
-                horizontal-stretch: 0;
-                spacing: 0px;
-
-                CaptionButton {
-                    clicked => { root.minimize-window(); }
-                    Rectangle {
-                        width: 10px;
-                        height: 1.5px;
-                        background: Theme.text-secondary;
-                    }
-                }
-
-                CaptionButton {
-                    clicked => { root.toggle-maximize(); }
-                    Rectangle {
-                        width: 9px;
-                        height: 9px;
-                        border-width: 1.4px;
-                        border-color: Theme.text-secondary;
-                        border-radius: 2px;
-                        background: transparent;
-                    }
-                }
-
-                close-cap := CaptionButton {
-                    is-close: true;
-                    clicked => { root.close-window(); }
-                    CloseIcon {
-                        width: 11px;
-                        height: 11px;
-                        icon-color: close-cap.hovered ? Theme.text-on-accent : Theme.text-secondary;
                     }
                 }
             }

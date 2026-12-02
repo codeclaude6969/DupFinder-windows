@@ -1,5 +1,6 @@
 import { Theme } from "../theme/tokens.slint";
 import { AppCheckBox } from "./checkbox.slint";
+import { TrashIcon } from "./icons.slint";
 
 export struct GroupSummaryItem {
     group_id: int,
@@ -30,84 +31,80 @@ export component GroupSummaryCard inherits Rectangle {
     in property <bool> selected: false;
     callback clicked();
 
-    height: 64px;
+    height: 62px;
     vertical-stretch: 0;
-    background: root.selected
-        ? Theme.bg-selected
-        : (touch.has-hover ? Theme.bg-subtle : Theme.bg-surface);
+    background: transparent;
 
-    animate background { duration: 100ms; easing: ease-out; }
+    row-pill := Rectangle {
+        x: 8px;
+        y: 3px;
+        width: parent.width - 16px;
+        height: parent.height - 6px;
+        border-radius: Theme.radius-md;
+        border-width: root.selected ? 1px : 0px;
+        border-color: root.selected ? #007AFF33 : transparent;
+        background: root.selected
+            ? Theme.bg-selected
+            : (touch.has-hover ? Theme.bg-hover : transparent);
 
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
+        animate background, border-color { duration: 110ms; easing: ease-out; }
 
-    if root.selected : Rectangle {
-        x: 0px;
-        y: 10px;
-        width: 3px;
-        height: parent.height - 20px;
-        border-radius: 1.5px;
-        background: Theme.accent-primary;
-    }
-
-    VerticalLayout {
-        padding-left: Theme.space-lg;
-        padding-right: Theme.space-lg;
-        spacing: 4px;
-        alignment: center;
-
-        HorizontalLayout {
-            spacing: Theme.space-sm;
-
-            Text {
-                text: root.item.title;
-                font-size: 13px;
-                font-weight: 600;
-                color: Theme.text-primary;
-                overflow: elide;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: root.item.reclaimable_label;
-                font-size: 12px;
-                font-weight: 700;
-                color: root.selected ? Theme.accent-primary : Theme.text-secondary;
-                horizontal-stretch: 0;
-                vertical-alignment: center;
-            }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
         }
 
-        HorizontalLayout {
-            spacing: Theme.space-xs;
+        VerticalLayout {
+            padding-left: 11px;
+            padding-right: 11px;
+            spacing: 4px;
+            alignment: center;
 
-            Text {
-                text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies";
-                font-size: 12px;
-                color: Theme.text-muted;
-                overflow: elide;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
+            HorizontalLayout {
+                spacing: Theme.space-sm;
+
+                Text {
+                    text: root.item.title;
+                    font-size: 13px;
+                    font-weight: root.selected ? 700 : 600;
+                    color: root.selected ? Theme.accent-primary : Theme.text-primary;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: root.item.reclaimable_label;
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: root.selected ? Theme.accent-primary : Theme.text-secondary;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
             }
 
-            if root.item.has_warning : Text {
-                text: "Alert";
-                font-size: 11px;
-                font-weight: 600;
-                color: Theme.status-warn;
-                horizontal-stretch: 0;
-                vertical-alignment: center;
+            HorizontalLayout {
+                spacing: Theme.space-xs;
+
+                Text {
+                    text: root.item.kind_label + " · " + root.item.similarity_pct + "% · " + root.item.member_count + " copies";
+                    font-size: 11.5px;
+                    color: root.selected ? Theme.text-secondary : Theme.text-muted;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+
+                if root.item.has_warning : Text {
+                    text: "Alert";
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: Theme.status-warn;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
             }
         }
-    }
-
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.border-hairline;
     }
 }
 
@@ -116,9 +113,10 @@ export component CopyFilmstripCard inherits Rectangle {
     in property <bool> focused: false;
     callback toggle-remove();
     callback inspect();
+    callback delete-single();
 
-    width: 204px;
-    height: 142px;
+    width: 214px;
+    height: 146px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: Theme.radius-lg;
@@ -144,7 +142,7 @@ export component CopyFilmstripCard inherits Rectangle {
 
         // Clean Visual Preview Thumbnail
         Rectangle {
-            height: 76px;
+            height: 78px;
             vertical-stretch: 0;
             border-radius: Theme.radius-md;
             background: Theme.bg-subtle;
@@ -158,9 +156,9 @@ export component CopyFilmstripCard inherits Rectangle {
             }
         }
 
-        // Clean File Info & Checkbox Row
+        // Clean File Info, Checkbox & Individual Recycle Row
         HorizontalLayout {
-            spacing: 8px;
+            spacing: 6px;
             vertical-stretch: 1;
 
             VerticalLayout {
@@ -206,6 +204,31 @@ export component CopyFilmstripCard inherits Rectangle {
                     font-size: 11px;
                     color: root.member.recycle_supported ? Theme.text-muted : Theme.status-warn;
                     overflow: elide;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                del-btn := Rectangle {
+                    width: 26px;
+                    height: 26px;
+                    border-radius: Theme.radius-sm;
+                    background: del-touch.has-hover ? Theme.status-danger-bg : transparent;
+
+                    TrashIcon {
+                        width: 13px;
+                        height: 13px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: del-touch.has-hover ? Theme.status-danger : Theme.text-muted;
+                    }
+
+                    del-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.delete-single(); }
+                    }
                 }
             }
         }

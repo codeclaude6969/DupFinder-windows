@@ -6,8 +6,13 @@ mod fs_walker;
 mod hashing;
 mod safety;
 
-use app::controller::{spawn_background_regroup, spawn_background_scan, AppState, FilterMode};
-use app::presenter::{sync_progress_from_state, sync_window_from_state};
+use app::controller::{
+    spawn_background_regroup, spawn_background_scan, AppState, FilterMode, SortMode,
+};
+use app::presenter::{
+    load_large_preview_for_window, sync_progress_from_state, sync_window_from_state,
+};
+use app::shell::{open_path_default, open_with_dialog, reveal_path_in_explorer};
 use domain::AutoSelectRule;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
@@ -349,6 +354,121 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 win.set_status_message(SharedString::from(summary));
                 sync_window_from_state(&win, &state_ref);
             }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_sort_changed(move |sort_idx| {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.sort_mode = match sort_idx {
+                    1 => SortMode::Similarity,
+                    2 => SortMode::Copies,
+                    _ => SortMode::Reclaimable,
+                };
+                true
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_group_select_action(move |group_id, select_duplicates| {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.set_group_selection(group_id as u64, select_duplicates);
+                true
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_keep_only_member(move |group_id, entry_id| {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.keep_only_member(group_id as u64, entry_id as u64);
+                true
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_dismiss_group(move |group_id| {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.dismiss_group(group_id as u64);
+                guard.progress.stage_label = "Group dismissed from review".to_string();
+                true
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_confirm_single_recycle(move |group_id, entry_id| {
+            let summary = if let Ok(mut guard) = state_ref.lock() {
+                guard.run_single_recycle(group_id as u64, entry_id as u64)
+            } else {
+                String::new()
+            };
+            if let Some(win) = weak.upgrade() {
+                win.set_status_message(SharedString::from(summary));
+                sync_window_from_state(&win, &state_ref);
+            }
+        });
+    }
+    {
+        let state_ref = Arc::clone(state);
+        window.on_reveal_in_explorer(move |group_id, entry_id| {
+            let path = state_ref
+                .lock()
+                .ok()
+                .and_then(|g| g.find_member_path(group_id as u64, entry_id as u64));
+            if let Some(p) = path {
+                reveal_path_in_explorer(&p);
+            }
+        });
+    }
+    {
+        let state_ref = Arc::clone(state);
+        window.on_open_image_file(move |group_id, entry_id| {
+            let path = state_ref
+                .lock()
+                .ok()
+                .and_then(|g| g.find_member_path(group_id as u64, entry_id as u64));
+            if let Some(p) = path {
+                open_path_default(&p);
+            }
+        });
+    }
+    {
+        let state_ref = Arc::clone(state);
+        window.on_open_with_app(move |group_id, entry_id| {
+            let path = state_ref
+                .lock()
+                .ok()
+                .and_then(|g| g.find_member_path(group_id as u64, entry_id as u64));
+            if let Some(p) = path {
+                open_with_dialog(&p);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_request_large_preview(move |group_id, entry_id| {
+            if let Some(win) = weak.upgrade() {
+                load_large_preview_for_window(&win, &state_ref, group_id as u64, entry_id as u64);
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_navigate_step(move |group_delta, member_delta| {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.step_navigation(group_delta, member_delta);
+                true
+            });
         });
     }
 }

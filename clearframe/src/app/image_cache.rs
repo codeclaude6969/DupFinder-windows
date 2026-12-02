@@ -13,15 +13,18 @@ use std::thread;
 
 const MAX_THUMBS_CACHED: usize = 300;
 const MAX_PREVIEWS_CACHED: usize = 24;
+const MAX_LARGE_CACHED: usize = 6;
 const MAX_DECODE_DIM: u32 = 20_000;
 const MAX_DECODE_ALLOC_BYTES: u64 = 160 * 1024 * 1024;
 const THUMB_MAX_DIM: u32 = 220;
 const PREVIEW_MAX_DIM: u32 = 1100;
+const LARGE_MAX_DIM: u32 = 2400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageSlotKind {
     Thumbnail,
     Preview,
+    Large,
 }
 
 struct DecodeRequest {
@@ -45,6 +48,7 @@ pub struct ImageCache {
     shared_epoch: Arc<AtomicU64>,
     thumbs: HashMap<PathBuf, Image>,
     previews: HashMap<PathBuf, Image>,
+    large_previews: HashMap<PathBuf, Image>,
     failed: HashSet<PathBuf>,
     in_flight: HashSet<(ImageSlotKind, PathBuf)>,
     sender: Option<mpsc::Sender<DecodeRequest>>,
@@ -63,6 +67,7 @@ impl ImageCache {
             shared_epoch: Arc::new(AtomicU64::new(0)),
             thumbs: HashMap::new(),
             previews: HashMap::new(),
+            large_previews: HashMap::new(),
             failed: HashSet::new(),
             in_flight: HashSet::new(),
             sender: None,
@@ -80,6 +85,7 @@ impl ImageCache {
     pub fn clear(&mut self) {
         self.thumbs.clear();
         self.previews.clear();
+        self.large_previews.clear();
         self.failed.clear();
         self.in_flight.clear();
     }
@@ -116,6 +122,22 @@ impl ImageCache {
         Image::default()
     }
 
+    pub fn load_or_queue_large_preview(
+        &mut self,
+        path: &Path,
+        weak: &Weak<AppWindow>,
+        state: &Arc<Mutex<AppState>>,
+    ) -> Image {
+        if self.failed.contains(path) {
+            return Image::default();
+        }
+        if let Some(cached) = self.large_previews.get(path) {
+            return cached.clone();
+        }
+        self.enqueue(ImageSlotKind::Large, path, weak, state);
+        self.previews.get(path).cloned().unwrap_or_default()
+    }
+
     fn finish_decode(
         &mut self,
         req_epoch: u64,
@@ -145,6 +167,12 @@ impl ImageCache {
                     self.previews.clear();
                 }
                 self.previews.insert(path.to_path_buf(), img.clone());
+            }
+            ImageSlotKind::Large => {
+                if self.large_previews.len() >= MAX_LARGE_CACHED {
+                    self.large_previews.clear();
+                }
+                self.large_previews.insert(path.to_path_buf(), img.clone());
             }
         }
         Some(img)
@@ -202,6 +230,7 @@ fn run_decode_worker(rx: mpsc::Receiver<DecodeRequest>, epoch_ref: Arc<AtomicU64
             let max_dim = match req.kind {
                 ImageSlotKind::Thumbnail => THUMB_MAX_DIM,
                 ImageSlotKind::Preview => PREVIEW_MAX_DIM,
+                ImageSlotKind::Large => LARGE_MAX_DIM,
             };
             let decoded = decode_scaled_rgba_buffer(&req.path, max_dim);
             let weak = req.weak.clone();
@@ -234,7 +263,7 @@ fn push_deduped_request(
     if !seen.insert((req.kind, req.path.clone())) {
         return;
     }
-    if req.kind == ImageSlotKind::Preview {
+    if matches!(req.kind, ImageSlotKind::Preview | ImageSlotKind::Large) {
         queue.push_front(req);
     } else {
         queue.push_back(req);
