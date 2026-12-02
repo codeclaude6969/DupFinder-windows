@@ -292,15 +292,15 @@ fn block_average_grid(grid: &[f32; 1024], out_w: usize, out_h: usize, out: &mut 
         for gx in 0..out_w {
             let sx0 = (gx * 32) / out_w;
             let sx1 = (((gx + 1) * 32) / out_w).max(sx0 + 1);
-            let mut sum = 0.0f32;
+            let mut sum = 0.0f64;
             let mut cnt = 0usize;
             for sy in sy0..sy1 {
                 for sx in sx0..sx1 {
-                    sum += grid[sy * 32 + sx];
+                    sum += grid[sy * 32 + sx] as f64;
                     cnt += 1;
                 }
             }
-            out[gy * out_w + gx] = sum / cnt as f32;
+            out[gy * out_w + gx] = (sum / cnt as f64) as f32;
         }
     }
 }
@@ -313,7 +313,7 @@ fn compute_dhash_from_grid(grid: &[f32; 1024]) -> u64 {
     let mut hash: u64 = 0;
     for y in 0..8 {
         for x in 0..8 {
-            if small[y * 9 + x] > small[y * 9 + x + 1] {
+            if small[y * 9 + x] > small[y * 9 + x + 1] + 1e-4 {
                 hash |= 1u64 << (y * 8 + x);
             }
         }
@@ -329,7 +329,7 @@ fn compute_v_dhash_from_grid(grid: &[f32; 1024]) -> u64 {
     let mut hash: u64 = 0;
     for y in 0..8 {
         for x in 0..8 {
-            if small[y * 8 + x] > small[(y + 1) * 8 + x] {
+            if small[y * 8 + x] > small[(y + 1) * 8 + x] + 1e-4 {
                 hash |= 1u64 << (y * 8 + x);
             }
         }
