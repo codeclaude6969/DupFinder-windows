@@ -91,8 +91,11 @@ export component LabeledRangeSlider inherits Rectangle {
     in-out property <int> value: 88;
     callback value-changed(int);
 
-    height: 54px;
+    height: 60px;
     background: transparent;
+
+    accessible-role: slider;
+    accessible-label: root.label;
 
     VerticalLayout {
         spacing: Theme.gap-sm;
@@ -121,7 +124,7 @@ export component LabeledRangeSlider inherits Rectangle {
         track-area := TouchArea {
             property <float> ratio: Math.clamp((root.value - root.minimum) / Math.max(1, root.maximum - root.minimum), 0.0, 1.0);
 
-            height: 24px;
+            height: Theme.btn-h;
             enabled: root.enabled;
             mouse-cursor: root.enabled ? pointer : default;
 

@@ -39,6 +39,9 @@ component StageModeTab inherits Rectangle {
         vertical-alignment: center;
     }
 
+    accessible-role: button;
+    accessible-label: root.label + " view";
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -88,7 +91,7 @@ component ComparePreviewColumn inherits VerticalLayout {
             text: "Loading preview...";
             font-family: Theme.font-ui;
             font-size: Theme.fs-small;
-            color: Theme.text-muted;
+            color: Theme.glass-input;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -206,7 +209,7 @@ export component StudioStagePane inherits VerticalLayout {
         spacing: Theme.gap;
 
         HorizontalLayout {
-            height: 38px;
+            height: Theme.seg-bar-h;
             vertical-stretch: 0;
             alignment: start;
 
@@ -214,10 +217,11 @@ export component StudioStagePane inherits VerticalLayout {
                 alignment: center;
                 AppIconButton {
                     accessible-text: root.show-groups-sidebar ? "Hide groups sidebar" : "Show groups sidebar";
+                    subtle: root.show-groups-sidebar;
                     active: !root.show-groups-sidebar;
                     clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
                     SidebarLeftIcon {
-                        icon-color: root.show-groups-sidebar ? Theme.text : Theme.accent;
+                        icon-color: root.show-groups-sidebar ? Theme.text-muted : Theme.accent;
                     }
                 }
             }
@@ -235,7 +239,7 @@ export component StudioStagePane inherits VerticalLayout {
 
         // Top Stage Header: Toggle + < 1 of 74 > + Title + Match Chip | Split/Overlay
         HorizontalLayout {
-            height: 38px;
+            height: Theme.seg-bar-h;
             vertical-stretch: 0;
             spacing: Theme.gap;
 
@@ -248,10 +252,11 @@ export component StudioStagePane inherits VerticalLayout {
                     alignment: center;
                     AppIconButton {
                         accessible-text: root.show-groups-sidebar ? "Hide groups sidebar" : "Show groups sidebar";
+                        subtle: root.show-groups-sidebar;
                         active: !root.show-groups-sidebar;
                         clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
                         SidebarLeftIcon {
-                            icon-color: root.show-groups-sidebar ? Theme.text : Theme.accent;
+                            icon-color: root.show-groups-sidebar ? Theme.text-muted : Theme.accent;
                         }
                     }
                 }
@@ -261,6 +266,7 @@ export component StudioStagePane inherits VerticalLayout {
                     alignment: center;
                     AppIconButton {
                         accessible-text: "Previous group";
+                        circular: true;
                         enabled: root.active-group-index > 0;
                         clicked => { root.navigate-group(-1); }
                         ChevronLeftIcon {
@@ -284,6 +290,7 @@ export component StudioStagePane inherits VerticalLayout {
                     alignment: center;
                     AppIconButton {
                         accessible-text: "Next group";
+                        circular: true;
                         enabled: root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count;
                         clicked => { root.navigate-group(1); }
                         ChevronRightIcon {
@@ -335,7 +342,7 @@ export component StudioStagePane inherits VerticalLayout {
 
                 Rectangle {
                     width: 146px;
-                    height: 38px;
+                    height: Theme.seg-bar-h;
                     border-radius: Theme.radius-btn;
                     border-width: 1px;
                     border-color: Theme.border-soft;

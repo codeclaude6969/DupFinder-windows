@@ -114,7 +114,7 @@ export component CustomTitleBar inherits Rectangle {
             HorizontalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                spacing: 4px;
+                spacing: Theme.gap-xs;
 
                 if root.is-scanning || root.group-count == 0 : Text {
                     text: root.status-summary;
@@ -127,11 +127,20 @@ export component CustomTitleBar inherits Rectangle {
                 }
 
                 if !root.is-scanning && root.group-count > 0 : Text {
-                    text: root.group-count + " groups · ";
+                    text: root.group-count + " groups";
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-ui;
                     font-weight: 600;
                     color: Theme.text;
+                    vertical-alignment: center;
+                }
+
+                if !root.is-scanning && root.group-count > 0 : Text {
+                    text: "·";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 500;
+                    color: Theme.text-muted;
                     vertical-alignment: center;
                 }
 

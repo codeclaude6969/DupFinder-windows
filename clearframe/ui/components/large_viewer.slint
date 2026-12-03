@@ -39,6 +39,9 @@ component ViewerSwitchTab inherits Rectangle {
         vertical-alignment: center;
     }
 
+    accessible-role: button;
+    accessible-label: "Inspect " + root.label + " image";
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -102,7 +105,7 @@ export component LargeImageViewer inherits Rectangle {
 
                                 Rectangle {
                                     width: 172px;
-                                    height: 38px;
+                                    height: Theme.seg-bar-h;
                                     border-radius: Theme.radius-btn;
                                     border-width: 1px;
                                     border-color: Theme.border-soft;
@@ -362,7 +365,7 @@ export component LargeImageViewer inherits Rectangle {
                         text: "Loading high-resolution preview...";
                         font-family: Theme.font-ui;
                         font-size: Theme.fs-ui;
-                        color: Theme.text-muted;
+                        color: Theme.glass-input;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }

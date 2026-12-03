@@ -81,6 +81,7 @@ export component AppIconButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> subtle: false;
     in property <bool> active: false;
+    in property <bool> circular: false;
     in property <int> badge-count: 0;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
@@ -89,7 +90,7 @@ export component AppIconButton inherits Rectangle {
     vertical-stretch: 0;
     width: Theme.btn-h;
     height: Theme.btn-h;
-    border-radius: Theme.radius-btn;
+    border-radius: root.circular ? Theme.btn-h / 2 : Theme.radius-btn;
     border-width: root.subtle ? 0px : 1px;
     border-color: root.active
         ? Theme.accent

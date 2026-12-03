@@ -22,6 +22,9 @@ component AutoSelectMenuRow inherits Rectangle {
         vertical-alignment: center;
     }
 
+    accessible-role: button;
+    accessible-label: root.label;
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -39,7 +42,7 @@ export component BottomActionBar inherits Rectangle {
     callback dismiss-group(int);
     callback request-group-recycle();
 
-    height: 56px;
+    height: Theme.action-bar-h;
     vertical-stretch: 0;
     background: transparent;
     clip: false;

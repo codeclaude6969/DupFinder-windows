@@ -69,6 +69,9 @@ export component GroupSummaryCard inherits Rectangle {
 
         animate background, border-color { duration: 100ms; easing: ease-out; }
 
+        accessible-role: button;
+        accessible-label: root.item.title + ", " + root.item.similarity_pct + "% match, " + root.item.reclaimable_label;
+
         touch := TouchArea {
             mouse-cursor: pointer;
             clicked => { root.clicked(); }
@@ -129,8 +132,8 @@ export component GroupSummaryCard inherits Rectangle {
                     text: root.item.reclaimable_label;
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-small;
-                    font-weight: 600;
-                    color: Theme.text;
+                    font-weight: root.selected ? 600 : 500;
+                    color: root.selected ? Theme.text : Theme.text-muted;
                     horizontal-alignment: right;
                     vertical-alignment: center;
                 }
@@ -181,23 +184,34 @@ export component CopyFilmstripCard inherits Rectangle {
         background: @linear-gradient(180deg, transparent 0%, Theme.preview-scrim 100%);
     }
 
-    // Bottom-left Keep / Remove role label (clickable toggle)
+    // Bottom-left Keep / Remove role label (clickable toggle, >= 32px hit target)
     role-pill := Rectangle {
-        x: 6px;
-        y: parent.height - 24px;
-        width: role-txt.preferred-width + 8px;
-        height: 22px;
-        border-radius: 6px;
-        background: role-touch.has-hover ? Theme.preview-bg : transparent;
+        x: Theme.gap-xs;
+        y: parent.height - self.height;
+        width: Math.max(Theme.btn-h, role-txt.preferred-width + 12px);
+        height: Theme.btn-h;
+        background: transparent;
 
-        role-txt := Text {
-            text: root.member.selected_for_removal ? "Remove" : "Keep";
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-label;
-            font-weight: 600;
-            color: root.member.selected_for_removal ? Theme.danger : Theme.accent;
-            horizontal-alignment: center;
-            vertical-alignment: center;
+        accessible-role: button;
+        accessible-label: (root.member.selected_for_removal ? "Keep " : "Mark for removal ") + root.member.file_name;
+
+        Rectangle {
+            x: 0px;
+            y: parent.height - self.height - 2px;
+            width: role-txt.preferred-width + 8px;
+            height: 22px;
+            border-radius: 6px;
+            background: role-touch.has-hover ? Theme.preview-bg : transparent;
+
+            role-txt := Text {
+                text: root.member.selected_for_removal ? "Remove" : "Keep";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 600;
+                color: root.member.selected_for_removal ? Theme.danger : Theme.accent;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
         }
 
         role-touch := TouchArea {
@@ -206,13 +220,13 @@ export component CopyFilmstripCard inherits Rectangle {
         }
     }
 
-    // Subtle top-right single delete button visible on hover
+    // Subtle top-right single delete button visible on hover (>= 32px hit target)
     Rectangle {
         visible: touch.has-hover || del-touch.has-hover;
-        x: parent.width - 32px;
-        y: 4px;
-        width: 28px;
-        height: 28px;
+        x: parent.width - self.width - Theme.gap-xs;
+        y: Theme.gap-xs;
+        width: Theme.btn-h;
+        height: Theme.btn-h;
         border-radius: Theme.radius-thumb;
         background: del-touch.has-hover ? Theme.danger : Theme.preview-scrim;
 

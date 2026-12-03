@@ -28,6 +28,9 @@ component SegmentedFilterTab inherits Rectangle {
         vertical-alignment: center;
     }
 
+    accessible-role: button;
+    accessible-label: "Filter: " + root.label;
+
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
@@ -45,7 +48,7 @@ export component FilterBar inherits VerticalLayout {
 
     // Segmented Filter Control: All | Exact | Similar
     Rectangle {
-        height: 38px;
+        height: Theme.seg-bar-h;
         border-radius: Theme.radius-btn;
         border-width: 1px;
         border-color: Theme.border-soft;
