@@ -78,7 +78,6 @@ export component AppWindow inherits Window {
     };
 
     // Dialog & Layout State
-    in-out property <bool> show-groups-sidebar: true;
     in-out property <bool> show-large-viewer: false;
     in-out property <bool> large-viewer-compare: true;
     in-out property <bool> large-viewer-fit: true;
@@ -330,7 +329,7 @@ export component AppWindow inherits Window {
                     spacing: 0px;
                     vertical-stretch: 1;
 
-                    if root.show-groups-sidebar : GroupBrowserPane {
+                    GroupBrowserPane {
                         is-scanning: root.is-scanning;
                         group-items: root.group-items;
                         active-group-index <=> root.active-group-index;
@@ -357,7 +356,6 @@ export component AppWindow inherits Window {
                         meta: root.comparison-meta;
                         active-group-members: root.active-group-members;
                         focused-entry-id <=> root.focused-entry-id;
-                        show-groups-sidebar <=> root.show-groups-sidebar;
                         navigate-group(delta) => {
                             workspace-focus.focus();
                             root.navigate-step(delta, 0);

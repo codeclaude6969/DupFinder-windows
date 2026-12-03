@@ -8,7 +8,6 @@ import {
     ChevronLeftIcon,
     ChevronRightIcon,
     MaximizeViewIcon,
-    SidebarLeftIcon,
 } from "./icons.slint";
 import { OverlayWipeView } from "./overlay_wipe.slint";
 
@@ -183,7 +182,6 @@ export component StudioStagePane inherits VerticalLayout {
     in-out property <int> focused-entry-id: -1;
     in-out property <bool> overlay-mode: false;
     in-out property <int> wipe-percent: 50;
-    in-out property <bool> show-groups-sidebar: true;
 
     callback navigate-group(int);
     callback select-candidate(int);
@@ -204,40 +202,16 @@ export component StudioStagePane inherits VerticalLayout {
     padding-bottom: Theme.pad-main-bottom;
     spacing: Theme.gap;
 
-    if !root.has-selection : VerticalLayout {
+    if !root.has-selection : EmptyStateBox {
         vertical-stretch: 1;
-        spacing: Theme.gap;
-
-        HorizontalLayout {
-            height: Theme.seg-bar-h;
-            vertical-stretch: 0;
-            alignment: start;
-
-            VerticalLayout {
-                alignment: center;
-                AppIconButton {
-                    accessible-text: root.show-groups-sidebar ? "Hide groups sidebar" : "Show groups sidebar";
-                    subtle: root.show-groups-sidebar;
-                    active: !root.show-groups-sidebar;
-                    clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
-                    SidebarLeftIcon {
-                        icon-color: root.show-groups-sidebar ? Theme.text-muted : Theme.accent;
-                    }
-                }
-            }
-        }
-
-        EmptyStateBox {
-            vertical-stretch: 1;
-            message: "Select a duplicate or similar group from the sidebar to inspect";
-        }
+        message: "Select a duplicate or similar group from the sidebar to inspect";
     }
 
     if root.has-selection : VerticalLayout {
         vertical-stretch: 1;
         spacing: Theme.gap;
 
-        // Top Stage Header: Toggle + < 1 of 74 > + Title + Match Chip | Split/Overlay
+        // Top Stage Header: < 1 of 74 > + Title + Match Chip | Split/Overlay
         HorizontalLayout {
             height: Theme.seg-bar-h;
             vertical-stretch: 0;
@@ -246,20 +220,6 @@ export component StudioStagePane inherits VerticalLayout {
             HorizontalLayout {
                 horizontal-stretch: 1;
                 spacing: 10px;
-
-                VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    AppIconButton {
-                        accessible-text: root.show-groups-sidebar ? "Hide groups sidebar" : "Show groups sidebar";
-                        subtle: root.show-groups-sidebar;
-                        active: !root.show-groups-sidebar;
-                        clicked => { root.show-groups-sidebar = !root.show-groups-sidebar; }
-                        SidebarLeftIcon {
-                            icon-color: root.show-groups-sidebar ? Theme.text-muted : Theme.accent;
-                        }
-                    }
-                }
 
                 VerticalLayout {
                     horizontal-stretch: 0;
@@ -308,7 +268,8 @@ export component StudioStagePane inherits VerticalLayout {
                     font-weight: 600;
                     color: Theme.text;
                     overflow: elide;
-                    horizontal-stretch: 1;
+                    horizontal-stretch: 0;
+                    max-width: root.width * 0.34;
                     vertical-alignment: center;
                 }
 
@@ -333,6 +294,8 @@ export component StudioStagePane inherits VerticalLayout {
                         }
                     }
                 }
+
+                Rectangle { horizontal-stretch: 1; }
             }
 
             // Right: Split | Overlay Segmented Control

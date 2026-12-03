@@ -1,5 +1,4 @@
 import { Theme } from "../theme.slint";
-import { SearchIcon } from "./icons.slint";
 
 component SegmentedFilterTab inherits Rectangle {
     in property <string> label;
@@ -96,15 +95,6 @@ export component FilterBar inherits VerticalLayout {
         HorizontalLayout {
             padding-left: 12px;
             padding-right: 12px;
-            spacing: Theme.gap-sm;
-
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                SearchIcon {
-                    icon-color: Theme.text-muted;
-                }
-            }
 
             Rectangle {
                 horizontal-stretch: 1;
