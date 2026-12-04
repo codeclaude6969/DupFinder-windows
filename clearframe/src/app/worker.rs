@@ -98,28 +98,19 @@ pub fn spawn_background_regroup(
         .name("clearframe-regroup-worker".to_string())
         .stack_size(WORKER_STACK_BYTES)
         .spawn(move || {
+            let shared_job = Arc::clone(&shared_worker);
+            let notify_job = Arc::clone(&notify_worker);
             let outcome = catch_unwind(AssertUnwindSafe(move || {
-                let mut local_entries = entries;
-                let groups = regroup_cached_entries(&mut local_entries, &config, &cancel_flag);
-                {
-                    let mut guard = shared_worker.lock().unwrap_or_else(|e| e.into_inner());
-                    guard.cached_entries = local_entries;
-                    guard.selected_group_id = groups.first().map(|g| g.group_id);
-                    guard.focused_entry_id = groups
-                        .first()
-                        .and_then(|g| g.members.get(1).or_else(|| g.members.first()))
-                        .map(|m| m.entry.id);
-                    guard.groups = groups;
-                    guard.perceptual_ready =
-                        config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
-                    guard.progress.percent = 1.0;
-                    guard.progress.stage_label = format!("{} groups found", guard.groups.len());
-                    guard.is_scanning = false;
-                }
-                notify_worker();
+                run_regroup_job(
+                    &shared_job,
+                    entries,
+                    &config,
+                    &cancel_flag,
+                    notify_job.as_ref(),
+                );
             }));
             if outcome.is_err() {
-                abort_scan_after_panic(&shared_worker, "Regroup failed after an unexpected error");
+                abort_scan_after_panic(&shared_worker, "Regroup failed after an error");
                 notify_worker();
             }
         });
@@ -128,6 +119,31 @@ pub fn spawn_background_regroup(
         abort_scan_after_panic(&shared, "Could not start background analysis thread");
         notify();
     }
+}
+
+fn run_regroup_job(
+    shared: &Arc<Mutex<AppState>>,
+    mut entries: Vec<crate::domain::ImageEntry>,
+    config: &crate::domain::ScanConfig,
+    cancel_flag: &AtomicBool,
+    on_ui_tick: &(impl Fn() + Send + Sync),
+) {
+    let groups = regroup_cached_entries(&mut entries, config, cancel_flag);
+    {
+        let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+        guard.cached_entries = entries;
+        guard.selected_group_id = groups.first().map(|g| g.group_id);
+        guard.focused_entry_id = groups
+            .first()
+            .and_then(|g| g.members.get(1).or_else(|| g.members.first()))
+            .map(|m| m.entry.id);
+        guard.groups = groups;
+        guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
+        guard.progress.percent = 1.0;
+        guard.progress.stage_label = format!("{} groups found", guard.groups.len());
+        guard.is_scanning = false;
+    }
+    on_ui_tick();
 }
 
 fn run_scan_job(

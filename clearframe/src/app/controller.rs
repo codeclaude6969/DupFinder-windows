@@ -139,7 +139,7 @@ impl AppState {
         self.sync_roots_from_folders();
     }
 
-    fn sync_roots_from_folders(&mut self) {
+    pub(crate) fn sync_roots_from_folders(&mut self) {
         self.config.roots = self
             .folders
             .iter()
