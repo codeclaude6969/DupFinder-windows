@@ -128,7 +128,10 @@ fn parse_tiff_exif_orientation(tiff: &[u8]) -> u16 {
     };
 
     let ifd0_offset = read_u32(4) as usize;
-    if ifd0_offset.checked_add(2).is_none_or(|end| end > tiff.len()) {
+    if ifd0_offset
+        .checked_add(2)
+        .is_none_or(|end| end > tiff.len())
+    {
         return 1;
     }
     let count0 = read_u16(ifd0_offset) as usize;

@@ -48,7 +48,12 @@ pub fn spawn_background_scan(
         .stack_size(WORKER_STACK_BYTES)
         .spawn(move || {
             let outcome = catch_unwind(AssertUnwindSafe(|| {
-                run_scan_job(&shared_worker, &config, &cancel_flag, notify_worker.as_ref());
+                run_scan_job(
+                    &shared_worker,
+                    &config,
+                    &cancel_flag,
+                    notify_worker.as_ref(),
+                );
             }));
             if outcome.is_err() {
                 abort_scan_after_panic(&shared_worker, "Scan failed after an unexpected error");
