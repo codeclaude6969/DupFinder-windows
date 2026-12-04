@@ -6,7 +6,7 @@ pub struct BkTree {
 }
 
 struct BkNode {
-    index: usize,
+    indices: Vec<usize>,
     hash: u64,
     children: Vec<(u8, BkNode)>,
 }
@@ -23,15 +23,34 @@ impl BkTree {
     }
 
     pub fn insert(&mut self, index: usize, hash: u64) {
-        match &mut self.root {
-            None => {
-                self.root = Some(BkNode {
-                    index,
-                    hash,
-                    children: Vec::new(),
-                });
+        let Some(mut cur) = self.root.as_mut() else {
+            self.root = Some(BkNode {
+                indices: vec![index],
+                hash,
+                children: Vec::new(),
+            });
+            return;
+        };
+
+        loop {
+            let d = hamming_distance(cur.hash, hash);
+            if d == 0 {
+                cur.indices.push(index);
+                return;
             }
-            Some(node) => insert_node(node, index, hash),
+            if let Some(pos) = cur.children.iter().position(|(edge, _)| *edge == d) {
+                cur = &mut cur.children[pos].1;
+            } else {
+                cur.children.push((
+                    d,
+                    BkNode {
+                        indices: vec![index],
+                        hash,
+                        children: Vec::new(),
+                    },
+                ));
+                return;
+            }
         }
     }
 
@@ -44,38 +63,23 @@ impl BkTree {
 
     /// Appends all stored indices whose hash is within `max_dist` of `target` into `out`.
     pub fn query_into(&self, target: u64, max_dist: u8, out: &mut Vec<usize>) {
-        if let Some(root) = &self.root {
-            query_node(root, target, max_dist, out);
-        }
-    }
-}
-
-fn insert_node(node: &mut BkNode, index: usize, hash: u64) {
-    let d = hamming_distance(node.hash, hash);
-    if let Some((_, child)) = node.children.iter_mut().find(|(edge, _)| *edge == d) {
-        insert_node(child, index, hash);
-    } else {
-        node.children.push((
-            d,
-            BkNode {
-                index,
-                hash,
-                children: Vec::new(),
-            },
-        ));
-    }
-}
-
-fn query_node(node: &BkNode, target: u64, max_dist: u8, out: &mut Vec<usize>) {
-    let d = hamming_distance(node.hash, target);
-    if d <= max_dist {
-        out.push(node.index);
-    }
-    let min_edge = d.saturating_sub(max_dist);
-    let max_edge = d.saturating_add(max_dist);
-    for (edge, child) in &node.children {
-        if *edge >= min_edge && *edge <= max_edge {
-            query_node(child, target, max_dist, out);
+        let Some(root) = &self.root else {
+            return;
+        };
+        let mut stack = Vec::with_capacity(64);
+        stack.push(root);
+        while let Some(node) = stack.pop() {
+            let d = hamming_distance(node.hash, target);
+            if d <= max_dist {
+                out.extend_from_slice(&node.indices);
+            }
+            let min_edge = d.saturating_sub(max_dist);
+            let max_edge = d.saturating_add(max_dist);
+            for (edge, child) in &node.children {
+                if *edge >= min_edge && *edge <= max_edge {
+                    stack.push(child);
+                }
+            }
         }
     }
 }

@@ -120,28 +120,6 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     with_ui_image_cache(|cache| {
         cache.sync_epoch(cache_epoch);
 
-        let model_rows: Vec<GroupSummaryItem> = row_drafts
-            .into_iter()
-            .map(|d| {
-                let thumbnail = d
-                    .thumb_path
-                    .as_deref()
-                    .map(|p| cache.load_or_queue_thumbnail(p, &weak, state))
-                    .unwrap_or_default();
-                GroupSummaryItem {
-                    group_id: d.group_id,
-                    title: SharedString::from(d.title),
-                    kind_label: SharedString::from(d.kind_label),
-                    similarity_pct: d.similarity_pct,
-                    member_count: d.member_count,
-                    reclaimable_label: SharedString::from(d.reclaimable_label),
-                    has_warning: d.has_warning,
-                    thumbnail,
-                }
-            })
-            .collect();
-        window.set_group_items(ModelRc::from(Rc::new(VecModel::from(model_rows))));
-
         if let Some((idx, group)) = active_selection {
             window.set_active_group_index(idx as i32);
             window.set_active_group_id(group.group_id as i32);
@@ -160,6 +138,17 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                 .map(|m| m.entry.file_name.as_str())
                 .unwrap_or("");
             window.set_active_group_title(SharedString::from(group_title));
+
+            let (keep, cand) = resolve_keep_and_candidate(&group, focused_id);
+            let group_kind = group.kind;
+            if let (Some(k), Some(c)) = (keep, cand) {
+                let keep_img = cache.load_or_queue_preview(&k.entry.path, &weak, state);
+                let cand_img = cache.load_or_queue_preview(&c.entry.path, &weak, state);
+                window.set_focused_entry_id(c.entry.id as i32);
+                window.set_keep_preview(keep_img);
+                window.set_candidate_preview(cand_img);
+                window.set_comparison_meta(build_comparison_meta(k, c, group_kind));
+            }
 
             let member_rows: Vec<GroupMemberItem> = group
                 .members
@@ -190,17 +179,6 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                 })
                 .collect();
             window.set_active_group_members(ModelRc::from(Rc::new(VecModel::from(member_rows))));
-
-            let (keep, cand) = resolve_keep_and_candidate(&group, focused_id);
-            let group_kind = group.kind;
-            if let (Some(k), Some(c)) = (keep, cand) {
-                let keep_img = cache.load_or_queue_preview(&k.entry.path, &weak, state);
-                let cand_img = cache.load_or_queue_preview(&c.entry.path, &weak, state);
-                window.set_focused_entry_id(c.entry.id as i32);
-                window.set_keep_preview(keep_img);
-                window.set_candidate_preview(cand_img);
-                window.set_comparison_meta(build_comparison_meta(k, c, group_kind));
-            }
         } else {
             window.set_active_group_index(-1);
             window.set_active_group_id(-1);
@@ -214,6 +192,28 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
                 VecModel::<GroupMemberItem>::default(),
             )));
         }
+
+        let model_rows: Vec<GroupSummaryItem> = row_drafts
+            .into_iter()
+            .map(|d| {
+                let thumbnail = d
+                    .thumb_path
+                    .as_deref()
+                    .map(|p| cache.load_or_queue_thumbnail(p, &weak, state))
+                    .unwrap_or_default();
+                GroupSummaryItem {
+                    group_id: d.group_id,
+                    title: SharedString::from(d.title),
+                    kind_label: SharedString::from(d.kind_label),
+                    similarity_pct: d.similarity_pct,
+                    member_count: d.member_count,
+                    reclaimable_label: SharedString::from(d.reclaimable_label),
+                    has_warning: d.has_warning,
+                    thumbnail,
+                }
+            })
+            .collect();
+        window.set_group_items(ModelRc::from(Rc::new(VecModel::from(model_rows))));
     });
 }
 
@@ -255,8 +255,8 @@ pub fn apply_decoded_image_to_window(
         let Ok(guard) = state.lock() else {
             return;
         };
-        let visible = guard.filtered_groups();
-        let group_ids: Vec<i32> = visible
+        let group_ids: Vec<i32> = guard
+            .groups
             .iter()
             .filter(|g| g.members.first().is_some_and(|m| m.entry.path == path))
             .map(|g| g.group_id as i32)
@@ -264,8 +264,8 @@ pub fn apply_decoded_image_to_window(
 
         let active = guard
             .selected_group_id
-            .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
-            .or_else(|| visible.first().copied());
+            .and_then(|id| guard.groups.iter().find(|g| g.group_id == id))
+            .or_else(|| guard.groups.first());
         if let Some(active) = active {
             let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
             let keep_match = keep.is_some_and(|k| k.entry.path == path);

@@ -20,6 +20,24 @@ struct RgbPlanes {
     b: [f32; PIXELS],
 }
 
+struct AccumPlanes {
+    sr: [f64; PIXELS],
+    sg: [f64; PIXELS],
+    sb: [f64; PIXELS],
+    counts: [u32; PIXELS],
+}
+
+impl AccumPlanes {
+    fn new_boxed() -> Box<Self> {
+        Box::new(Self {
+            sr: [0.0; PIXELS],
+            sg: [0.0; PIXELS],
+            sb: [0.0; PIXELS],
+            counts: [0; PIXELS],
+        })
+    }
+}
+
 /// Pure-Rust offline computer-vision descriptor extracted in a single pass from a 64x64 RGB grid:
 /// - 4x4 mean-centered luma structure (exposure invariant)
 /// - 4x4 spatial opponent chroma (R-G, Y-B)
@@ -167,6 +185,9 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
     let mut r = [0.0f32; PIXELS];
     let mut g = [0.0f32; PIXELS];
     let mut b = [0.0f32; PIXELS];
+    if w == 0 || h == 0 {
+        return RgbPlanes { r, g, b };
+    }
 
     if let DynamicImage::ImageRgb8(rgb) = img {
         if w == GRID && h == GRID {
@@ -205,143 +226,99 @@ fn downsample_to_64x64_rgb(img: &DynamicImage) -> RgbPlanes {
         return RgbPlanes { r, g, b };
     }
 
-    let mut sr = [0.0f64; PIXELS];
-    let mut sg = [0.0f64; PIXELS];
-    let mut sb = [0.0f64; PIXELS];
-    let mut counts = [0u32; PIXELS];
+    let mut acc = AccumPlanes::new_boxed();
     let x_bucket: Vec<usize> = (0..w).map(|x| (x * GRID) / w).collect();
 
     match img {
         DynamicImage::ImageRgb8(rgb) => {
-            accumulate_planes(
-                rgb.as_raw(),
-                w,
-                h,
-                3,
-                &x_bucket,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgb_planes(rgb.as_raw(), w, h, &x_bucket, &mut acc);
         }
         DynamicImage::ImageRgba8(rgba) => {
-            accumulate_rgba_planes(
-                rgba.as_raw(),
-                w,
-                h,
-                &x_bucket,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgba_planes(rgba.as_raw(), w, h, &x_bucket, &mut acc);
         }
         DynamicImage::ImageLuma8(gray) => {
             let raw = gray.as_raw();
             for y in 0..h {
                 let row_off = ((y * GRID) / h) * GRID;
-                let row = &raw[y * w..(y + 1) * w];
+                let Some(row) = raw.get(y * w..(y + 1) * w) else {
+                    continue;
+                };
                 for (x, &v) in row.iter().enumerate() {
                     let cell = row_off + x_bucket[x];
                     let vf = v as f64;
-                    sr[cell] += vf;
-                    sg[cell] += vf;
-                    sb[cell] += vf;
-                    counts[cell] += 1;
+                    acc.sr[cell] += vf;
+                    acc.sg[cell] += vf;
+                    acc.sb[cell] += vf;
+                    acc.counts[cell] += 1;
                 }
             }
         }
         _ if img.color().has_alpha() => {
             let rgba = img.to_rgba8();
-            accumulate_rgba_planes(
-                rgba.as_raw(),
-                w,
-                h,
-                &x_bucket,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgba_planes(rgba.as_raw(), w, h, &x_bucket, &mut acc);
         }
         _ => {
             let rgb = img.to_rgb8();
-            accumulate_planes(
-                rgb.as_raw(),
-                w,
-                h,
-                3,
-                &x_bucket,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgb_planes(rgb.as_raw(), w, h, &x_bucket, &mut acc);
         }
     }
 
-    for (i, &cnt) in counts.iter().enumerate() {
+    for (i, &cnt) in acc.counts.iter().enumerate() {
         if cnt > 0 {
             let inv = 1.0 / cnt as f64;
-            r[i] = (sr[i] * inv) as f32;
-            g[i] = (sg[i] * inv) as f32;
-            b[i] = (sb[i] * inv) as f32;
+            r[i] = (acc.sr[i] * inv) as f32;
+            g[i] = (acc.sg[i] * inv) as f32;
+            b[i] = (acc.sb[i] * inv) as f32;
         }
     }
 
     RgbPlanes { r, g, b }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn accumulate_planes(
+fn accumulate_rgb_planes(
     raw: &[u8],
     w: usize,
     h: usize,
-    channels: usize,
     x_bucket: &[usize],
-    sr: &mut [f64; PIXELS],
-    sg: &mut [f64; PIXELS],
-    sb: &mut [f64; PIXELS],
-    counts: &mut [u32; PIXELS],
+    acc: &mut AccumPlanes,
 ) {
-    let stride = w * channels;
+    let stride = w * 3;
     for y in 0..h {
         let row_off = ((y * GRID) / h) * GRID;
-        let row = &raw[y * stride..(y + 1) * stride];
-        for (x, px) in row.chunks_exact(channels).enumerate() {
+        let Some(row) = raw.get(y * stride..(y + 1) * stride) else {
+            continue;
+        };
+        for (x, px) in row.as_chunks::<3>().0.iter().enumerate() {
             let cell = row_off + x_bucket[x];
-            sr[cell] += px[0] as f64;
-            sg[cell] += px[1] as f64;
-            sb[cell] += px[2] as f64;
-            counts[cell] += 1;
+            acc.sr[cell] += px[0] as f64;
+            acc.sg[cell] += px[1] as f64;
+            acc.sb[cell] += px[2] as f64;
+            acc.counts[cell] += 1;
         }
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn accumulate_rgba_planes(
     raw: &[u8],
     w: usize,
     h: usize,
     x_bucket: &[usize],
-    sr: &mut [f64; PIXELS],
-    sg: &mut [f64; PIXELS],
-    sb: &mut [f64; PIXELS],
-    counts: &mut [u32; PIXELS],
+    acc: &mut AccumPlanes,
 ) {
     let stride = w * 4;
     for y in 0..h {
         let row_off = ((y * GRID) / h) * GRID;
-        let row = &raw[y * stride..(y + 1) * stride];
+        let Some(row) = raw.get(y * stride..(y + 1) * stride) else {
+            continue;
+        };
         for (x, px) in row.as_chunks::<4>().0.iter().enumerate() {
             let cell = row_off + x_bucket[x];
             let a = px[3] as f64 / 255.0;
             let inv = 255.0 * (1.0 - a);
-            sr[cell] += px[0] as f64 * a + inv;
-            sg[cell] += px[1] as f64 * a + inv;
-            sb[cell] += px[2] as f64 * a + inv;
-            counts[cell] += 1;
+            acc.sr[cell] += px[0] as f64 * a + inv;
+            acc.sg[cell] += px[1] as f64 * a + inv;
+            acc.sb[cell] += px[2] as f64 * a + inv;
+            acc.counts[cell] += 1;
         }
     }
 }

@@ -18,7 +18,8 @@
 | `clearframe/src/hashing/cluster.rs` | O(N log N) 4-BK-Tree multi-index candidate retrieval & cluster builder | Hashing |
 | `clearframe/src/hashing/mod.rs` | Exact + Hybrid AI coordinator, disk cache hit/upsert & 1%–100% live re-grouping | Hashing |
 | `clearframe/src/safety/mod.rs` | Pre-deletion revalidation, Recycle Bin checks, last-copy guard | Safety |
-| `clearframe/src/app/controller.rs` | Background scan threads, entry cache, sorting, group/member selection & filter state | Orchestration |
+| `clearframe/src/app/controller.rs` | App state, entry cache, sorting, group/member selection & filter state | Orchestration |
+| `clearframe/src/app/worker.rs` | Isolated 8 MiB stack scan & regroup background workers with panic recovery | Orchestration |
 | `clearframe/src/app/shell.rs` | Windows File Explorer reveal, default external app launch, Open With dialog & default folders | OS Shell |
 | `clearframe/src/app/image_cache.rs` | Async mpsc-backed EXIF-aware thumbnail, preview & 2400px Large View decoder | Presentation |
 | `clearframe/src/app/presenter.rs` | Reusable Rust-to-Slint view-model mapper, async image applier & formatters | Presentation |

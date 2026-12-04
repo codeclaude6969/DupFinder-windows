@@ -39,6 +39,10 @@ fn with_state_and_sync(
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    let _ = rayon::ThreadPoolBuilder::new()
+        .stack_size(4 * 1024 * 1024)
+        .build_global();
+
     let window = AppWindow::new()?;
     let version = env!("CARGO_PKG_VERSION");
     window.set_app_version(SharedString::from(format!("v{version}")));
@@ -302,6 +306,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_select_group(move |group_id| {
+            if group_id < 0 {
+                return;
+            }
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.selected_group_id = Some(group_id as u64);
                 guard.focused_entry_id = None;
@@ -313,6 +320,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_select_candidate(move |entry_id| {
+            if entry_id < 0 {
+                return;
+            }
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.focused_entry_id = Some(entry_id as u64);
                 true
@@ -323,6 +333,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_toggle_member_selection(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.toggle_member(group_id as u64, entry_id as u64);
                 true
@@ -375,6 +388,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_group_select_action(move |group_id, select_duplicates| {
+            if group_id < 0 {
+                return;
+            }
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.set_group_selection(group_id as u64, select_duplicates);
                 true
@@ -385,6 +401,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_keep_only_member(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.keep_only_member(group_id as u64, entry_id as u64);
                 true
@@ -395,6 +414,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_dismiss_group(move |group_id| {
+            if group_id < 0 {
+                return;
+            }
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.dismiss_group(group_id as u64);
                 guard.progress.stage_label = "Group dismissed from review".to_string();
@@ -406,6 +428,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_confirm_single_recycle(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             let summary = if let Ok(mut guard) = state_ref.lock() {
                 guard.run_single_recycle(group_id as u64, entry_id as u64)
             } else {
@@ -420,6 +445,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let state_ref = Arc::clone(state);
         window.on_reveal_in_explorer(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             let path = state_ref
                 .lock()
                 .ok()
@@ -432,6 +460,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let state_ref = Arc::clone(state);
         window.on_open_image_file(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             let path = state_ref
                 .lock()
                 .ok()
@@ -444,6 +475,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let state_ref = Arc::clone(state);
         window.on_open_with_app(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             let path = state_ref
                 .lock()
                 .ok()
@@ -457,6 +491,9 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_request_large_preview(move |group_id, entry_id| {
+            if group_id < 0 || entry_id < 0 {
+                return;
+            }
             if let Some(win) = weak.upgrade() {
                 load_large_preview_for_window(&win, &state_ref, group_id as u64, entry_id as u64);
             }

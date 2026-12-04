@@ -128,13 +128,18 @@ fn parse_tiff_exif_orientation(tiff: &[u8]) -> u16 {
     };
 
     let ifd0_offset = read_u32(4) as usize;
-    if ifd0_offset + 2 > tiff.len() {
+    if ifd0_offset.checked_add(2).is_none_or(|end| end > tiff.len()) {
         return 1;
     }
     let count0 = read_u16(ifd0_offset) as usize;
     for i in 0..count0 {
-        let entry = ifd0_offset + 2 + i * 12;
-        if entry + 12 > tiff.len() {
+        let Some(off) = i.checked_mul(12).and_then(|o| o.checked_add(2)) else {
+            break;
+        };
+        let Some(entry) = ifd0_offset.checked_add(off) else {
+            break;
+        };
+        if entry.checked_add(12).is_none_or(|end| end > tiff.len()) {
             break;
         }
         if read_u16(entry) == 0x0112 {

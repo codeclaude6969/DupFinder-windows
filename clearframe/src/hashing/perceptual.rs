@@ -7,8 +7,8 @@ use std::f32::consts::PI;
 use std::path::Path;
 use std::sync::OnceLock;
 
-const MAX_DECODE_DIM: u32 = 20_000;
-const MAX_DECODE_ALLOC_BYTES: u64 = 160 * 1024 * 1024;
+const MAX_DECODE_DIM: u32 = 16_384;
+const MAX_DECODE_ALLOC_BYTES: u64 = 128 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PerceptualSignature {
@@ -37,6 +37,26 @@ fn dct_table() -> &'static [[f32; 32]; 8] {
 /// Decodes real image pixels (avoiding stale/pre-rotated EXIF thumbnails), applies JPEG EXIF
 /// orientation, and extracts dHash, vertical dHash, DCT pHash, and VisionDescriptor.
 pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        compute_perceptual_signature_inner(path)
+    }))
+    .ok()
+    .flatten()
+}
+
+fn compute_perceptual_signature_inner(path: &Path) -> Option<PerceptualSignature> {
+    let dims_reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let (hdr_w, hdr_h) = dims_reader.into_dimensions().ok()?;
+    let rgba_bytes = (hdr_w as u64).checked_mul(hdr_h as u64)?.checked_mul(4)?;
+    if hdr_w == 0
+        || hdr_h == 0
+        || hdr_w > MAX_DECODE_DIM
+        || hdr_h > MAX_DECODE_DIM
+        || rgba_bytes > MAX_DECODE_ALLOC_BYTES * 2
+    {
+        return None;
+    }
+
     let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
     let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
     let mut limits = Limits::default();
@@ -46,12 +66,16 @@ pub fn compute_perceptual_signature(path: &Path) -> Option<PerceptualSignature> 
     reader.limits(limits);
 
     let decoded = reader.decode().ok()?;
+    let (raw_w, raw_h) = (decoded.width(), decoded.height());
+    let decoded_rgba_bytes = (raw_w as u64).checked_mul(raw_h as u64)?.checked_mul(4)?;
+    if raw_w == 0 || raw_h == 0 || decoded_rgba_bytes > MAX_DECODE_ALLOC_BYTES * 2 {
+        return None;
+    }
     let orientation = if is_jpeg {
         read_jpeg_exif_orientation(path)
     } else {
         1
     };
-    let (raw_w, raw_h) = (decoded.width(), decoded.height());
     let (width, height) = if matches!(orientation, 5..=8) {
         (raw_h, raw_w)
     } else {
@@ -96,9 +120,30 @@ fn flatten_alpha_over_white(img: &DynamicImage) -> RgbImage {
     flat
 }
 
+struct StrideAccum {
+    sr: [f64; 4096],
+    sg: [f64; 4096],
+    sb: [f64; 4096],
+    counts: [u32; 4096],
+}
+
+impl StrideAccum {
+    fn new_boxed() -> Box<Self> {
+        Box::new(Self {
+            sr: [0.0; 4096],
+            sg: [0.0; 4096],
+            sb: [0.0; 4096],
+            counts: [0; 4096],
+        })
+    }
+}
+
 fn downsample_to_64x64_rgb_image(img: &DynamicImage) -> RgbImage {
     let w = img.width() as usize;
     let h = img.height() as usize;
+    if w == 0 || h == 0 {
+        return RgbImage::new(64, 64);
+    }
     if w < 64 || h < 64 {
         if img.color().has_alpha() {
             let flat = flatten_alpha_over_white(img);
@@ -116,148 +161,103 @@ fn downsample_to_64x64_rgb_image(img: &DynamicImage) -> RgbImage {
 
     let step_x = (w / 256).max(1);
     let step_y = (h / 256).max(1);
-    let mut sr = [0.0f64; 4096];
-    let mut sg = [0.0f64; 4096];
-    let mut sb = [0.0f64; 4096];
-    let mut counts = [0u32; 4096];
+    let mut acc = StrideAccum::new_boxed();
     let x_map: Vec<(usize, usize)> = (0..w).step_by(step_x).map(|x| (x, (x * 64) / w)).collect();
 
     match img {
         DynamicImage::ImageRgb8(rgb) => {
-            accumulate_rgb_strided(
-                rgb.as_raw(),
-                w,
-                h,
-                step_y,
-                &x_map,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgb_strided(rgb.as_raw(), w, h, step_y, &x_map, &mut acc);
         }
         DynamicImage::ImageRgba8(rgba) => {
-            accumulate_rgba_strided(
-                rgba.as_raw(),
-                w,
-                h,
-                step_y,
-                &x_map,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgba_strided(rgba.as_raw(), w, h, step_y, &x_map, &mut acc);
         }
         DynamicImage::ImageLuma8(gray) => {
             let raw = gray.as_raw();
             for y in (0..h).step_by(step_y) {
                 let row_off = ((y * 64) / h) * 64;
-                let row = &raw[y * w..(y + 1) * w];
+                let Some(row) = raw.get(y * w..(y + 1) * w) else {
+                    continue;
+                };
                 for &(x, cx) in &x_map {
                     let cell = row_off + cx;
                     let v = row[x] as f64;
-                    sr[cell] += v;
-                    sg[cell] += v;
-                    sb[cell] += v;
-                    counts[cell] += 1;
+                    acc.sr[cell] += v;
+                    acc.sg[cell] += v;
+                    acc.sb[cell] += v;
+                    acc.counts[cell] += 1;
                 }
             }
         }
         _ if img.color().has_alpha() => {
             let rgba = img.to_rgba8();
-            accumulate_rgba_strided(
-                rgba.as_raw(),
-                w,
-                h,
-                step_y,
-                &x_map,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgba_strided(rgba.as_raw(), w, h, step_y, &x_map, &mut acc);
         }
         _ => {
             let rgb = img.to_rgb8();
-            accumulate_rgb_strided(
-                rgb.as_raw(),
-                w,
-                h,
-                step_y,
-                &x_map,
-                &mut sr,
-                &mut sg,
-                &mut sb,
-                &mut counts,
-            );
+            accumulate_rgb_strided(rgb.as_raw(), w, h, step_y, &x_map, &mut acc);
         }
     }
 
     let mut out = vec![0u8; 4096 * 3];
-    for (i, &cnt) in counts.iter().enumerate() {
+    for (i, &cnt) in acc.counts.iter().enumerate() {
         if cnt > 0 {
             let inv = 1.0 / cnt as f64;
-            out[i * 3] = (sr[i] * inv).round().clamp(0.0, 255.0) as u8;
-            out[i * 3 + 1] = (sg[i] * inv).round().clamp(0.0, 255.0) as u8;
-            out[i * 3 + 2] = (sb[i] * inv).round().clamp(0.0, 255.0) as u8;
+            out[i * 3] = (acc.sr[i] * inv).round().clamp(0.0, 255.0) as u8;
+            out[i * 3 + 1] = (acc.sg[i] * inv).round().clamp(0.0, 255.0) as u8;
+            out[i * 3 + 2] = (acc.sb[i] * inv).round().clamp(0.0, 255.0) as u8;
         }
     }
     RgbImage::from_raw(64, 64, out).unwrap_or_else(|| RgbImage::new(64, 64))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn accumulate_rgb_strided(
     raw: &[u8],
     w: usize,
     h: usize,
     step_y: usize,
     x_map: &[(usize, usize)],
-    sr: &mut [f64; 4096],
-    sg: &mut [f64; 4096],
-    sb: &mut [f64; 4096],
-    counts: &mut [u32; 4096],
+    acc: &mut StrideAccum,
 ) {
     let stride = w * 3;
     for y in (0..h).step_by(step_y) {
         let row_off = ((y * 64) / h) * 64;
-        let row = &raw[y * stride..(y + 1) * stride];
+        let Some(row) = raw.get(y * stride..(y + 1) * stride) else {
+            continue;
+        };
         for &(x, cx) in x_map {
             let off = x * 3;
             let cell = row_off + cx;
-            sr[cell] += row[off] as f64;
-            sg[cell] += row[off + 1] as f64;
-            sb[cell] += row[off + 2] as f64;
-            counts[cell] += 1;
+            acc.sr[cell] += row[off] as f64;
+            acc.sg[cell] += row[off + 1] as f64;
+            acc.sb[cell] += row[off + 2] as f64;
+            acc.counts[cell] += 1;
         }
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn accumulate_rgba_strided(
     raw: &[u8],
     w: usize,
     h: usize,
     step_y: usize,
     x_map: &[(usize, usize)],
-    sr: &mut [f64; 4096],
-    sg: &mut [f64; 4096],
-    sb: &mut [f64; 4096],
-    counts: &mut [u32; 4096],
+    acc: &mut StrideAccum,
 ) {
     let stride = w * 4;
     for y in (0..h).step_by(step_y) {
         let row_off = ((y * 64) / h) * 64;
-        let row = &raw[y * stride..(y + 1) * stride];
+        let Some(row) = raw.get(y * stride..(y + 1) * stride) else {
+            continue;
+        };
         for &(x, cx) in x_map {
             let off = x * 4;
             let cell = row_off + cx;
             let a = row[off + 3] as f64 / 255.0;
             let inv = 255.0 * (1.0 - a);
-            sr[cell] += row[off] as f64 * a + inv;
-            sg[cell] += row[off + 1] as f64 * a + inv;
-            sb[cell] += row[off + 2] as f64 * a + inv;
-            counts[cell] += 1;
+            acc.sr[cell] += row[off] as f64 * a + inv;
+            acc.sg[cell] += row[off + 1] as f64 * a + inv;
+            acc.sb[cell] += row[off + 2] as f64 * a + inv;
+            acc.counts[cell] += 1;
         }
     }
 }

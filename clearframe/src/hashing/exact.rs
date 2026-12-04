@@ -223,6 +223,14 @@ fn is_jpeg_extension(path: &Path) -> bool {
 }
 
 fn read_oriented_dimensions(path: &Path) -> Option<(u32, u32)> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        read_oriented_dimensions_inner(path)
+    }))
+    .ok()
+    .flatten()
+}
+
+fn read_oriented_dimensions_inner(path: &Path) -> Option<(u32, u32)> {
     let jpeg_info = if is_jpeg_extension(path) {
         read_jpeg_fast_info(path)
     } else {
@@ -232,6 +240,9 @@ fn read_oriented_dimensions(path: &Path) -> Option<(u32, u32)> {
         .as_ref()
         .and_then(|i| i.main_dims.map(|d| (i.orientation, d)))
     {
+        if w == 0 || h == 0 {
+            return None;
+        }
         return Some(if matches!(orient, 5..=8) {
             (h, w)
         } else {
@@ -242,6 +253,9 @@ fn read_oriented_dimensions(path: &Path) -> Option<(u32, u32)> {
     let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
     let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
     let (w, h) = reader.into_dimensions().ok()?;
+    if w == 0 || h == 0 {
+        return None;
+    }
     let orient = if let Some(info) = jpeg_info {
         info.orientation
     } else if is_jpeg {

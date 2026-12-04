@@ -171,21 +171,32 @@ fn compute_missing_perceptual_signatures(
     let progress_gate = Mutex::new((Instant::now(), on_batch_done));
     let entries_ref: &[ImageEntry] = entries;
 
-    let computed: Vec<(usize, Option<perceptual::PerceptualSignature>)> = decode_indices
-        .par_iter()
-        .filter(|_| !cancel.load(Ordering::Relaxed))
-        .map(|&idx| {
-            let sig = perceptual::compute_perceptual_signature(&entries_ref[idx].path);
-            let done = done_count.fetch_add(1, Ordering::Relaxed) + 1;
-            if let Ok(mut gate) = progress_gate.try_lock() {
-                if gate.0.elapsed() >= Duration::from_millis(80) {
-                    gate.0 = Instant::now();
-                    (gate.1)(done);
+    let worker_threads = std::thread::available_parallelism().map_or(4, |n| n.get().clamp(2, 4));
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(worker_threads)
+        .stack_size(4 * 1024 * 1024)
+        .build();
+    let run_decode = || -> Vec<(usize, Option<perceptual::PerceptualSignature>)> {
+        decode_indices
+            .par_iter()
+            .filter(|_| !cancel.load(Ordering::Relaxed))
+            .map(|&idx| {
+                let sig = perceptual::compute_perceptual_signature(&entries_ref[idx].path);
+                let done = done_count.fetch_add(1, Ordering::Relaxed) + 1;
+                if let Ok(mut gate) = progress_gate.try_lock() {
+                    if gate.0.elapsed() >= Duration::from_millis(80) {
+                        gate.0 = Instant::now();
+                        (gate.1)(done);
+                    }
                 }
-            }
-            (idx, sig)
-        })
-        .collect();
+                (idx, sig)
+            })
+            .collect()
+    };
+    let computed = match pool {
+        Ok(p) => p.install(run_decode),
+        Err(_) => run_decode(),
+    };
 
     if let Ok(mut gate) = progress_gate.lock() {
         (gate.1)(done_count.load(Ordering::Relaxed));

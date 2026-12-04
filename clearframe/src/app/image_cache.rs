@@ -11,11 +11,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 
-const MAX_THUMBS_CACHED: usize = 300;
+const MAX_THUMBS_CACHED: usize = 1_500;
 const MAX_PREVIEWS_CACHED: usize = 24;
 const MAX_LARGE_CACHED: usize = 6;
-const MAX_DECODE_DIM: u32 = 20_000;
-const MAX_DECODE_ALLOC_BYTES: u64 = 160 * 1024 * 1024;
+const MAX_DECODE_DIM: u32 = 16_384;
+const MAX_DECODE_ALLOC_BYTES: u64 = 128 * 1024 * 1024;
 const THUMB_MAX_DIM: u32 = 220;
 const PREVIEW_MAX_DIM: u32 = 1100;
 const LARGE_MAX_DIM: u32 = 2400;
@@ -206,8 +206,20 @@ impl ImageCache {
         if self.sender.is_none() {
             let (tx, rx) = mpsc::channel::<DecodeRequest>();
             let epoch_ref = Arc::clone(&self.shared_epoch);
-            thread::spawn(move || run_decode_worker(rx, epoch_ref));
-            self.sender = Some(tx);
+            let builder = thread::Builder::new()
+                .name("clearframe-img-decode".to_string())
+                .stack_size(4 * 1024 * 1024);
+            if builder
+                .spawn(move || run_decode_worker(rx, epoch_ref))
+                .is_err()
+            {
+                let fallback_epoch = Arc::clone(&self.shared_epoch);
+                let (ftx, frx) = mpsc::channel::<DecodeRequest>();
+                thread::spawn(move || run_decode_worker(frx, fallback_epoch));
+                self.sender = Some(ftx);
+            } else {
+                self.sender = Some(tx);
+            }
         }
         self.sender.as_ref().expect("worker sender initialized")
     }
@@ -271,6 +283,29 @@ fn push_deduped_request(
 }
 
 fn decode_scaled_rgba_buffer(path: &Path, max_dim: u32) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        decode_scaled_rgba_buffer_inner(path, max_dim)
+    }))
+    .ok()
+    .flatten()
+}
+
+fn decode_scaled_rgba_buffer_inner(
+    path: &Path,
+    max_dim: u32,
+) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
+    let dims_reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let (hdr_w, hdr_h) = dims_reader.into_dimensions().ok()?;
+    let rgba_bytes = (hdr_w as u64).checked_mul(hdr_h as u64)?.checked_mul(4)?;
+    if hdr_w == 0
+        || hdr_h == 0
+        || hdr_w > MAX_DECODE_DIM
+        || hdr_h > MAX_DECODE_DIM
+        || rgba_bytes > MAX_DECODE_ALLOC_BYTES * 2
+    {
+        return None;
+    }
+
     let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
     let is_jpeg = reader.format() == Some(image::ImageFormat::Jpeg);
     let mut limits = Limits::default();
@@ -280,14 +315,17 @@ fn decode_scaled_rgba_buffer(path: &Path, max_dim: u32) -> Option<SharedPixelBuf
     reader.limits(limits);
 
     let decoded = reader.decode().ok()?;
+    if decoded.width() == 0 || decoded.height() == 0 {
+        return None;
+    }
     let orientation = if is_jpeg {
         read_jpeg_exif_orientation(path)
     } else {
         1
     };
-    let normalized = apply_exif_orientation(decoded, orientation);
-    let resized = normalized.thumbnail(max_dim, max_dim);
-    let rgba = resized.to_rgba8();
+    let resized = decoded.thumbnail(max_dim, max_dim);
+    let normalized = apply_exif_orientation(resized, orientation);
+    let rgba = normalized.to_rgba8();
     let (w, h) = (rgba.width(), rgba.height());
     let expected_len = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
     if w == 0 || h == 0 || rgba.as_raw().len() != expected_len {
