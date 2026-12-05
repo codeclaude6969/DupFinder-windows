@@ -47,11 +47,49 @@ component StageModeTab inherits Rectangle {
     }
 }
 
+component MetaDiffChip inherits Rectangle {
+    in property <string> text;
+    in property <int> tone: 0; // 0: neutral, 1: better (blue), -1: smaller (red), 2: folder diff
+    in property <bool> elide-text: false;
+
+    horizontal-stretch: root.elide-text ? 1 : 0;
+    min-width: 0px;
+    height: 20px;
+    border-radius: 6px;
+    background: root.tone == 1 || root.tone == 2
+        ? Theme.accent-soft
+        : (root.tone == -1 ? Theme.danger-soft : transparent);
+
+    HorizontalLayout {
+        padding-left: root.tone != 0 ? 6px : 0px;
+        padding-right: root.tone != 0 ? 6px : 0px;
+
+        Text {
+            text: root.text;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-small;
+            font-weight: root.tone != 0 ? 600 : 400;
+            color: root.tone == 1 || root.tone == 2
+                ? Theme.accent
+                : (root.tone == -1 ? Theme.danger : Theme.text-muted);
+            horizontal-stretch: root.elide-text ? 1 : 0;
+            min-width: 0px;
+            overflow: root.elide-text ? elide : clip;
+            vertical-alignment: center;
+        }
+    }
+}
+
 component ComparePreviewColumn inherits VerticalLayout {
     in property <string> role-label;
     in property <color> role-color;
     in property <string> file-name;
-    in property <string> meta-line;
+    in property <string> res-label;
+    in property <int> res-tone: 0;
+    in property <string> size-label;
+    in property <int> size-tone: 0;
+    in property <string> dir-label;
+    in property <bool> dir-differs: false;
     in property <string> action-label;
     in property <bool> action-enabled: true;
     in property <image> preview;
@@ -60,6 +98,7 @@ component ComparePreviewColumn inherits VerticalLayout {
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
+    min-width: 0px;
     spacing: 10px;
 
     // 16:9 / Studio Preview Card on preview-bg
@@ -145,12 +184,43 @@ component ComparePreviewColumn inherits VerticalLayout {
                 }
             }
 
-            Text {
-                text: root.meta-line;
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-small;
-                color: Theme.text-muted;
-                overflow: elide;
+            HorizontalLayout {
+                spacing: 5px;
+                height: 20px;
+
+                MetaDiffChip {
+                    text: root.res-label;
+                    tone: root.res-tone;
+                }
+
+                Text {
+                    text: "·";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    color: Theme.text-muted;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+
+                MetaDiffChip {
+                    text: root.size-label;
+                    tone: root.size-tone;
+                }
+
+                Text {
+                    text: "·";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    color: Theme.text-muted;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+
+                MetaDiffChip {
+                    text: root.dir-label;
+                    tone: root.dir-differs ? 2 : 0;
+                    elide-text: true;
+                }
             }
         }
 
@@ -169,6 +239,12 @@ component ComparePreviewColumn inherits VerticalLayout {
 
 export component StudioStagePane inherits VerticalLayout {
     in property <bool> has-selection: false;
+    in property <bool> is-scanning: false;
+    in property <string> status-message: "";
+    in property <bool> has-completed-scan: false;
+    in property <int> total-unfiltered-groups: 0;
+    in property <int> similarity-threshold: 88;
+    in property <bool> has-active-filter: false;
     in property <int> active-group-index: -1;
     in property <int> total-group-count: 0;
     in property <int> active-group-id: -1;
@@ -194,6 +270,10 @@ export component StudioStagePane inherits VerticalLayout {
     callback dismiss-group(int);
     callback request-group-recycle();
     callback open-large-view(bool);
+    callback add-folder();
+    callback start-scan();
+    callback open-settings();
+    callback clear-filters();
 
     horizontal-stretch: 1;
     padding-left: Theme.pad-main-h;
@@ -204,7 +284,66 @@ export component StudioStagePane inherits VerticalLayout {
 
     if !root.has-selection : EmptyStateBox {
         vertical-stretch: 1;
-        message: "Select a duplicate or similar group from the sidebar to inspect";
+        title: root.is-scanning
+            ? "Scanning folders..."
+            : (root.total-unfiltered-groups > 0
+                ? (root.has-active-filter ? "No matching groups" : "Select a group to inspect")
+                : (root.has-completed-scan
+                    ? "No duplicates found — your folders are clean"
+                    : "Find exact & similar photos"));
+        message: root.is-scanning
+            ? (root.status-message != "" ? root.status-message : "Comparing image signatures and grouping matches.")
+            : (root.total-unfiltered-groups > 0
+                ? (root.has-active-filter
+                    ? "No groups match your current search or filter."
+                    : "Select a duplicate or similar group from the sidebar to inspect.")
+                : (root.has-completed-scan
+                    ? ("No matches found at " + root.similarity-threshold + "% similarity. Try lowering the similarity threshold in Settings or scanning another folder.")
+                    : "Drop folders anywhere in this window, add folders manually, or scan your Pictures folders."));
+
+        if !root.is-scanning && root.total-unfiltered-groups == 0 && !root.has-completed-scan : HorizontalLayout {
+            alignment: center;
+            spacing: Theme.gap;
+
+            AppButton {
+                label: "+ Add Folder";
+                variant: ButtonVariant.Secondary;
+                clicked => { root.add-folder(); }
+            }
+
+            AppButton {
+                label: "Scan Pictures";
+                variant: ButtonVariant.Primary;
+                clicked => { root.start-scan(); }
+            }
+        }
+
+        if !root.is-scanning && root.total-unfiltered-groups == 0 && root.has-completed-scan : HorizontalLayout {
+            alignment: center;
+            spacing: Theme.gap;
+
+            AppButton {
+                label: "Lower Threshold in Settings";
+                variant: ButtonVariant.Secondary;
+                clicked => { root.open-settings(); }
+            }
+
+            AppButton {
+                label: "+ Add Folder";
+                variant: ButtonVariant.Secondary;
+                clicked => { root.add-folder(); }
+            }
+        }
+
+        if !root.is-scanning && root.total-unfiltered-groups > 0 && root.has-active-filter : HorizontalLayout {
+            alignment: center;
+
+            AppButton {
+                label: "Clear search & filter";
+                variant: ButtonVariant.Primary;
+                clicked => { root.clear-filters(); }
+            }
+        }
     }
 
     if root.has-selection : VerticalLayout {
@@ -339,7 +478,12 @@ export component StudioStagePane inherits VerticalLayout {
                 role-label: "KEEP";
                 role-color: Theme.accent;
                 file-name: root.meta.keep_name;
-                meta-line: root.meta.keep_resolution + " · " + root.meta.keep_size + " · " + root.meta.keep_dir;
+                res-label: root.meta.keep_resolution;
+                res-tone: root.meta.keep_res_tone;
+                size-label: root.meta.keep_size;
+                size-tone: root.meta.keep_size_tone;
+                dir-label: root.meta.keep_dir;
+                dir-differs: root.meta.dir_differs;
                 action-label: "Open folder";
                 action-enabled: root.meta.keep_entry_id >= 0;
                 preview: root.keep-preview;
@@ -351,7 +495,12 @@ export component StudioStagePane inherits VerticalLayout {
                 role-label: "REMOVE";
                 role-color: Theme.danger;
                 file-name: root.meta.cand_name;
-                meta-line: root.meta.cand_resolution + " · " + root.meta.cand_size + " · " + root.meta.cand_dir;
+                res-label: root.meta.cand_resolution;
+                res-tone: root.meta.cand_res_tone;
+                size-label: root.meta.cand_size;
+                size-tone: root.meta.cand_size_tone;
+                dir-label: root.meta.cand_dir;
+                dir-differs: root.meta.dir_differs;
                 action-label: "Keep this instead";
                 action-enabled: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
                 preview: root.candidate-preview;

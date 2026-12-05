@@ -30,6 +30,7 @@ pub fn spawn_background_scan(
         }
         guard.is_scanning = true;
         guard.perceptual_ready = false;
+        guard.has_completed_scan = false;
         guard.cache_epoch = guard.cache_epoch.wrapping_add(1);
         guard.cancel_flag = Arc::new(AtomicBool::new(false));
         guard.progress = ScanProgress {
@@ -139,7 +140,9 @@ fn run_regroup_job(
             .map(|m| m.entry.id);
         guard.groups = groups;
         guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
+        guard.progress.groups_found = guard.groups.len();
         guard.progress.percent = 1.0;
+        guard.progress.is_complete = true;
         guard.progress.stage_label = format!("{} groups found", guard.groups.len());
         guard.is_scanning = false;
     }
@@ -156,7 +159,8 @@ fn run_scan_job(
     let walk_out = collect_image_entries(config, cancel_flag, |count| {
         if last_emit.elapsed() >= Duration::from_millis(80) {
             let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
-            guard.progress.stage_label = format!("Found {count} images...");
+            let formatted = format_thousands(count);
+            guard.progress.stage_label = format!("Scanning folders · {formatted} images found");
             guard.progress.scanned_files = count;
             guard.progress.percent = 0.35;
             drop(guard);
@@ -165,20 +169,35 @@ fn run_scan_job(
         }
     });
 
-    let total_entries = walk_out.entries.len().max(1);
     let diagnostics = walk_out.diagnostics;
-    let run_out = hash_and_group_images(walk_out.entries, config, cancel_flag, |stage, hashed| {
-        if hashed == 0 || last_emit.elapsed() >= Duration::from_millis(80) {
-            let frac = (hashed as f32 / total_entries as f32).clamp(0.0, 1.0);
-            let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
-            guard.progress.stage_label = stage.to_string();
-            guard.progress.hashed_images = hashed;
-            guard.progress.percent = 0.40 + 0.50 * frac;
-            drop(guard);
-            on_ui_tick();
-            last_emit = Instant::now();
-        }
-    });
+    let mut active_stage = String::new();
+    let mut stage_start = Instant::now();
+    let run_out = hash_and_group_images(
+        walk_out.entries,
+        config,
+        cancel_flag,
+        |stage, done, total| {
+            if stage != active_stage {
+                active_stage = stage.to_string();
+                stage_start = Instant::now();
+            }
+            if done == 0 || last_emit.elapsed() >= Duration::from_millis(80) {
+                let frac = if total > 0 {
+                    (done as f32 / total as f32).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+                guard.progress.stage_label =
+                    format_hash_progress(stage, done, total, stage_start);
+                guard.progress.hashed_images = done;
+                guard.progress.percent = 0.40 + 0.50 * frac;
+                drop(guard);
+                on_ui_tick();
+                last_emit = Instant::now();
+            }
+        },
+    );
 
     {
         let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
@@ -203,9 +222,48 @@ fn run_scan_job(
         guard.cached_entries = run_out.entries;
         guard.groups = run_out.groups;
         guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
+        guard.has_completed_scan = !cancel_flag.load(Ordering::Relaxed);
         guard.is_scanning = false;
     }
     on_ui_tick();
+}
+
+fn format_hash_progress(stage: &str, done: usize, total: usize, stage_start: Instant) -> String {
+    if total == 0 || done == 0 {
+        return stage.to_string();
+    }
+    let done_str = format_thousands(done);
+    let total_str = format_thousands(total);
+    let elapsed = stage_start.elapsed().as_secs_f64();
+    if done < total && done >= 12 && elapsed >= 0.8 {
+        let rate = done as f64 / elapsed;
+        if rate > 0.0 {
+            let rem_secs = ((total - done) as f64 / rate).ceil().max(1.0) as u64;
+            let eta = format_eta(rem_secs);
+            return format!("{done_str} / {total_str} images · {eta} remaining");
+        }
+    }
+    format!("{done_str} / {total_str} images")
+}
+
+fn format_eta(secs: u64) -> String {
+    if secs >= 60 {
+        format!("~{}m {}s", secs / 60, secs % 60)
+    } else {
+        format!("~{secs}s")
+    }
+}
+
+fn format_thousands(n: usize) -> String {
+    let s = n.to_string();
+    let mut out = String::with_capacity(s.len() + s.len() / 3);
+    for (idx, ch) in s.chars().enumerate() {
+        if idx > 0 && (s.len() - idx).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 fn abort_scan_after_panic(shared: &Arc<Mutex<AppState>>, message: &str) {

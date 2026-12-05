@@ -1,13 +1,19 @@
-use crate::app::controller::{group_has_warning, AppState};
+use crate::app::controller::{group_has_warning, AppState, FilterMode, RecycleFeedback};
 use crate::app::image_cache::{with_ui_image_cache, ImageSlotKind};
 use crate::domain::{DuplicateGroup, GroupMember, MatchKind, RecycleSupport};
 use crate::{
     AppWindow, ComparisonMetadata, FolderItem, GroupMemberItem, GroupSummaryItem, ScanSettingsState,
 };
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+thread_local! {
+    static TOAST_TIMER: RefCell<Option<slint::Timer>> = const { RefCell::new(None) };
+}
 
 struct GroupRowDraft {
     group_id: i32,
@@ -36,18 +42,25 @@ pub fn sync_progress_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>
 }
 
 pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
-    let guard = match state.lock() {
+    let mut guard = match state.lock() {
         Ok(g) => g,
         Err(_) => return,
     };
 
     window.set_is_scanning(guard.is_scanning);
+    window.set_has_completed_scan(guard.has_completed_scan);
     window.set_scan_progress(guard.progress.percent);
     window.set_status_message(SharedString::from(&guard.progress.stage_label));
 
     let (exact_count, similar_count, selected_count, reclaim_bytes) = guard.summary_counts();
+    let warning_count = guard.warning_group_count();
+    if warning_count == 0 && guard.filter_mode == FilterMode::Warnings {
+        guard.filter_mode = FilterMode::All;
+        window.set_active_filter_tab(0);
+    }
     window.set_exact_group_count(exact_count as i32);
     window.set_similar_group_count(similar_count as i32);
+    window.set_warning_group_count(warning_count as i32);
     window.set_selected_file_count(selected_count as i32);
     window.set_reclaimable_label(SharedString::from(format_bytes(reclaim_bytes)));
 
@@ -111,6 +124,12 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
         });
         (drafts, owned_selection)
     };
+
+    let resolved_gid = active_selection.as_ref().map(|(_, g)| g.group_id);
+    if guard.selected_group_id != resolved_gid {
+        guard.selected_group_id = resolved_gid;
+        guard.focused_entry_id = None;
+    }
 
     let weak = window.as_weak();
     let focused_id = guard.focused_entry_id;
@@ -188,6 +207,7 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
             window.set_active_group_title(SharedString::default());
             window.set_keep_preview(slint::Image::default());
             window.set_candidate_preview(slint::Image::default());
+            window.set_comparison_meta(ComparisonMetadata::default());
             window.set_active_group_members(ModelRc::from(Rc::new(
                 VecModel::<GroupMemberItem>::default(),
             )));
@@ -262,10 +282,11 @@ pub fn apply_decoded_image_to_window(
             .map(|g| g.group_id as i32)
             .collect();
 
+        let visible = guard.filtered_groups();
         let active = guard
             .selected_group_id
-            .and_then(|id| guard.groups.iter().find(|g| g.group_id == id))
-            .or_else(|| guard.groups.first());
+            .and_then(|id| visible.iter().copied().find(|g| g.group_id == id))
+            .or_else(|| visible.first().copied());
         if let Some(active) = active {
             let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
             let keep_match = keep.is_some_and(|k| k.entry.path == path);
@@ -371,6 +392,21 @@ fn build_comparison_meta(
         .parent()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
+    let keep_px = (keep.entry.width as u64) * (keep.entry.height as u64);
+    let cand_px = (cand.entry.width as u64) * (cand.entry.height as u64);
+    let (keep_res_tone, cand_res_tone) = match keep_px.cmp(&cand_px) {
+        std::cmp::Ordering::Greater => (1, -1),
+        std::cmp::Ordering::Less => (-1, 1),
+        std::cmp::Ordering::Equal => (0, 0),
+    };
+    let keep_bytes = keep.entry.size_bytes;
+    let cand_bytes = cand.entry.size_bytes;
+    let (keep_size_tone, cand_size_tone) = match keep_bytes.cmp(&cand_bytes) {
+        std::cmp::Ordering::Greater => (1, -1),
+        std::cmp::Ordering::Less => (-1, 1),
+        std::cmp::Ordering::Equal => (0, 0),
+    };
+    let dir_differs = keep_dir != cand_dir;
     ComparisonMetadata {
         keep_entry_id: keep.entry.id as i32,
         keep_name: SharedString::from(&keep.entry.file_name),
@@ -389,6 +425,11 @@ fn build_comparison_meta(
         cand_hash: SharedString::from(format_hash_prefix(cand.entry.full_blake3)),
         cand_similarity: SharedString::from(sim_label),
         cand_recycle: SharedString::from(recycle_label(cand.entry.recycle_support)),
+        keep_res_tone,
+        cand_res_tone,
+        keep_size_tone,
+        cand_size_tone,
+        dir_differs,
     }
 }
 
@@ -428,6 +469,28 @@ pub fn format_epoch_utc(secs: u64) -> String {
     let m = mp + if mp < 10 { 3 } else { -9 };
     let year = y + if m <= 2 { 1 } else { 0 };
     format!("{year:04}-{m:02}-{d:02} {hour:02}:{min:02}")
+}
+
+pub fn show_recycle_toast(window: &AppWindow, feedback: &RecycleFeedback) {
+    window.set_toast_title(SharedString::from(&feedback.title));
+    window.set_toast_detail(SharedString::from(&feedback.detail));
+    window.set_toast_is_error(feedback.is_error);
+    window.set_toast_visible(true);
+
+    let weak = window.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(
+        slint::TimerMode::SingleShot,
+        Duration::from_millis(3800),
+        move || {
+            if let Some(win) = weak.upgrade() {
+                win.set_toast_visible(false);
+            }
+        },
+    );
+    TOAST_TIMER.with(|cell| {
+        *cell.borrow_mut() = Some(timer);
+    });
 }
 
 pub fn format_bytes(bytes: u64) -> String {

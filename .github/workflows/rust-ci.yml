@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Locate ClearFrame Cargo project
         id: locate
@@ -122,13 +124,21 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub Release on build success
-        if: github.event_name == 'push'
+        if: success() && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: v${{ steps.package.outputs.app_version }}
+          target_commitish: ${{ github.sha }}
           name: ClearFrame v${{ steps.package.outputs.app_version }}
           files: |
             ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
             ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
+          draft: false
+          prerelease: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
           generate_release_notes: true
           make_latest: "true"

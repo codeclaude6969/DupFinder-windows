@@ -13,9 +13,12 @@ fn main() {
 
 #[cfg(windows)]
 fn embed_windows_icon() {
+    let version = env!("CARGO_PKG_VERSION");
     let mut res = winresource::WindowsResource::new();
     res.set_icon("assets/clearframe.ico");
     res.set("ProductName", "ClearFrame");
+    res.set("ProductVersion", version);
+    res.set("FileVersion", version);
     res.set(
         "FileDescription",
         "ClearFrame — Duplicate & Similar Image Finder",

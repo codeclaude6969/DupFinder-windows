@@ -1,9 +1,12 @@
+use crate::app::presenter::format_bytes;
 use crate::app::shell::default_picture_folders;
 use crate::domain::{
     AutoSelectRule, DuplicateGroup, ImageEntry, MatchKind, RecycleSupport, ScanConfig,
     ScanDiagnostics, ScanFolderEntry, ScanProgress,
 };
-use crate::hashing::{apply_auto_select, compute_reclaimable_bytes, regroup_cached_entries};
+use crate::hashing::{
+    apply_auto_select, compute_reclaimable_bytes, regroup_already_hashed_entries,
+};
 use crate::safety::{
     audit_cleanup_selection, audit_group_cleanup, execute_safe_recycle_filtered,
     execute_single_recycle, PreFlightReport,
@@ -29,6 +32,13 @@ pub enum SortMode {
     Copies,
 }
 
+#[derive(Debug, Clone)]
+pub struct RecycleFeedback {
+    pub title: String,
+    pub detail: String,
+    pub is_error: bool,
+}
+
 pub struct AppState {
     pub folders: Vec<ScanFolderEntry>,
     pub next_folder_id: i32,
@@ -47,6 +57,7 @@ pub struct AppState {
     pub large_entry_id: Option<u64>,
     pub cache_epoch: u64,
     pub perceptual_ready: bool,
+    pub has_completed_scan: bool,
 }
 
 impl Default for AppState {
@@ -101,6 +112,7 @@ impl AppState {
             large_entry_id: None,
             cache_epoch: 0,
             perceptual_ready: false,
+            has_completed_scan: false,
         }
     }
 
@@ -153,7 +165,8 @@ impl AppState {
             return;
         }
         let no_cancel = AtomicBool::new(false);
-        self.groups = regroup_cached_entries(&mut self.cached_entries, &self.config, &no_cancel);
+        self.groups =
+            regroup_already_hashed_entries(&mut self.cached_entries, &self.config, &no_cancel);
         self.selected_group_id = self.groups.first().map(|g| g.group_id);
         self.focused_entry_id = None;
     }
@@ -276,6 +289,7 @@ impl AppState {
         if member_delta == 0 {
             return;
         }
+        self.selected_group_id = Some(current_gid);
         if let Some(group) = self.groups.iter().find(|g| g.group_id == current_gid) {
             if group.members.is_empty() {
                 return;
@@ -320,12 +334,16 @@ impl AppState {
         (exact, similar, report.total_selected, report.total_bytes)
     }
 
+    pub fn warning_group_count(&self) -> usize {
+        self.groups.iter().filter(|g| group_has_warning(g)).count()
+    }
+
     pub fn run_recycle_cleanup(
         &mut self,
         override_last_copy: bool,
         skip_non_recyclable: bool,
         active_group_only: bool,
-    ) -> String {
+    ) -> RecycleFeedback {
         let gid = active_group_only
             .then_some(self.selected_group_id)
             .flatten();
@@ -348,16 +366,60 @@ impl AppState {
             self.selected_group_id = self.groups.first().map(|g| g.group_id);
             self.focused_entry_id = None;
         }
-        let msg = format!(
-            "Moved {} file(s) ({:.1} MB) to Recycle Bin.",
-            outcome.moved_to_recycle_bin,
-            outcome.reclaimed_bytes as f64 / (1024.0 * 1024.0),
-        );
-        self.progress.stage_label = msg.clone();
-        msg
+        let feedback = if outcome.moved_to_recycle_bin > 0 {
+            let count = outcome.moved_to_recycle_bin;
+            let noun = if count == 1 { "file" } else { "files" };
+            let size_str = format_bytes(outcome.reclaimed_bytes);
+            let mut notes = Vec::new();
+            if !outcome.blocked_permanent_delete.is_empty() {
+                let blocked = outcome.blocked_permanent_delete.len();
+                notes.push(format!("{blocked} blocked (no Recycle Bin)"));
+            }
+            if !outcome.skipped_changed.is_empty() {
+                let skipped = outcome.skipped_changed.len();
+                notes.push(format!("{skipped} skipped (changed)"));
+            }
+            let detail = if notes.is_empty() {
+                "You can restore removed files from Windows Recycle Bin.".to_string()
+            } else {
+                let summary = notes.join(", ");
+                format!("Restorable from Windows Recycle Bin · {summary}.")
+            };
+            RecycleFeedback {
+                title: format!("Moved {count} {noun} ({size_str}) to Recycle Bin"),
+                detail,
+                is_error: false,
+            }
+        } else if !outcome.blocked_permanent_delete.is_empty() {
+            RecycleFeedback {
+                title: "Blocked — Recycle Bin unavailable".to_string(),
+                detail: "Files on UNC or unsupported drives were left untouched.".to_string(),
+                is_error: true,
+            }
+        } else if !outcome.skipped_changed.is_empty() {
+            RecycleFeedback {
+                title: "Skipped changed files".to_string(),
+                detail: "Files changed on disk since the scan completed.".to_string(),
+                is_error: true,
+            }
+        } else if let Some(err) = outcome.errors.first() {
+            RecycleFeedback {
+                title: "Could not move files to Recycle Bin".to_string(),
+                detail: err.clone(),
+                is_error: true,
+            }
+        } else {
+            RecycleFeedback {
+                title: "No files moved".to_string(),
+                detail: "No eligible files were selected for removal.".to_string(),
+                is_error: true,
+            }
+        };
+        self.progress.stage_label = feedback.title.clone();
+        feedback
     }
 
-    pub fn run_single_recycle(&mut self, group_id: u64, entry_id: u64) -> String {
+    pub fn run_single_recycle(&mut self, group_id: u64, entry_id: u64) -> RecycleFeedback {
         let file_name = self
             .groups
             .iter()
@@ -367,7 +429,7 @@ impl AppState {
             .unwrap_or_else(|| "file".to_string());
 
         let outcome = execute_single_recycle(&mut self.groups, group_id, entry_id);
-        let msg = if outcome.moved_to_recycle_bin > 0 {
+        let feedback = if outcome.moved_to_recycle_bin > 0 {
             self.cache_epoch = self.cache_epoch.wrapping_add(1);
             if !outcome.deleted_paths.is_empty() {
                 self.cached_entries
@@ -380,23 +442,38 @@ impl AppState {
                 self.selected_group_id = self.groups.first().map(|g| g.group_id);
             }
             self.focused_entry_id = None;
-            format!(
-                "Moved {file_name} ({:.1} MB) to Recycle Bin.",
-                outcome.reclaimed_bytes as f64 / (1024.0 * 1024.0),
-            )
+            let size_str = format_bytes(outcome.reclaimed_bytes);
+            RecycleFeedback {
+                title: format!("Moved {file_name} ({size_str}) to Recycle Bin"),
+                detail: "You can restore this file from Windows Recycle Bin.".to_string(),
+                is_error: false,
+            }
         } else if !outcome.blocked_permanent_delete.is_empty() {
-            format!("Blocked: {file_name} is on a path without Recycle Bin support.")
+            RecycleFeedback {
+                title: format!("Blocked: {file_name}"),
+                detail: "Path does not support Windows Recycle Bin.".to_string(),
+                is_error: true,
+            }
         } else if !outcome.skipped_changed.is_empty() {
-            format!("Skipped: {file_name} changed on disk since scan.")
+            RecycleFeedback {
+                title: format!("Skipped: {file_name}"),
+                detail: "File changed on disk since the scan completed.".to_string(),
+                is_error: true,
+            }
         } else {
-            outcome
+            let err = outcome
                 .errors
                 .first()
                 .cloned()
-                .unwrap_or_else(|| format!("Could not recycle {file_name}."))
+                .unwrap_or_else(|| format!("Could not recycle {file_name}."));
+            RecycleFeedback {
+                title: format!("Could not recycle {file_name}"),
+                detail: err,
+                is_error: true,
+            }
         };
-        self.progress.stage_label = msg.clone();
-        msg
+        self.progress.stage_label = feedback.title.clone();
+        feedback
     }
 }
 

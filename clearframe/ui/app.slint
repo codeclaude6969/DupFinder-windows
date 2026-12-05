@@ -3,7 +3,7 @@ import "./fonts/Inter-SemiBold.ttf";
 import "./fonts/SpaceGrotesk-SemiBold.ttf";
 
 import { Theme } from "./theme.slint";
-import { GlassModalSurface } from "./components/common.slint";
+import { DragDropOverlay } from "./components/common.slint";
 import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./components/dialogs.slint";
 import { FolderItem } from "./components/folder_panel.slint";
 import { FolderModal } from "./components/folders_modal.slint";
@@ -17,6 +17,7 @@ import { LargeImageViewer } from "./components/large_viewer.slint";
 import { ScanSettingsState, SettingsModal } from "./components/settings_modal.slint";
 import { StudioStagePane } from "./components/studio_stage.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
+import { ToastBanner } from "./components/toast.slint";
 
 export {
     FolderItem,
@@ -43,10 +44,12 @@ export component AppWindow inherits Window {
     in-out property <bool> is-maximized: false;
     in-out property <bool> is-drag-over: false;
     in property <bool> is-scanning: false;
+    in property <bool> has-completed-scan: false;
     in property <float> scan-progress: 0.0;
     in property <string> status-message: "Ready";
     in property <int> exact-group-count: 0;
     in property <int> similar-group-count: 0;
+    in property <int> warning-group-count: 0;
     in property <int> selected-file-count: 0;
     in property <string> reclaimable-label: "0.0 MB";
 
@@ -98,6 +101,12 @@ export component AppWindow inherits Window {
     in-out property <bool> recycle-skip-non-recyclable: true;
     in property <bool> has-last-copy-warning: false;
     in property <int> non-recyclable-count: 0;
+    in-out property <bool> toast-visible: false;
+    in property <string> toast-title: "";
+    in property <string> toast-detail: "";
+    in property <bool> toast-is-error: false;
+    in-out property <int> active-filter-tab: 0;
+    in-out property <string> search-text: "";
 
     // Window Control Callbacks
     callback minimize-window();
@@ -115,6 +124,7 @@ export component AppWindow inherits Window {
     callback filter-changed(int);
     callback sort-changed(int);
     callback search-changed(string);
+    callback clear-filters();
     callback apply-auto-select(int);
     callback group-select-action(int, bool);
     callback keep-only-member(int, int);
@@ -290,6 +300,7 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 CustomTitleBar {
                     app-title: "ClearFrame";
+                    app-version: root.app-version;
                     status-summary: root.status-message;
                     is-scanning: root.is-scanning;
                     is-maximized: root.is-maximized;
@@ -333,20 +344,29 @@ export component AppWindow inherits Window {
 
                     GroupBrowserPane {
                         is-scanning: root.is-scanning;
+                        has-completed-scan: root.has-completed-scan;
+                        total-unfiltered-groups: root.exact-group-count + root.similar-group-count;
+                        warning-group-count: root.warning-group-count;
                         group-items: root.group-items;
                         active-group-index <=> root.active-group-index;
+                        active-filter-tab <=> root.active-filter-tab;
+                        search-text <=> root.search-text;
                         filter-changed(tab) => { root.filter-changed(tab); }
                         sort-changed(s) => { root.sort-changed(s); }
                         search-changed(q) => { root.search-changed(q); }
-                        select-group(gid) => {
-                            workspace-focus.focus();
-                            root.select-group(gid);
-                        }
+                        clear-filters => { root.clear-filters(); }
+                        select-group(gid) => { workspace-focus.focus(); root.select-group(gid); }
                     }
 
                     StudioStagePane {
                         horizontal-stretch: 1;
                         has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
+                        is-scanning: root.is-scanning;
+                        status-message: root.status-message;
+                        has-completed-scan: root.has-completed-scan;
+                        total-unfiltered-groups: root.exact-group-count + root.similar-group-count;
+                        similarity-threshold: root.scan-settings.similarity_threshold;
+                        has-active-filter: root.active-filter-tab != 0 || root.search-text != "";
                         active-group-index: root.active-group-index;
                         total-group-count: root.group-items.length;
                         active-group-id: root.active-group-id;
@@ -358,14 +378,8 @@ export component AppWindow inherits Window {
                         meta: root.comparison-meta;
                         active-group-members: root.active-group-members;
                         focused-entry-id <=> root.focused-entry-id;
-                        navigate-group(delta) => {
-                            workspace-focus.focus();
-                            root.navigate-step(delta, 0);
-                        }
-                        select-candidate(eid) => {
-                            workspace-focus.focus();
-                            root.select-candidate(eid);
-                        }
+                        navigate-group(delta) => { workspace-focus.focus(); root.navigate-step(delta, 0); }
+                        select-candidate(eid) => { workspace-focus.focus(); root.select-candidate(eid); }
                         toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
                         delete-single-member(gid, eid, fname) => {
                             root.single-recycle-group-id = gid;
@@ -378,6 +392,14 @@ export component AppWindow inherits Window {
                         keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
                         reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
                         dismiss-group(gid) => { root.dismiss-group(gid); }
+                        add-folder => { root.add-folder(); }
+                        start-scan => { root.start-scan(); }
+                        open-settings => { root.show-settings-dialog = true; }
+                        clear-filters => {
+                            root.active-filter-tab = 0;
+                            root.search-text = "";
+                            root.clear-filters();
+                        }
                         request-group-recycle => {
                             root.recycle-scope-active-group = true;
                             root.recycle-override-confirmed = false;
@@ -404,43 +426,8 @@ export component AppWindow inherits Window {
         }
     }
 
-    if root.is-drag-over : Rectangle {
-        width: 100%;
-        height: 100%;
-        background: Theme.backdrop-scrim;
-
-        GlassModalSurface {
-            width: 380px;
-            height: 164px;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            border-width: 2px;
-            border-color: Theme.accent;
-
-            VerticalLayout {
-                alignment: center;
-                spacing: Theme.gap-sm;
-                padding: Theme.pad-main-h;
-
-                Text {
-                    text: "Drop to Add Folders";
-                    font-family: Theme.font-title;
-                    font-size: Theme.fs-title;
-                    font-weight: 600;
-                    color: Theme.accent;
-                    horizontal-alignment: center;
-                }
-
-                Text {
-                    text: "Folders or image files will be added to your scan list";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    color: Theme.text-muted;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
-            }
-        }
+    DragDropOverlay {
+        visible-overlay: root.is-drag-over;
     }
 
     LargeImageViewer {
@@ -500,6 +487,7 @@ export component AppWindow inherits Window {
 
     SettingsModal {
         visible-dialog: root.show-settings-dialog;
+        app-version: root.app-version;
         settings <=> root.scan-settings;
         settings-changed(s) => { root.settings-changed(s); }
         close => { root.show-settings-dialog = false; }
@@ -514,5 +502,16 @@ export component AppWindow inherits Window {
         remove-folder(fid) => { root.remove-folder(fid); }
         start-scan => { root.start-scan(); }
         close => { root.show-folders-dialog = false; }
+    }
+
+    ToastBanner {
+        x: (parent.width - self.width) / 2;
+        y: Theme.titlebar-h + 12px;
+        width: Math.min(480px, parent.width - 48px);
+        visible-toast: root.toast-visible;
+        title: root.toast-title;
+        detail: root.toast-detail;
+        is-error: root.toast-is-error;
+        dismiss => { root.toast-visible = false; }
     }
 }

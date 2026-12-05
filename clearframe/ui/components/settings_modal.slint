@@ -23,6 +23,7 @@ export struct ScanSettingsState {
 
 export component SettingsModal inherits Rectangle {
     in property <bool> visible-dialog: false;
+    in property <string> app-version: "";
     in-out property <ScanSettingsState> settings: {
         detect_exact: true,
         detect_similar: true,
@@ -63,12 +64,25 @@ export component SettingsModal inherits Rectangle {
                     padding-bottom: Theme.gap;
                     alignment: space-between;
 
-                    SectionHeading {
-                        text: "Settings";
-                        font-family: Theme.font-title;
-                        font-size: Theme.fs-title;
-                        font-weight: 600;
-                        vertical-alignment: center;
+                    HorizontalLayout {
+                        spacing: Theme.gap-sm;
+
+                        SectionHeading {
+                            text: "Settings";
+                            font-family: Theme.font-title;
+                            font-size: Theme.fs-title;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+
+                        if root.app-version != "" : Text {
+                            text: "ClearFrame " + root.app-version;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            font-weight: 500;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
                     }
 
                     close-btn := AppIconButton {

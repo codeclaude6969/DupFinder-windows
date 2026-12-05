@@ -1,5 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
 import { EmptyStateBox } from "./common.slint";
 import { FilterBar } from "./filter_bar.slint";
 import { GroupSummaryCard, GroupSummaryItem } from "./group_row.slint";
@@ -38,14 +39,20 @@ component SortOptionRow inherits Rectangle {
 
 export component GroupBrowserPane inherits Rectangle {
     in property <bool> is-scanning: false;
+    in property <bool> has-completed-scan: false;
+    in property <int> total-unfiltered-groups: 0;
+    in property <int> warning-group-count: 0;
     in property <[GroupSummaryItem]> group-items: [];
     in-out property <int> active-group-index: -1;
+    in-out property <int> active-filter-tab: 0;
+    in-out property <string> search-text: "";
     in-out property <int> active-sort: 0; // 0: Space saved, 1: Match %, 2: Copies
     property <bool> sort-menu-open: false;
 
     callback filter-changed(int);
     callback sort-changed(int);
     callback search-changed(string);
+    callback clear-filters();
     callback select-group(int);
 
     width: Theme.sidebar-w;
@@ -61,15 +68,41 @@ export component GroupBrowserPane inherits Rectangle {
             spacing: Theme.gap;
 
             FilterBar {
+                warning-count: root.warning-group-count;
+                active-tab <=> root.active-filter-tab;
+                search-text <=> root.search-text;
                 filter-changed(tab) => { root.filter-changed(tab); }
                 search-changed(q) => { root.search-changed(q); }
             }
 
             if root.group-items.length == 0 : EmptyStateBox {
                 vertical-stretch: 1;
-                message: root.is-scanning
+                title: root.is-scanning
                     ? "Scanning..."
-                    : "Drop folders anywhere to add & scan";
+                    : (root.total-unfiltered-groups > 0
+                        ? "No matching groups"
+                        : (root.has-completed-scan ? "All clean!" : "Ready to scan"));
+                message: root.is-scanning
+                    ? "Looking for exact & similar images."
+                    : (root.total-unfiltered-groups > 0
+                        ? "No groups match your search or filter."
+                        : (root.has-completed-scan
+                            ? "0 duplicate or similar groups found."
+                            : "Drop folders anywhere or click Scan Pictures."));
+
+                if !root.is-scanning && root.total-unfiltered-groups > 0 : HorizontalLayout {
+                    alignment: center;
+
+                    AppButton {
+                        label: "Clear search & filter";
+                        variant: ButtonVariant.Secondary;
+                        clicked => {
+                            root.active-filter-tab = 0;
+                            root.search-text = "";
+                            root.clear-filters();
+                        }
+                    }
+                }
             }
 
             if root.group-items.length > 0 : ListView {

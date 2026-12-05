@@ -54,9 +54,16 @@ impl SignatureCache {
     }
 
     pub fn load_from_path(path: &Path) -> Self {
+        const MAX_CACHE_FILE_BYTES: u64 = 256 * 1024 * 1024;
         let Ok(mut file) = File::open(path) else {
             return Self::default();
         };
+        if file
+            .metadata()
+            .is_ok_and(|m| m.len() > MAX_CACHE_FILE_BYTES)
+        {
+            return Self::default();
+        }
         let mut data = Vec::new();
         if file.read_to_end(&mut data).is_err() {
             return Self::default();

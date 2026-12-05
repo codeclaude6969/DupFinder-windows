@@ -37,8 +37,9 @@ component SegmentedFilterTab inherits Rectangle {
 }
 
 export component FilterBar inherits VerticalLayout {
-    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar
+    in-out property <int> active-tab: 0; // 0: All, 1: Exact, 2: Similar, 3: Warnings
     in-out property <string> search-text: "";
+    in property <int> warning-count: 0;
 
     callback filter-changed(int);
     callback search-changed(string);
@@ -80,6 +81,57 @@ export component FilterBar inherits VerticalLayout {
                     root.active-tab = 2;
                     root.filter-changed(2);
                 }
+            }
+        }
+    }
+
+    if root.warning-count > 0 : Rectangle {
+        height: 28px;
+        border-radius: Theme.radius-seg;
+        border-width: 1px;
+        border-color: root.active-tab == 3 ? Theme.danger : Theme.danger-border;
+        background: root.active-tab == 3
+            ? Theme.danger
+            : (warn-touch.has-hover ? Theme.danger-border : Theme.danger-soft);
+
+        animate background { duration: 100ms; easing: ease-out; }
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+
+            Text {
+                text: "Warnings · " + root.warning-count + " group" + (root.warning-count == 1 ? "" : "s") + " need review";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                font-weight: 600;
+                color: root.active-tab == 3 ? Theme.on-accent : Theme.danger;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.active-tab == 3 ? "Show all" : "Filter";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 600;
+                color: root.active-tab == 3 ? Theme.on-accent : Theme.danger;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+        }
+
+        accessible-role: button;
+        accessible-label: "Filter groups with safety warnings";
+
+        warn-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.active-tab = root.active-tab == 3 ? 0 : 3;
+                root.filter-changed(root.active-tab);
             }
         }
     }

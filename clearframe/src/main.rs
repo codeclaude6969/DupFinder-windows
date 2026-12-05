@@ -10,7 +10,8 @@ use app::controller::{
     spawn_background_regroup, spawn_background_scan, AppState, FilterMode, SortMode,
 };
 use app::presenter::{
-    format_bytes, load_large_preview_for_window, sync_progress_from_state, sync_window_from_state,
+    format_bytes, load_large_preview_for_window, show_recycle_toast, sync_progress_from_state,
+    sync_window_from_state,
 };
 use app::shell::{open_path_default, open_with_dialog, reveal_path_in_explorer};
 use domain::AutoSelectRule;
@@ -288,6 +289,17 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
+        window.on_clear_filters(move || {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.filter_mode = FilterMode::All;
+                guard.search_query.clear();
+                true
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
         window.on_apply_auto_select(move |rule_index| {
             let rule = match rule_index {
                 1 => AutoSelectRule::KeepOldest,
@@ -359,14 +371,14 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_confirm_recycle(move |override_last_copy, skip_unc, active_only| {
-            let summary = if let Ok(mut guard) = state_ref.lock() {
-                guard.run_recycle_cleanup(override_last_copy, skip_unc, active_only)
-            } else {
-                String::new()
-            };
-            if let Some(win) = weak.upgrade() {
-                win.set_status_message(SharedString::from(summary));
+            let feedback = state_ref
+                .lock()
+                .ok()
+                .map(|mut g| g.run_recycle_cleanup(override_last_copy, skip_unc, active_only));
+            if let (Some(win), Some(fb)) = (weak.upgrade(), feedback) {
+                win.set_status_message(SharedString::from(&fb.title));
                 sync_window_from_state(&win, &state_ref);
+                show_recycle_toast(&win, &fb);
             }
         });
     }
@@ -431,14 +443,14 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
             if group_id < 0 || entry_id < 0 {
                 return;
             }
-            let summary = if let Ok(mut guard) = state_ref.lock() {
-                guard.run_single_recycle(group_id as u64, entry_id as u64)
-            } else {
-                String::new()
-            };
-            if let Some(win) = weak.upgrade() {
-                win.set_status_message(SharedString::from(summary));
+            let feedback = state_ref
+                .lock()
+                .ok()
+                .map(|mut guard| guard.run_single_recycle(group_id as u64, entry_id as u64));
+            if let (Some(win), Some(fb)) = (weak.upgrade(), feedback) {
+                win.set_status_message(SharedString::from(&fb.title));
                 sync_window_from_state(&win, &state_ref);
+                show_recycle_toast(&win, &fb);
             }
         });
     }

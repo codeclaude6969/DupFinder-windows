@@ -1,0 +1,99 @@
+import { Theme } from "../theme.slint";
+import { AppIconButton } from "./button.slint";
+import { GlassModalSurface } from "./common.slint";
+import { CheckIcon, CloseIcon } from "./icons.slint";
+
+export component ToastBanner inherits Rectangle {
+    in property <bool> visible-toast: false;
+    in property <string> title: "";
+    in property <string> detail: "";
+    in property <bool> is-error: false;
+    callback dismiss();
+
+    height: 0px;
+    background: transparent;
+
+    if root.visible-toast : GlassModalSurface {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        border-color: root.is-error ? Theme.danger-border : Theme.hairline;
+
+        // Prevent clicks on the toast from passing through to cards below
+        TouchArea {}
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 10px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: Theme.gap;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: root.is-error ? Theme.danger-soft : Theme.accent-soft;
+
+                    if !root.is-error : CheckIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 13px;
+                        height: 13px;
+                        icon-color: Theme.accent;
+                    }
+
+                    if root.is-error : CloseIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 12px;
+                        height: 12px;
+                        icon-color: Theme.danger;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+
+                Text {
+                    text: root.title;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: root.is-error ? Theme.danger : Theme.text;
+                    wrap: word-wrap;
+                }
+
+                if root.detail != "" : Text {
+                    text: root.detail;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                dismiss-btn := AppIconButton {
+                    accessible-text: "Dismiss notification";
+                    subtle: true;
+                    clicked => { root.dismiss(); }
+
+                    CloseIcon {
+                        icon-color: dismiss-btn.hovered ? Theme.text : Theme.text-muted;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -23,7 +23,7 @@ pub fn hash_and_group_images(
     mut entries: Vec<ImageEntry>,
     config: &ScanConfig,
     cancel: &AtomicBool,
-    mut on_progress: impl FnMut(&str, usize) + Send,
+    mut on_progress: impl FnMut(&str, usize, usize) + Send,
 ) -> HashRunOutput {
     if cancel.load(Ordering::Relaxed) || entries.is_empty() {
         return HashRunOutput {
@@ -32,12 +32,14 @@ pub fn hash_and_group_images(
         };
     }
 
+    let total_entries = entries.len();
     let mut disk_cache = cache::SignatureCache::load_default();
     let cache_hits = disk_cache.apply_to_entries(&mut entries);
     if cache_hits > 0 {
         on_progress(
             &format!("Loaded {cache_hits} cached signatures..."),
             cache_hits,
+            total_entries,
         );
     }
 
@@ -45,7 +47,7 @@ pub fn hash_and_group_images(
     let mut next_group_id: u64 = 1;
 
     if config.detect_exact {
-        on_progress("Computing partial & full BLAKE3 hashes...", 0);
+        on_progress("Checking exact duplicates...", 0, total_entries);
         groups.extend(exact::find_exact_groups(
             &mut entries,
             config.dedupe_hardlinks,
@@ -57,13 +59,13 @@ pub fn hash_and_group_images(
 
     if config.detect_similar && !cancel.load(Ordering::Relaxed) {
         let label = if config.use_offline_ai {
-            "Extracting Hybrid AI + perceptual descriptors..."
+            "Analyzing Hybrid AI similarity..."
         } else {
-            "Computing perceptual dHash + DCT pHash..."
+            "Computing perceptual hashes..."
         };
-        on_progress(label, 0);
-        compute_missing_perceptual_signatures(&mut entries, cancel, &mut |done| {
-            on_progress(label, done);
+        on_progress(label, 0, total_entries);
+        compute_missing_perceptual_signatures(&mut entries, cancel, &mut |done, total| {
+            on_progress(label, done, total);
         });
         groups.extend(cluster::cluster_similar_hybrid(
             &mut entries,
@@ -92,6 +94,24 @@ pub fn regroup_cached_entries(
     config: &ScanConfig,
     cancel: &AtomicBool,
 ) -> Vec<DuplicateGroup> {
+    regroup_entries_inner(entries, config, cancel, true)
+}
+
+/// Re-clusters entries without spawning decodes for previously unreadable images (UI-thread safe).
+pub fn regroup_already_hashed_entries(
+    entries: &mut [ImageEntry],
+    config: &ScanConfig,
+    cancel: &AtomicBool,
+) -> Vec<DuplicateGroup> {
+    regroup_entries_inner(entries, config, cancel, false)
+}
+
+fn regroup_entries_inner(
+    entries: &mut [ImageEntry],
+    config: &ScanConfig,
+    cancel: &AtomicBool,
+    decode_missing: bool,
+) -> Vec<DuplicateGroup> {
     let mut groups = Vec::new();
     let mut next_group_id: u64 = 1;
 
@@ -107,7 +127,9 @@ pub fn regroup_cached_entries(
     }
 
     if config.detect_similar && !cancel.load(Ordering::Relaxed) {
-        compute_missing_perceptual_signatures(entries, cancel, &mut |_| {});
+        if decode_missing {
+            compute_missing_perceptual_signatures(entries, cancel, &mut |_, _| {});
+        }
         let similar_groups = cluster::cluster_similar_hybrid(
             entries,
             config.similarity_threshold,
@@ -120,9 +142,11 @@ pub fn regroup_cached_entries(
         groups.extend(similar_groups);
     }
 
-    let mut disk_cache = cache::SignatureCache::load_default();
-    if disk_cache.upsert_from_entries(entries) > 0 {
-        let _ = disk_cache.save_default();
+    if decode_missing {
+        let mut disk_cache = cache::SignatureCache::load_default();
+        if disk_cache.upsert_from_entries(entries) > 0 {
+            let _ = disk_cache.save_default();
+        }
     }
 
     apply_auto_select(&mut groups, AutoSelectRule::KeepHighestResolution);
@@ -136,7 +160,7 @@ pub fn regroup_cached_entries(
 fn compute_missing_perceptual_signatures(
     entries: &mut [ImageEntry],
     cancel: &AtomicBool,
-    on_batch_done: &mut (impl FnMut(usize) + Send),
+    on_batch_done: &mut (impl FnMut(usize, usize) + Send),
 ) {
     let mut decode_indices: Vec<usize> = Vec::new();
     let mut by_full_hash: HashMap<[u8; 32], Vec<usize>> = HashMap::new();
@@ -167,6 +191,7 @@ fn compute_missing_perceptual_signatures(
     // LPT scheduling: process largest images first so tail worker threads stay balanced.
     decode_indices.sort_unstable_by_key(|&idx| std::cmp::Reverse(entries[idx].size_bytes));
 
+    let decode_total = decode_indices.len();
     let done_count = AtomicUsize::new(0);
     let progress_gate = Mutex::new((Instant::now(), on_batch_done));
     let entries_ref: &[ImageEntry] = entries;
@@ -186,7 +211,7 @@ fn compute_missing_perceptual_signatures(
                 if let Ok(mut gate) = progress_gate.try_lock() {
                     if gate.0.elapsed() >= Duration::from_millis(80) {
                         gate.0 = Instant::now();
-                        (gate.1)(done);
+                        (gate.1)(done, decode_total);
                     }
                 }
                 (idx, sig)
@@ -199,7 +224,7 @@ fn compute_missing_perceptual_signatures(
     };
 
     if let Ok(mut gate) = progress_gate.lock() {
-        (gate.1)(done_count.load(Ordering::Relaxed));
+        (gate.1)(done_count.load(Ordering::Relaxed), decode_total);
     }
 
     for (idx, res) in computed {
@@ -405,7 +430,7 @@ mod tests {
             ..ScanConfig::default()
         };
         let cancel = AtomicBool::new(false);
-        let mut out = hash_and_group_images(entries, &cfg, &cancel, |_, _| {});
+        let mut out = hash_and_group_images(entries, &cfg, &cancel, |_, _, _| {});
 
         assert!(out.groups.iter().any(|g| g.kind == MatchKind::Exact));
         assert!(out.groups.iter().any(|g| g.kind == MatchKind::Similar));

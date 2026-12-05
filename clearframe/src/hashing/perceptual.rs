@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 const MAX_DECODE_DIM: u32 = 16_384;
-const MAX_DECODE_ALLOC_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy)]
 pub struct PerceptualSignature {

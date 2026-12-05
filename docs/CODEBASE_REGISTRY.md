@@ -23,7 +23,7 @@
 | `clearframe/src/app/shell.rs` | Windows File Explorer reveal, default external app launch, Open With dialog & default folders | OS Shell |
 | `clearframe/src/app/image_cache.rs` | Async mpsc-backed EXIF-aware thumbnail, preview & 2400px Large View decoder | Presentation |
 | `clearframe/src/app/presenter.rs` | Reusable Rust-to-Slint view-model mapper, async image applier & formatters | Presentation |
-| `clearframe/ui/theme/tokens.slint` | Authoritative Slint Light Theme design tokens | UI Theme |
+| `clearframe/ui/theme.slint` | Authoritative Slint Light Theme design tokens | UI Theme |
 | `clearframe/ui/components/button.slint` | Unified Slint `AppButton`, `AppIconButton` & `SidebarToggleButton` controls | Slint UI |
 | `clearframe/ui/components/icons.slint` | Crisp vector `Path` icons (`FolderIcon`, `SettingsIcon`, `TrashIcon`, `ZoomInIcon`, `MaximizeViewIcon`, etc.) | Slint UI |
 | `clearframe/ui/components/common.slint` | Centralized Slint UI primitives (`SurfaceCard`, `SubtleBox`, `EmptyStateBox`, `AlertBanner`, `LabeledRangeSlider`) | Slint UI |
@@ -32,6 +32,7 @@
 | `clearframe/ui/components/overlay_wipe.slint` | Interactive split-wipe image overlay comparison canvas | Slint UI |
 | `clearframe/ui/components/inline_details.slint` | Inline `Keep` vs `Compare` metadata diff & quick file actions inside preview panel | Slint UI |
 | `clearframe/ui/components/large_viewer.slint` | Large View lightbox with mouse-wheel zoom, drag pan, Open App, Open With & Folder reveal | Slint UI |
+| `clearframe/ui/components/toast.slint` | Auto-dismissing light-glass ToastBanner for Recycle Bin confirmation & warning feedback | Slint UI |
 | `clearframe/ui/components/*.slint` | Reusable Slint controls (`titlebar`, `summary_ribbon`, `filter_bar`, `folder_panel`, `group_browser`, `group_row`, `filmstrip_bar`, `studio_stage`, `dialogs`) | Slint UI |
 | `clearframe/ui/app.slint` | Frameless 2-column studio `AppWindow` shell with keyboard shortcuts, Prev/Next nav & dialogs | Slint UI |
 | `.github/workflows/rust-ci.yml` | Single unified Windows CI (`fmt`, `clippy`, `test`, `clearframe.exe`) & auto GitHub Release | CI/CD |
