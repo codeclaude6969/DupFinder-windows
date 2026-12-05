@@ -188,8 +188,7 @@ fn run_scan_job(
                     0.0
                 };
                 let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
-                guard.progress.stage_label =
-                    format_hash_progress(stage, done, total, stage_start);
+                guard.progress.stage_label = format_hash_progress(stage, done, total, stage_start);
                 guard.progress.hashed_images = done;
                 guard.progress.percent = 0.40 + 0.50 * frac;
                 drop(guard);
