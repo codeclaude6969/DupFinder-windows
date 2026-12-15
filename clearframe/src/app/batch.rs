@@ -103,7 +103,10 @@ fn ensure_group_has_removable_selection(groups: &mut [DuplicateGroup], group_id:
     if let Some(group) = groups.iter_mut().find(|g| g.group_id == group_id) {
         let has_marked = group.members.iter().any(|m| m.selected_for_removal);
         if !has_marked && group.members.len() > 1 {
-            apply_auto_select(std::slice::from_mut(group), AutoSelectRule::KeepHighestResolution);
+            apply_auto_select(
+                std::slice::from_mut(group),
+                AutoSelectRule::KeepHighestResolution,
+            );
         }
     }
 }
@@ -194,10 +197,7 @@ pub fn build_recycle_feedback(outcome: &CleanupOutcome) -> RecycleFeedback {
     }
 }
 
-pub fn build_single_recycle_feedback(
-    outcome: &CleanupOutcome,
-    file_name: &str,
-) -> RecycleFeedback {
+pub fn build_single_recycle_feedback(outcome: &CleanupOutcome, file_name: &str) -> RecycleFeedback {
     if outcome.moved_to_recycle_bin > 0 {
         let size_str = format_bytes(outcome.reclaimed_bytes);
         RecycleFeedback {

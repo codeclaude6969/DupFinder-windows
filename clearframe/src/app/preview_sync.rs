@@ -37,8 +37,7 @@ pub fn apply_decoded_image_to_window(
             let keep_match = keep.is_some_and(|k| k.entry.path == path);
             let cand_match = cand.is_some_and(|c| c.entry.path == path);
             let large_match = guard.large_entry_id.is_some_and(|lid| {
-                active
-                    .members
+                active.members
                     .iter()
                     .any(|m| m.entry.id == lid && m.entry.path == path)
             });

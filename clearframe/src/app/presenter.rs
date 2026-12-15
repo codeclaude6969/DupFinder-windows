@@ -108,9 +108,7 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     window.set_has_completed_scan(guard.has_completed_scan);
     window.set_scan_progress(guard.progress.percent);
     window.set_scan_pct_label(SharedString::from(format_scan_pct(guard.progress.percent)));
-    window.set_elapsed_label(SharedString::from(format_elapsed(
-        guard.progress.elapsed_secs,
-    )));
+    window.set_elapsed_label(SharedString::from(format_elapsed(guard.progress.elapsed_secs)));
     window.set_current_scan_folder(SharedString::from(&guard.progress.current_folder));
     window.set_found_image_count(guard.progress.scanned_files as i32);
     window.set_found_bytes_label(SharedString::from(format_bytes_detailed(
@@ -395,10 +393,7 @@ pub fn load_large_preview_for_window(
             return;
         };
         guard.large_entry_id = Some(entry_id);
-        (
-            guard.find_member_path(group_id, entry_id),
-            guard.cache_epoch,
-        )
+        (guard.find_member_path(group_id, entry_id), guard.cache_epoch)
     };
     let Some(path) = path_opt else {
         return;

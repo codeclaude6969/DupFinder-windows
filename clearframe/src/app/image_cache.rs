@@ -183,7 +183,11 @@ impl ImageCache {
             return cached.clone();
         }
         self.enqueue(ImageSlotKind::Large, path, weak, state);
-        self.previews.get(path).or_else(|| self.thumbs.get(path)).cloned().unwrap_or_default()
+        self.previews
+            .get(path)
+            .or_else(|| self.thumbs.get(path))
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn finish_decode(
@@ -371,7 +375,9 @@ fn decode_scaled_rgba_buffer_inner(
     let (decoded, orientation) = if file_len > 0 && file_len <= MAX_SINGLE_READ_BYTES {
         let mut raw = Vec::with_capacity(file_len as usize);
         file.read_to_end(&mut raw).ok()?;
-        let dims_reader = ImageReader::new(Cursor::new(&raw)).with_guessed_format().ok()?;
+        let dims_reader = ImageReader::new(Cursor::new(&raw))
+            .with_guessed_format()
+            .ok()?;
         let format = dims_reader.format();
         let (hdr_w, hdr_h) = dims_reader.into_dimensions().ok()?;
         if !dims_within_budget(hdr_w, hdr_h) {
@@ -382,7 +388,9 @@ fn decode_scaled_rgba_buffer_inner(
         } else {
             1
         };
-        let mut reader = ImageReader::new(Cursor::new(&raw)).with_guessed_format().ok()?;
+        let mut reader = ImageReader::new(Cursor::new(&raw))
+            .with_guessed_format()
+            .ok()?;
         reader.limits(decode_limits());
         (reader.decode().ok()?, orient)
     } else {
@@ -415,11 +423,18 @@ fn decode_scaled_rgba_buffer_inner(
     if w == 0 || h == 0 || rgba.as_raw().len() != expected_len {
         return None;
     }
-    Some(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), w, h))
+    Some(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+        rgba.as_raw(),
+        w,
+        h,
+    ))
 }
 
 fn dims_within_budget(w: u32, h: u32) -> bool {
-    let Some(rgba_bytes) = (w as u64).checked_mul(h as u64).and_then(|p| p.checked_mul(4)) else {
+    let Some(rgba_bytes) = (w as u64)
+        .checked_mul(h as u64)
+        .and_then(|p| p.checked_mul(4))
+    else {
         return false;
     };
     w > 0
@@ -467,8 +482,11 @@ fn fast_downscale_image(img: DynamicImage, max_dim: u32) -> DynamicImage {
                 }
             }
             if let Some(small) = RgbImage::from_raw(tw, th, out) {
-                return DynamicImage::ImageRgb8(small)
-                    .resize(max_dim, max_dim, FilterType::Triangle);
+                return DynamicImage::ImageRgb8(small).resize(
+                    max_dim,
+                    max_dim,
+                    FilterType::Triangle,
+                );
             }
         }
         DynamicImage::ImageRgba8(rgba) if rgba.as_raw().len() >= uw * uh * 4 => {
@@ -486,8 +504,11 @@ fn fast_downscale_image(img: DynamicImage, max_dim: u32) -> DynamicImage {
                 }
             }
             if let Some(small) = RgbaImage::from_raw(tw, th, out) {
-                return DynamicImage::ImageRgba8(small)
-                    .resize(max_dim, max_dim, FilterType::Triangle);
+                return DynamicImage::ImageRgba8(small).resize(
+                    max_dim,
+                    max_dim,
+                    FilterType::Triangle,
+                );
             }
         }
         _ => {}
