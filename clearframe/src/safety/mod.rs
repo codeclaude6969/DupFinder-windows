@@ -85,16 +85,6 @@ pub fn audit_scope_cleanup(groups: &[DuplicateGroup], scope: RecycleScope<'_>) -
     }
 }
 
-pub fn execute_safe_recycle_filtered(
-    groups: &mut Vec<DuplicateGroup>,
-    target_group_id: Option<u64>,
-    allow_last_copy_override: bool,
-    skip_non_recyclable: bool,
-) -> CleanupOutcome {
-    let scope = target_group_id.map_or(RecycleScope::All, RecycleScope::Group);
-    execute_safe_recycle_scope(groups, scope, allow_last_copy_override, skip_non_recyclable)
-}
-
 pub fn execute_safe_recycle_scope(
     groups: &mut Vec<DuplicateGroup>,
     scope: RecycleScope<'_>,
