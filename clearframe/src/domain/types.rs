@@ -134,9 +134,12 @@ pub struct ScanDiagnostics {
 #[derive(Debug, Clone, Default)]
 pub struct ScanProgress {
     pub stage_label: String,
+    pub current_folder: String,
     pub scanned_files: usize,
     pub hashed_images: usize,
     pub groups_found: usize,
+    pub found_bytes: u64,
+    pub elapsed_secs: u64,
     pub percent: f32,
     pub is_complete: bool,
 }

@@ -9,8 +9,9 @@ mod safety;
 use app::controller::{
     spawn_background_regroup, spawn_background_scan, AppState, FilterMode, SortMode,
 };
+use app::events::wire_batch_and_recycle_callbacks;
 use app::presenter::{
-    format_bytes, load_large_preview_for_window, show_recycle_toast, sync_progress_from_state,
+    load_large_preview_for_window, show_recycle_toast, sync_progress_from_state,
     sync_window_from_state,
 };
 use app::shell::{open_path_default, open_with_dialog, reveal_path_in_explorer};
@@ -87,6 +88,9 @@ fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 if let Some(dir) = target_dir {
                     with_state_and_sync(&weak, &state_ref, |guard| {
                         guard.add_folder(dir.clone());
+                        if guard.screen_stage == 0 {
+                            guard.screen_stage = 1;
+                        }
                         let name = dir
                             .file_name()
                             .map(|n| n.to_string_lossy().into_owned())
@@ -143,6 +147,7 @@ fn wire_window_controls(window: &AppWindow) {
 }
 
 fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
+    wire_batch_and_recycle_callbacks(window, state);
     {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
@@ -352,34 +357,6 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 guard.toggle_member(group_id as u64, entry_id as u64);
                 true
             });
-        });
-    }
-    {
-        let weak = window.as_weak();
-        let state_ref = Arc::clone(state);
-        window.on_prepare_recycle_dialog(move |active_only| {
-            if let (Ok(guard), Some(win)) = (state_ref.lock(), weak.upgrade()) {
-                let report = guard.preflight_audit(active_only);
-                win.set_confirm_recycle_count(report.total_selected as i32);
-                win.set_confirm_recycle_label(SharedString::from(format_bytes(report.total_bytes)));
-                win.set_has_last_copy_warning(!report.groups_leaving_zero_copies.is_empty());
-                win.set_non_recyclable_count(report.non_recyclable_paths.len() as i32);
-            }
-        });
-    }
-    {
-        let weak = window.as_weak();
-        let state_ref = Arc::clone(state);
-        window.on_confirm_recycle(move |override_last_copy, skip_unc, active_only| {
-            let feedback = state_ref
-                .lock()
-                .ok()
-                .map(|mut g| g.run_recycle_cleanup(override_last_copy, skip_unc, active_only));
-            if let (Some(win), Some(fb)) = (weak.upgrade(), feedback) {
-                win.set_status_message(SharedString::from(&fb.title));
-                sync_window_from_state(&win, &state_ref);
-                show_recycle_toast(&win, &fb);
-            }
         });
     }
     {

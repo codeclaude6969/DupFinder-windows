@@ -6,6 +6,7 @@ import { AlertCallout, Button, IconButton } from './common';
 
 interface RecycleModalProps {
   isOpen: boolean;
+  scopeLabel?: string;
   groups: DuplicateGroup[];
   onClose: () => void;
   onConfirmRecycle: (excludeNonRecyclable: boolean) => void;
@@ -13,6 +14,7 @@ interface RecycleModalProps {
 
 export function RecycleModal({
   isOpen,
+  scopeLabel,
   groups,
   onClose,
   onConfirmRecycle,
@@ -90,8 +92,15 @@ export function RecycleModal({
 
         <div className="p-6 flex flex-col gap-4 text-xs">
           <div className="p-3.5 rounded-[10px] bg-[#F8F9FB] flex items-center justify-between">
-            <div className="font-semibold text-[#0B0F19]">
-              {effectiveItems.length} file(s) will move to the Windows Recycle Bin
+            <div>
+              {scopeLabel && (
+                <div className="text-[11px] font-semibold text-[#2563EB] mb-0.5">
+                  Scope: {scopeLabel}
+                </div>
+              )}
+              <div className="font-semibold text-[#0B0F19]">
+                {effectiveItems.length} file(s) will move to the Windows Recycle Bin
+              </div>
             </div>
             <div className="text-right font-mono font-bold text-sm text-[#2563EB] tabular-nums">
               {formatBytes(reclaimableBytes)}

@@ -1,5 +1,9 @@
+pub mod batch;
 pub mod controller;
+pub mod events;
+pub mod format;
 pub mod image_cache;
 pub mod presenter;
+pub mod preview_sync;
 pub mod shell;
 pub mod worker;

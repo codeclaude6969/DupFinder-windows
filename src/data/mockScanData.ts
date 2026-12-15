@@ -2,6 +2,27 @@ import { DuplicateGroup, ScanFolder } from '../types/simulator';
 
 export const INITIAL_FOLDERS: ScanFolder[] = [
   {
+    id: 'drive-c',
+    path: 'C:\\',
+    label: 'C:\\',
+    enabled: false,
+    estimatedImages: 1840,
+  },
+  {
+    id: 'drive-d',
+    path: 'D:\\',
+    label: 'D:\\',
+    enabled: false,
+    estimatedImages: 920,
+  },
+  {
+    id: 'drive-e',
+    path: 'E:\\',
+    label: 'E:\\',
+    enabled: false,
+    estimatedImages: 540,
+  },
+  {
     id: 'folder-trips',
     path: 'C:\\Users\\Alex\\Pictures\\Trips',
     label: 'Trips',

@@ -4,7 +4,7 @@ import { AppButton, ButtonVariant } from "./button.slint";
 import { EmptyStateBox } from "./common.slint";
 import { FilterBar } from "./filter_bar.slint";
 import { GroupSummaryCard, GroupSummaryItem } from "./group_row.slint";
-import { ChevronDownIcon } from "./icons.slint";
+import { CheckIcon, ChevronDownIcon } from "./icons.slint";
 
 component SortOptionRow inherits Rectangle {
     in property <string> label;
@@ -42,6 +42,8 @@ export component GroupBrowserPane inherits Rectangle {
     in property <bool> has-completed-scan: false;
     in property <int> total-unfiltered-groups: 0;
     in property <int> warning-group-count: 0;
+    in property <int> batch-selected-group-count: 0;
+    in property <bool> all-visible-batch-selected: false;
     in property <[GroupSummaryItem]> group-items: [];
     in-out property <int> active-group-index: -1;
     in-out property <int> active-filter-tab: 0;
@@ -54,6 +56,10 @@ export component GroupBrowserPane inherits Rectangle {
     callback search-changed(string);
     callback clear-filters();
     callback select-group(int);
+    callback toggle-group-batch(int);
+    callback toggle-visible-batch(bool);
+    callback clear-batch-groups();
+    callback request-checked-recycle();
 
     width: Theme.sidebar-w;
     horizontal-stretch: 0;
@@ -105,6 +111,116 @@ export component GroupBrowserPane inherits Rectangle {
                 }
             }
 
+            if root.group-items.length > 0 : Rectangle {
+                height: 32px;
+                vertical-stretch: 0;
+                border-radius: Theme.radius-seg;
+                background: Theme.glass-input;
+                border-width: 1px;
+                border-color: root.batch-selected-group-count > 0 ? Theme.danger-border : Theme.border-soft;
+
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 6px;
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        background: transparent;
+
+                        accessible-role: checkbox;
+                        accessible-checked: root.all-visible-batch-selected;
+                        accessible-label: "Select all visible groups for batch delete";
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                Rectangle {
+                                    width: 15px;
+                                    height: 15px;
+                                    border-radius: 4px;
+                                    border-width: root.all-visible-batch-selected ? 0px : 1.5px;
+                                    border-color: Theme.border;
+                                    background: root.all-visible-batch-selected ? Theme.danger : Theme.glass-sidebar;
+
+                                    if root.all-visible-batch-selected : CheckIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        icon-color: Theme.on-accent;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: root.batch-selected-group-count > 0
+                                    ? root.batch-selected-group-count + " selected"
+                                    : "Select all (" + root.group-items.length + ")";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-label;
+                                font-weight: 600;
+                                color: root.batch-selected-group-count > 0 ? Theme.danger : Theme.text-muted;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-visible-batch(!root.all-visible-batch-selected); }
+                        }
+                    }
+
+                    if root.batch-selected-group-count > 0 : Rectangle {
+                        width: 44px;
+                        height: 24px;
+                        border-radius: 6px;
+                        background: clr-touch.has-hover ? Theme.row-selected : transparent;
+
+                        Text {
+                            text: "Clear";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-label;
+                            font-weight: 500;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        clr-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.clear-batch-groups(); }
+                        }
+                    }
+
+                    if root.batch-selected-group-count > 0 : Rectangle {
+                        width: 68px;
+                        height: 24px;
+                        border-radius: 6px;
+                        background: batch-del-touch.has-hover ? Theme.danger-hover : Theme.danger;
+
+                        Text {
+                            text: "Delete (" + root.batch-selected-group-count + ")";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-label;
+                            font-weight: 600;
+                            color: Theme.on-accent;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+
+                        batch-del-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.request-checked-recycle(); }
+                        }
+                    }
+                }
+            }
+
             if root.group-items.length > 0 : ListView {
                 vertical-stretch: 1;
                 for item[idx] in root.group-items : GroupSummaryCard {
@@ -114,6 +230,9 @@ export component GroupBrowserPane inherits Rectangle {
                         root.sort-menu-open = false;
                         root.active-group-index = idx;
                         root.select-group(item.group_id);
+                    }
+                    toggle-batch-select => {
+                        root.toggle-group-batch(item.group_id);
                     }
                 }
             }

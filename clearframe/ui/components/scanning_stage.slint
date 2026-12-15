@@ -1,0 +1,255 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+import { GroupMemberItem } from "./group_row.slint";
+import { CircularGaugeRing, ScanningEmptyBoxGraphic } from "./wizard_illustrations.slint";
+
+export component ScanningStage inherits Rectangle {
+    in property <bool> is-scanning: false;
+    in property <float> scan-progress: 0.0;
+    in property <string> progress-pct-label: "0.00%";
+    in property <string> elapsed-label: "0:00";
+    in property <string> current-folder: "";
+    in property <int> found-images: 0;
+    in property <string> found-size-label: "0 Byte";
+    in property <[GroupMemberItem]> preview-items: [];
+
+    callback cancel-scan();
+    callback go-back();
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: transparent;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 6px;
+        padding-bottom: 14px;
+        spacing: 12px;
+
+        // Top 2-Card Split (Left Progress Card + Right Live Cards Grid)
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+
+            // Left Progress Summary Card
+            Rectangle {
+                width: 204px;
+                horizontal-stretch: 0;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Theme.hairline;
+                background: Theme.surface-card;
+
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+                    alignment: start;
+
+                    Text {
+                        text: root.is-scanning ? "Scanning" : "Scan Stopped";
+                        font-family: Theme.font-title;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        CircularGaugeRing {
+                            progress: root.scan-progress;
+                            label: root.progress-pct-label;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+
+                        Text {
+                            text: "Elapsed time " + root.elapsed-label;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                        }
+
+                        Text {
+                            text: root.current-folder != "" ? root.current-folder : "Preparing...";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-label;
+                            color: Theme.text;
+                            overflow: elide;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    // Inner "Found" Stats Card
+                    Rectangle {
+                        height: 92px;
+                        border-radius: 10px;
+                        border-width: 1px;
+                        border-color: Theme.hairline;
+                        background: Theme.surface-card;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 6px;
+                            alignment: center;
+
+                            Text {
+                                text: "Found";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-small;
+                                color: Theme.text-muted;
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: root.found-images;
+                                    font-family: Theme.font-ui;
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: Theme.text-strong;
+                                }
+                                Text {
+                                    text: "images";
+                                    font-family: Theme.font-ui;
+                                    font-size: Theme.fs-small;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            Text {
+                                text: root.found-size-label;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                font-weight: 700;
+                                color: Theme.text-strong;
+                            }
+                        }
+                    }
+
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+
+            // Right Empty Box -> Live Card Grid Stage
+            stage-card := Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Theme.hairline;
+                background: Theme.surface-card;
+                clip: true;
+
+                if root.preview-items.length == 0 : VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        alignment: center;
+                        ScanningEmptyBoxGraphic {}
+                    }
+                }
+
+                if root.preview-items.length > 0 : ScrollView {
+                    width: 100%;
+                    height: 100%;
+
+                    grid-canvas := Rectangle {
+                        property <int> cols: stage-card.width >= 820px ? 4 : 3;
+                        property <length> cell-w: (Math.max(400px, stage-card.width - 40px) - (cols - 1) * 12px) / cols;
+                        property <length> cell-h: 136px;
+
+                        width: Math.max(400px, stage-card.width - 20px);
+                        height: Math.ceil(root.preview-items.length / cols) * (cell-h + 12px) + 28px;
+
+                        for item[idx] in root.preview-items : Rectangle {
+                            x: 16px + Math.mod(idx, grid-canvas.cols) * (grid-canvas.cell-w + 12px);
+                            y: 16px + Math.floor(idx / grid-canvas.cols) * (grid-canvas.cell-h + 12px);
+                            width: grid-canvas.cell-w;
+                            height: grid-canvas.cell-h;
+                            border-radius: Theme.radius-thumb;
+                            background: Theme.surface-tile;
+                            clip: true;
+
+                            Image {
+                                source: item.thumbnail;
+                                width: 100%;
+                                height: 100%;
+                                image-fit: contain;
+                            }
+
+                            // Subtle bottom-left circular indicator dot
+                            Rectangle {
+                                x: 10px;
+                                y: parent.height - self.height - 10px;
+                                width: 14px;
+                                height: 14px;
+                                border-radius: 7px;
+                                background: #FFFFFF;
+
+                                Rectangle {
+                                    x: 2px;
+                                    y: 2px;
+                                    width: 10px;
+                                    height: 10px;
+                                    border-radius: 5px;
+                                    background: #94A3B8;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Bar: Back (left) + Stop scanning (right)
+        HorizontalLayout {
+            height: Theme.btn-h-lg;
+            vertical-stretch: 0;
+            alignment: space-between;
+
+            AppButton {
+                width: 96px;
+                label: "Back";
+                variant: ButtonVariant.Secondary;
+                enabled: !root.is-scanning;
+                clicked => { root.go-back(); }
+            }
+
+            stop-btn := Rectangle {
+                width: 128px;
+                height: Theme.btn-h-lg;
+                border-radius: Theme.radius-btn;
+                border-width: 1px;
+                border-color: Theme.accent;
+                background: stop-touch.has-hover ? Theme.accent-soft : Theme.surface-card;
+
+                Text {
+                    text: root.is-scanning ? "Stop scanning" : "Scan Again";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 500;
+                    color: Theme.accent;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                stop-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (root.is-scanning) {
+                            root.cancel-scan();
+                        } else {
+                            root.go-back();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

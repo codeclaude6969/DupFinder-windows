@@ -1,0 +1,81 @@
+import { Theme } from "../theme.slint";
+import { WelcomeHeroGraphic } from "./wizard_illustrations.slint";
+
+export component WelcomeStage inherits Rectangle {
+    in property <int> scan-mode: 0; // 0: Duplicates, 1: Similar Photos
+    callback get-started();
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: Theme.surface-card;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        padding: 32px;
+
+        HorizontalLayout {
+            alignment: center;
+            WelcomeHeroGraphic {
+                similar-mode: root.scan-mode == 1;
+            }
+        }
+
+        Text {
+            text: root.scan-mode == 1 ? "Similar Photos" : "Duplicates";
+            font-family: Theme.font-title;
+            font-size: Theme.fs-hero;
+            font-weight: 700;
+            color: Theme.text-strong;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: root.scan-mode == 1
+                ? "Find visually similar photos and keep the best shot automatically."
+                : "Remove useless duplicates to free up valuable disk space.";
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-ui;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 8px;
+
+            cta-btn := Rectangle {
+                width: 152px;
+                height: 40px;
+                border-radius: Theme.radius-btn;
+                background: cta-touch.pressed
+                    ? Theme.accent-pressed
+                    : (cta-touch.has-hover ? Theme.accent-hover : Theme.accent);
+                drop-shadow-blur: 14px;
+                drop-shadow-offset-y: 4px;
+                drop-shadow-color: #3B76F640;
+
+                animate background { duration: 110ms; easing: ease-out; }
+
+                accessible-role: button;
+                accessible-label: "Get Started";
+
+                Text {
+                    text: "Get Started";
+                    font-family: Theme.font-ui;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Theme.on-accent;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                cta-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.get-started(); }
+                }
+            }
+        }
+    }
+}

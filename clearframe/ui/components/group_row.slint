@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { TrashIcon } from "./icons.slint";
+import { CheckIcon, TrashIcon } from "./icons.slint";
 
 export struct ComparisonMetadata {
     keep_entry_id: int,
@@ -26,14 +26,32 @@ export struct ComparisonMetadata {
     dir_differs: bool,
 }
 
+export struct BatchSectionSummary {
+    all_groups: int,
+    all_selected_files: int,
+    all_reclaimable: string,
+    exact_groups: int,
+    exact_selected_files: int,
+    exact_reclaimable: string,
+    similar_groups: int,
+    similar_selected_files: int,
+    similar_reclaimable: string,
+    checked_groups: int,
+    checked_selected_files: int,
+    checked_reclaimable: string,
+}
+
 export struct GroupSummaryItem {
     group_id: int,
     title: string,
     kind_label: string,
     similarity_pct: int,
     member_count: int,
+    selected_count: int,
     reclaimable_label: string,
+    total_size_label: string,
     has_warning: bool,
+    batch_selected: bool,
     thumbnail: image,
 }
 
@@ -42,9 +60,12 @@ export struct GroupMemberItem {
     entry_id: int,
     file_name: string,
     directory: string,
+    full_path: string,
     resolution_label: string,
     size_label: string,
     modified_label: string,
+    size_tone: int,
+    res_tone: int,
     selected_for_removal: bool,
     is_hardlink_sibling: bool,
     recycle_supported: bool,
@@ -55,6 +76,7 @@ export component GroupSummaryCard inherits Rectangle {
     in property <GroupSummaryItem> item;
     in property <bool> selected: false;
     callback clicked();
+    callback toggle-batch-select();
 
     height: 60px;
     vertical-stretch: 0;
@@ -66,11 +88,15 @@ export component GroupSummaryCard inherits Rectangle {
         width: parent.width;
         height: parent.height - 4px;
         border-radius: Theme.radius-btn;
-        border-width: root.selected ? 1px : 0px;
-        border-color: root.selected ? Theme.accent : transparent;
+        border-width: root.selected || root.item.batch_selected ? 1px : 0px;
+        border-color: root.selected
+            ? Theme.accent
+            : (root.item.batch_selected ? Theme.danger-border : transparent);
         background: root.selected
             ? Theme.row-selected
-            : (touch.has-hover ? Theme.row-hover : transparent);
+            : (root.item.batch_selected
+                ? Theme.danger-soft
+                : (touch.has-hover ? Theme.row-hover : transparent));
 
         animate background, border-color { duration: 100ms; easing: ease-out; }
 
@@ -83,9 +109,43 @@ export component GroupSummaryCard inherits Rectangle {
         }
 
         HorizontalLayout {
-            padding-left: 8px;
+            padding-left: 4px;
             padding-right: 10px;
-            spacing: 10px;
+            spacing: 6px;
+
+            check-zone := Rectangle {
+                width: 28px;
+                horizontal-stretch: 0;
+                background: transparent;
+
+                accessible-role: checkbox;
+                accessible-checked: root.item.batch_selected;
+                accessible-label: "Batch select group " + root.item.title;
+
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 5px;
+                    border-width: root.item.batch_selected ? 0px : 1.5px;
+                    border-color: check-touch.has-hover ? Theme.danger : Theme.border;
+                    background: root.item.batch_selected
+                        ? Theme.danger
+                        : (check-touch.has-hover ? Theme.row-selected : Theme.glass-input);
+
+                    if root.item.batch_selected : CheckIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        icon-color: Theme.on-accent;
+                    }
+                }
+
+                check-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-batch-select(); }
+                }
+            }
 
             VerticalLayout {
                 horizontal-stretch: 0;

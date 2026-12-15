@@ -1,0 +1,299 @@
+import { Theme } from "../theme.slint";
+import { CheckIcon } from "./icons.slint";
+
+export component WelcomeHeroGraphic inherits Rectangle {
+    in property <bool> similar-mode: false;
+
+    width: 300px;
+    height: 196px;
+    background: transparent;
+
+    // Soft sky aura backdrop
+    Rectangle {
+        x: 34px;
+        y: 12px;
+        width: 224px;
+        height: 162px;
+        border-radius: 42px;
+        background: @linear-gradient(155deg, #D9EAFF 0%, #EEF6FF 100%);
+    }
+
+    // Center teal/blue window frame
+    Rectangle {
+        x: 68px;
+        y: 34px;
+        width: 152px;
+        height: 108px;
+        border-radius: 14px;
+        border-width: 3px;
+        border-color: root.similar-mode ? #22C55E : #38BDF8;
+        background: #FFFFFF;
+    }
+
+    // Top-right green duplicate card
+    Rectangle {
+        x: 154px;
+        y: 22px;
+        width: 112px;
+        height: 54px;
+        border-radius: 10px;
+        background: #ECFEF4;
+        border-width: 1px;
+        border-color: #BBF7D0;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: Theme.shadow-card;
+
+        Rectangle {
+            x: 14px;
+            y: 11px;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            background: #22C55E;
+        }
+        Rectangle {
+            x: 56px;
+            y: 11px;
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            background: #4ADE80;
+        }
+        Rectangle {
+            x: 84px;
+            y: -6px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: #22C55E;
+            CheckIcon {
+                x: 4px;
+                y: 4px;
+                width: 10px;
+                height: 10px;
+                icon-color: #FFFFFF;
+            }
+        }
+    }
+
+    // Middle-left warm orange duplicate card
+    Rectangle {
+        x: 24px;
+        y: 60px;
+        width: 126px;
+        height: 62px;
+        border-radius: 11px;
+        background: #FFF9F0;
+        border-width: 1px;
+        border-color: #FED7AA;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-color: Theme.shadow-card;
+
+        Rectangle {
+            x: 14px;
+            y: 13px;
+            width: 40px;
+            height: 36px;
+            border-radius: 7px;
+            background: #FB923C;
+        }
+        Rectangle {
+            x: 64px;
+            y: 13px;
+            width: 40px;
+            height: 36px;
+            border-radius: 7px;
+            background: #FDBA74;
+        }
+        Rectangle {
+            x: 98px;
+            y: -7px;
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            background: #22C55E;
+            CheckIcon {
+                x: 4px;
+                y: 4px;
+                width: 11px;
+                height: 11px;
+                icon-color: #FFFFFF;
+            }
+        }
+    }
+
+    // Bottom-right periwinkle blue photo frame card
+    Rectangle {
+        x: 134px;
+        y: 100px;
+        width: 116px;
+        height: 54px;
+        border-radius: 10px;
+        background: #F4F7FF;
+        border-width: 1px;
+        border-color: #C7D7FE;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: Theme.shadow-card;
+
+        Rectangle {
+            x: 14px;
+            y: 11px;
+            width: 34px;
+            height: 32px;
+            border-radius: 7px;
+            background: #6366F1;
+        }
+        Rectangle {
+            x: 58px;
+            y: 11px;
+            width: 34px;
+            height: 32px;
+            border-radius: 7px;
+            background: #818CF8;
+        }
+        Rectangle {
+            x: 92px;
+            y: -6px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: #22C55E;
+            CheckIcon {
+                x: 4px;
+                y: 4px;
+                width: 10px;
+                height: 10px;
+                icon-color: #FFFFFF;
+            }
+        }
+    }
+}
+
+export component ScanningEmptyBoxGraphic inherits Rectangle {
+    width: 180px;
+    height: 140px;
+    background: transparent;
+
+    // Ground hairline
+    Rectangle {
+        x: 14px;
+        y: 122px;
+        width: 152px;
+        height: 1px;
+        background: Theme.hairline;
+    }
+
+    // Floating photo cards rising from open box
+    Path {
+        x: 36px;
+        y: 14px;
+        width: 108px;
+        height: 76px;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 108;
+        viewbox-height: 76;
+        fill: transparent;
+        stroke: #475569;
+        stroke-width: 1.5px;
+        stroke-line-join: round;
+        commands: "M8 22l22-8 10 26-22 8z M44 4l18 6-6 18-18-6z M68 18l24 8-8 24-24-8z";
+    }
+
+    // Open box base
+    Rectangle {
+        x: 46px;
+        y: 88px;
+        width: 88px;
+        height: 34px;
+        border-width: 1.5px;
+        border-color: #475569;
+        background: #FFFFFF;
+    }
+
+    // Left flap & box lid lines
+    Path {
+        x: 34px;
+        y: 78px;
+        width: 112px;
+        height: 46px;
+        viewbox-x: 0;
+        viewbox-y: 0;
+        viewbox-width: 112;
+        viewbox-height: 46;
+        fill: #DCE6F7;
+        stroke: #475569;
+        stroke-width: 1.5px;
+        stroke-line-join: round;
+        commands: "M12 10L2 24h34l10-14z M68 10h34l10 14H78z";
+    }
+}
+
+export component CircularGaugeRing inherits Rectangle {
+    in property <float> progress: 0.0;
+    in property <string> label: "0.00%";
+    property <float> clamped: Math.clamp(root.progress, 0.0, 1.0);
+
+    width: 116px;
+    height: 116px;
+    background: transparent;
+
+    // Outer muted ring track & soft emerald fill
+    Rectangle {
+        width: 116px;
+        height: 116px;
+        border-radius: 58px;
+        background: Theme.emerald-soft;
+        border-width: 4px;
+        border-color: Theme.hairline;
+    }
+
+    // Full closed ring when >= 99.5%
+    if root.clamped >= 0.995 : Rectangle {
+        width: 116px;
+        height: 116px;
+        border-radius: 58px;
+        background: transparent;
+        border-width: 4.5px;
+        border-color: Theme.emerald;
+    }
+
+    // Dynamic clockwise emerald progress arc (0.5% .. 99.5%)
+    if root.clamped > 0.005 && root.clamped < 0.995 : Path {
+        width: 116px;
+        height: 116px;
+        viewbox-width: 116;
+        viewbox-height: 116;
+        fill: transparent;
+        stroke: Theme.emerald;
+        stroke-width: 4.5px;
+        stroke-line-cap: round;
+
+        MoveTo {
+            x: 58;
+            y: 4;
+        }
+        ArcTo {
+            radius-x: 54;
+            radius-y: 54;
+            x-rotation: 0;
+            large-arc: root.clamped > 0.5;
+            sweep: true;
+            x: 58 + 54 * Math.cos((root.clamped * 360 - 90) * 1deg);
+            y: 58 + 54 * Math.sin((root.clamped * 360 - 90) * 1deg);
+        }
+    }
+
+    Text {
+        text: root.label;
+        font-family: Theme.font-title;
+        font-size: 20px;
+        font-weight: 700;
+        color: Theme.emerald;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

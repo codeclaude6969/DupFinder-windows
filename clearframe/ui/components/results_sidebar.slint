@@ -1,0 +1,442 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AppButton, ButtonVariant } from "./button.slint";
+import { GroupSummaryItem } from "./group_row.slint";
+import { CheckIcon, ChevronDownIcon } from "./icons.slint";
+
+component SidebarSortTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    height: 38px;
+    background: transparent;
+
+    accessible-role: button;
+    accessible-label: "Sort groups by " + root.label;
+
+    Text {
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-ui;
+        font-weight: root.active ? 600 : 500;
+        color: root.active ? Theme.accent : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    if root.active : Rectangle {
+        x: 12px;
+        y: parent.height - 2px;
+        width: parent.width - 24px;
+        height: 2px;
+        background: Theme.accent;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component AutoSelectOption inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    height: 32px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.row-selected : transparent;
+
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-small;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ResultsSidebar inherits Rectangle {
+    in property <[GroupSummaryItem]> group-items: [];
+    in-out property <int> active-group-index: -1;
+    in-out property <int> active-sort: 0; // 0: Size, 2: Quantity
+    in property <bool> all-visible-batch-selected: false;
+    in property <int> batch-selected-count: 0;
+    in property <int> total-images-count: 0;
+    in property <string> total-images-size: "0.0 MB";
+
+    property <bool> auto-menu-open: false;
+
+    callback sort-changed(int);
+    callback apply-auto-select(int);
+    callback select-group(int);
+    callback toggle-group-batch(int);
+    callback toggle-visible-batch(bool);
+    callback go-back();
+
+    width: Theme.sidebar-w;
+    horizontal-stretch: 0;
+    background: transparent;
+    clip: false;
+
+    VerticalLayout {
+        spacing: 12px;
+
+        // White Sidebar Card
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: Theme.radius-card;
+            border-width: 1px;
+            border-color: Theme.hairline;
+            background: Theme.surface-card;
+            clip: true;
+
+            VerticalLayout {
+                // Size | Quantity Underlined Tabs
+                HorizontalLayout {
+                    height: 38px;
+                    vertical-stretch: 0;
+
+                    SidebarSortTab {
+                        label: "Size";
+                        active: root.active-sort == 0;
+                        clicked => {
+                            root.active-sort = 0;
+                            root.sort-changed(0);
+                        }
+                    }
+
+                    SidebarSortTab {
+                        label: "Quantity";
+                        active: root.active-sort == 2;
+                        clicked => {
+                            root.active-sort = 2;
+                            root.sort-changed(2);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    vertical-stretch: 0;
+                    background: Theme.hairline;
+                }
+
+                // Auto select dropdown + compact Select all batch toggle
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 6px;
+                    vertical-stretch: 0;
+
+                    Rectangle {
+                        height: 32px;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: root.auto-menu-open ? Theme.accent : Theme.border;
+                        background: auto-touch.has-hover ? Theme.row-hover : Theme.surface-card;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            alignment: space-between;
+
+                            Text {
+                                text: "Auto select";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-small;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                ChevronDownIcon { icon-color: Theme.text-muted; }
+                            }
+                        }
+
+                        auto-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.auto-menu-open = !root.auto-menu-open; }
+                        }
+                    }
+
+                    if root.group-items.length > 0 : Rectangle {
+                        height: 24px;
+                        background: transparent;
+
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                Rectangle {
+                                    width: 14px;
+                                    height: 14px;
+                                    border-radius: 4px;
+                                    border-width: root.all-visible-batch-selected ? 0px : 1.5px;
+                                    border-color: Theme.border;
+                                    background: root.all-visible-batch-selected ? Theme.accent : Theme.surface-card;
+
+                                    if root.all-visible-batch-selected : CheckIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        width: 10px;
+                                        height: 10px;
+                                        icon-color: Theme.on-accent;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: root.batch-selected-count > 0
+                                    ? root.batch-selected-count + " group(s) checked"
+                                    : "Select all groups";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-label;
+                                font-weight: 500;
+                                color: root.batch-selected-count > 0 ? Theme.accent : Theme.text-muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-visible-batch(!root.all-visible-batch-selected); }
+                        }
+                    }
+                }
+
+                // Group List
+                ListView {
+                    vertical-stretch: 1;
+                    for item[idx] in root.group-items : Rectangle {
+                        height: 70px;
+                        background: idx == root.active-group-index
+                            ? Theme.row-selected
+                            : (row-touch.has-hover ? Theme.row-hover : transparent);
+
+                        row-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.auto-menu-open = false;
+                                root.active-group-index = idx;
+                                root.select-group(item.group_id);
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 10px;
+
+                            // Thumbnail + top-left batch checkbox
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                Rectangle {
+                                    width: 48px;
+                                    height: 48px;
+                                    border-radius: 6px;
+                                    background: Theme.surface-tile;
+                                    clip: true;
+
+                                    Image {
+                                        source: item.thumbnail;
+                                        width: 100%;
+                                        height: 100%;
+                                        image-fit: cover;
+                                    }
+
+                                    // Corner Batch Checkbox
+                                    Rectangle {
+                                        visible: item.batch_selected || row-touch.has-hover || chk-touch.has-hover;
+                                        x: 2px;
+                                        y: 2px;
+                                        width: 15px;
+                                        height: 15px;
+                                        border-radius: 4px;
+                                        border-width: item.batch_selected ? 0px : 1.5px;
+                                        border-color: Theme.on-accent;
+                                        background: item.batch_selected ? Theme.danger : #0F172A88;
+
+                                        if item.batch_selected : CheckIcon {
+                                            x: 2px;
+                                            y: 2px;
+                                            width: 10px;
+                                            height: 10px;
+                                            icon-color: Theme.on-accent;
+                                        }
+
+                                        chk-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.toggle-group-batch(item.group_id); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Group N + "selected | total" + total size
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    Text {
+                                        text: "Group " + (idx + 1);
+                                        font-family: Theme.font-ui;
+                                        font-size: Theme.fs-ui;
+                                        font-weight: 600;
+                                        color: Theme.text-strong;
+                                        vertical-alignment: center;
+                                    }
+                                    if item.has_warning : Text {
+                                        text: "!";
+                                        font-family: Theme.font-ui;
+                                        font-size: Theme.fs-label;
+                                        font-weight: 700;
+                                        color: Theme.danger;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                Text {
+                                    text: item.selected_count + " | " + item.member_count + "  · " + item.kind_label;
+                                    font-family: Theme.font-ui;
+                                    font-size: Theme.fs-label;
+                                    color: item.selected_count > 0 ? Theme.accent : Theme.text-muted;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: item.total_size_label;
+                                    font-family: Theme.font-ui;
+                                    font-size: Theme.fs-label;
+                                    color: Theme.text-muted;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    vertical-stretch: 0;
+                    background: Theme.hairline;
+                }
+
+                // Bottom Sidebar Totals Footer ("38 Group(s) in total." / "78 images/90.30 MB")
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 2px;
+                    vertical-stretch: 0;
+
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 4px;
+                        Text {
+                            text: root.group-items.length;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            font-weight: 600;
+                            color: Theme.accent;
+                        }
+                        Text {
+                            text: "Group(s) in total.";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            color: Theme.text;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 3px;
+                        Text {
+                            text: root.total-images-count;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            font-weight: 600;
+                            color: Theme.accent;
+                        }
+                        Text {
+                            text: "images /";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: root.total-images-size;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            font-weight: 600;
+                            color: Theme.accent;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom-left Back Button
+        AppButton {
+            width: 96px;
+            label: "Back";
+            variant: ButtonVariant.Secondary;
+            clicked => { root.go-back(); }
+        }
+    }
+
+    // Popover Auto-Select Menu
+    if root.auto-menu-open : Rectangle {
+        x: 10px;
+        y: 84px;
+        width: parent.width - 20px;
+        height: 180px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.hairline;
+        background: Theme.glass-modal;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 6px;
+        drop-shadow-color: Theme.shadow-card;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            AutoSelectOption {
+                label: "Keep Best Quality";
+                clicked => { root.auto-menu-open = false; root.apply-auto-select(0); }
+            }
+            AutoSelectOption {
+                label: "Keep Oldest";
+                clicked => { root.auto-menu-open = false; root.apply-auto-select(1); }
+            }
+            AutoSelectOption {
+                label: "Keep Newest";
+                clicked => { root.auto-menu-open = false; root.apply-auto-select(2); }
+            }
+            AutoSelectOption {
+                label: "Keep Largest File";
+                clicked => { root.auto-menu-open = false; root.apply-auto-select(3); }
+            }
+            AutoSelectOption {
+                label: "Deselect All";
+                clicked => { root.auto-menu-open = false; root.apply-auto-select(4); }
+            }
+        }
+    }
+}

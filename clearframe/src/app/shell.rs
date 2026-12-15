@@ -39,12 +39,24 @@ pub fn open_with_dialog(path: &Path) {
     }
 }
 
-pub fn default_picture_folders() -> Vec<PathBuf> {
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        let pics = PathBuf::from(profile).join("Pictures");
-        if pics.exists() {
-            return vec![pics];
+pub fn default_drives_and_folders() -> Vec<(String, PathBuf, bool)> {
+    let mut entries = Vec::new();
+    #[cfg(windows)]
+    {
+        for letter in 'C'..='Z' {
+            let root_str = format!("{letter}:\\");
+            let root = PathBuf::from(&root_str);
+            if root.exists() {
+                entries.push((root_str, root, false));
+            }
         }
     }
-    Vec::new()
+    if let Ok(profile) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
+        let base = PathBuf::from(profile);
+        let pics = base.join("Pictures");
+        if pics.exists() && !entries.iter().any(|(_, p, _)| p == &pics) {
+            entries.push(("Pictures".to_string(), pics, true));
+        }
+    }
+    entries
 }

@@ -22,20 +22,29 @@ pub fn spawn_background_scan(
         }
         guard.sync_roots_from_folders();
         if guard.config.roots.is_empty() {
-            guard.progress.stage_label = "Add a folder to scan".to_string();
+            guard.progress.stage_label = "Select at least one folder to scan".to_string();
             guard.progress.percent = 0.0;
             drop(guard);
             notify();
             return;
         }
+        guard.screen_stage = 2; // Scanning screen
         guard.is_scanning = true;
         guard.perceptual_ready = false;
         guard.has_completed_scan = false;
+        guard.scan_preview_paths.clear();
         guard.cache_epoch = guard.cache_epoch.wrapping_add(1);
         guard.cancel_flag = Arc::new(AtomicBool::new(false));
+        let first_root = guard
+            .config
+            .roots
+            .first()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
         guard.progress = ScanProgress {
             stage_label: "Scanning folders...".to_string(),
-            percent: 0.05,
+            current_folder: first_root,
+            percent: 0.02,
             ..ScanProgress::default()
         };
         (guard.config.clone(), guard.cancel_flag.clone())
@@ -139,6 +148,7 @@ fn run_regroup_job(
             .and_then(|g| g.members.get(1).or_else(|| g.members.first()))
             .map(|m| m.entry.id);
         guard.groups = groups;
+        guard.batch_selected_groups.clear();
         guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
         guard.progress.groups_found = guard.groups.len();
         guard.progress.percent = 1.0;
@@ -155,19 +165,39 @@ fn run_scan_job(
     cancel_flag: &AtomicBool,
     on_ui_tick: &(impl Fn() + Send + Sync),
 ) {
+    let scan_start = Instant::now();
     let mut last_emit = Instant::now();
-    let walk_out = collect_image_entries(config, cancel_flag, |count| {
+    let walk_out = collect_image_entries(config, cancel_flag, |count, folder_path| {
         if last_emit.elapsed() >= Duration::from_millis(80) {
             let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
             let formatted = format_thousands(count);
             guard.progress.stage_label = format!("Scanning folders · {formatted} images found");
+            guard.progress.current_folder = folder_path.display().to_string();
             guard.progress.scanned_files = count;
-            guard.progress.percent = 0.35;
+            guard.progress.elapsed_secs = scan_start.elapsed().as_secs();
+            guard.progress.percent = 0.32;
             drop(guard);
             on_ui_tick();
             last_emit = Instant::now();
         }
     });
+
+    let found_total_bytes: u64 = walk_out.entries.iter().map(|e| e.size_bytes).sum();
+    let preview_sample: Vec<(u64, std::path::PathBuf)> = walk_out
+        .entries
+        .iter()
+        .take(15)
+        .map(|e| (e.id, e.path.clone()))
+        .collect();
+    {
+        let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
+        guard.progress.scanned_files = walk_out.entries.len();
+        guard.progress.found_bytes = found_total_bytes;
+        guard.progress.elapsed_secs = scan_start.elapsed().as_secs();
+        guard.progress.percent = 0.38;
+        guard.scan_preview_paths = preview_sample;
+    }
+    on_ui_tick();
 
     let diagnostics = walk_out.diagnostics;
     let mut active_stage = String::new();
@@ -188,9 +218,11 @@ fn run_scan_job(
                     0.0
                 };
                 let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
-                guard.progress.stage_label = format_hash_progress(stage, done, total, stage_start);
+                guard.progress.stage_label =
+                    format_hash_progress(stage, done, total, stage_start);
                 guard.progress.hashed_images = done;
-                guard.progress.percent = 0.40 + 0.50 * frac;
+                guard.progress.elapsed_secs = scan_start.elapsed().as_secs();
+                guard.progress.percent = 0.40 + 0.56 * frac;
                 drop(guard);
                 on_ui_tick();
                 last_emit = Instant::now();
@@ -198,13 +230,19 @@ fn run_scan_job(
         },
     );
 
+    let was_cancelled = cancel_flag.load(Ordering::Relaxed);
     {
         let mut guard = shared.lock().unwrap_or_else(|e| e.into_inner());
         guard.progress.groups_found = run_out.groups.len();
-        guard.progress.percent = 1.0;
-        guard.progress.is_complete = true;
-        guard.progress.stage_label = if cancel_flag.load(Ordering::Relaxed) {
-            "Cancelled".to_string()
+        guard.progress.elapsed_secs = scan_start.elapsed().as_secs();
+        guard.progress.percent = if was_cancelled {
+            guard.progress.percent
+        } else {
+            1.0
+        };
+        guard.progress.is_complete = !was_cancelled;
+        guard.progress.stage_label = if was_cancelled {
+            "Scan cancelled".to_string()
         } else if run_out.entries.is_empty() && !diagnostics.permission_or_io_errors.is_empty() {
             let err_count = diagnostics.permission_or_io_errors.len();
             format!("{err_count} folder errors")
@@ -220,9 +258,13 @@ fn run_scan_job(
             .map(|m| m.entry.id);
         guard.cached_entries = run_out.entries;
         guard.groups = run_out.groups;
-        guard.perceptual_ready = config.detect_similar && !cancel_flag.load(Ordering::Relaxed);
-        guard.has_completed_scan = !cancel_flag.load(Ordering::Relaxed);
+        guard.batch_selected_groups.clear();
+        guard.perceptual_ready = config.detect_similar && !was_cancelled;
+        guard.has_completed_scan = !was_cancelled;
         guard.is_scanning = false;
+        if !was_cancelled {
+            guard.screen_stage = 3; // Advance cleanly to Results stage
+        }
     }
     on_ui_tick();
 }

@@ -79,7 +79,7 @@ enum CandidateInspectOutcome {
 pub fn collect_image_entries(
     config: &ScanConfig,
     cancel: &AtomicBool,
-    mut on_batch: impl FnMut(usize),
+    mut on_batch: impl FnMut(usize, &Path),
 ) -> WalkOutput {
     let mut diagnostics = ScanDiagnostics::default();
     let skipped_system = Arc::new(AtomicUsize::new(0));
@@ -185,10 +185,11 @@ pub fn collect_image_entries(
                 }
             };
             if dir_entry.file_type.is_file() {
-                candidate_paths.push(dir_entry.path());
+                let p = dir_entry.path();
                 if candidate_paths.len().is_multiple_of(256) {
-                    on_batch(candidate_paths.len());
+                    on_batch(candidate_paths.len() + 1, p.parent().unwrap_or(&p));
                 }
+                candidate_paths.push(p);
             }
         }
     }
@@ -304,7 +305,9 @@ pub fn collect_image_entries(
     diagnostics.skipped_reparse_points += skipped_reparse.load(Ordering::Relaxed);
     diagnostics.skipped_cloud_placeholders += skipped_cloud.load(Ordering::Relaxed);
 
-    on_batch(entries.len());
+    if let Some(last_root) = clean_roots.last() {
+        on_batch(entries.len(), last_root);
+    }
     WalkOutput {
         entries,
         diagnostics,
@@ -518,7 +521,7 @@ mod tests {
             ..ScanConfig::default()
         };
         let cancel = AtomicBool::new(false);
-        let mut out = collect_image_entries(&cfg, &cancel, |_| {});
+        let mut out = collect_image_entries(&cfg, &cancel, |_, _| {});
 
         assert_eq!(out.entries.len(), 1);
         assert_eq!(out.diagnostics.skipped_zero_byte, 1);

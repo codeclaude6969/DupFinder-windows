@@ -7,41 +7,39 @@ export interface SourceFileEntry {
 
 export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   {
-    path: 'clearframe/ui/theme/tokens.slint',
-    role: 'Shared 2026 Precision Light tokens (surface, hairline border, ink & semantic palette)',
+    path: 'clearframe/ui/theme.slint',
+    role: 'Soft periwinkle-blue & pure white Light Theme design tokens',
     language: 'slint',
     code: `export global Theme {
-    out property <color> bg-canvas: #F4F5F7;
-    out property <color> bg-surface: #FFFFFF;
-    out property <color> bg-subtle: #F8F9FB;
-    out property <color> bg-track: #EEF0F4;
-    out property <color> bg-selected: #EFF6FF;
-    out property <color> border-hairline: #E6E8EE;
-    out property <color> border-strong: #D1D5DF;
-    out property <color> text-primary: #0B0F19;
-    out property <color> text-secondary: #475467;
-    out property <color> text-muted: #667085;
-    out property <color> accent-primary: #2563EB;
-    out property <color> status-safe: #15803D;
-    out property <color> status-warn: #B45309;
-    out property <color> status-danger: #DC2626;
+    out property <brush> window-bg: @linear-gradient(155deg, #DCE7FC 0%, #EFF4FF 55%, #F6F9FF 100%);
+    out property <brush> sidebar-rail-bg: @linear-gradient(180deg, #D8E5FF 0%, #E7F0FF 65%, #EDF3FF 100%);
+    out property <color> surface-card: #FFFFFF;
+    out property <color> surface-tile: #EEF2F7;
+    out property <color> hairline: #E2E8F0;
+    out property <color> text: #1E293B;
+    out property <color> text-muted: #64748B;
+    out property <color> accent: #3B76F6;
+    out property <color> emerald: #22C55E;
+    out property <color> folder-gold: #F5B731;
+    out property <color> danger: #C2352B;
 }`,
   },
   {
     path: 'clearframe/ui/app.slint',
-    role: 'Frameless 3-column studio AppWindow with Summary Ribbon, Group Queue, Gallery Stage & Inspector',
+    role: 'Frameless 4-stage guided AppWindow (Welcome, SelectFolders, Scanning, Results)',
     language: 'slint',
     code: `export component AppWindow inherits Window {
     title: "ClearFrame";
     icon: @image-url("../assets/clearframe_icon.png");
     no-frame: true;
     resize-border-width: 6px;
-    preferred-width: 1440px;
-    preferred-height: 880px;
-    background: Theme.bg-canvas;
+    preferred-width: 1200px;
+    preferred-height: 760px;
+    background: Theme.window-bg;
 
-    // 3-Column Studio Workspace:
-    // GroupBrowserPane (Queue) | StudioStagePane (Gallery + Filmstrip) | InspectorPane (Diff)
+    in-out property <int> screen-stage: 0; // 0: Welcome, 1: Folders, 2: Scanning, 3: Results
+    in-out property <int> scan-mode: 0;    // 0: Duplicates, 1: Similar Photos
+    in-out property <int> results-view-mode: 0; // 0: Grid, 1: Details, 2: Split/Overlay
 }`,
   },
   {

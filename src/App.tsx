@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BatchRecycleScope } from './components/BatchDeleteStrip';
 import { CodeInspectorView } from './components/CodeInspectorView';
-import { ComparisonInspector } from './components/ComparisonInspector';
-import { FoldersModal } from './components/FoldersModal';
-import { GroupListPane } from './components/GroupListPane';
-import { RecycleModal } from './components/RecycleModal';
-import { SettingsModal } from './components/SettingsModal';
-import { StudioRibbon } from './components/StudioRibbon';
-import { StudioStagePane } from './components/StudioStagePane';
+import { StudioModals } from './components/StudioModals';
+import { ToastBanner, ToastBannerState } from './components/ToastBanner';
 import { TopBar } from './components/TopBar';
+import { FolderSelectStage } from './components/wizard/FolderSelectStage';
+import { ResultsStage } from './components/wizard/ResultsStage';
+import { ScanningStage } from './components/wizard/ScanningStage';
+import { WelcomeStage } from './components/wizard/WelcomeStage';
+import { WizardSidebar } from './components/wizard/WizardSidebar';
 import {
   EXTRA_FOLDER_PRESETS,
   INITIAL_FOLDERS,
@@ -18,21 +19,33 @@ import {
   AutoSelectRule,
   DuplicateGroup,
   GroupFilterTab,
+  ImageMember,
   RecycledRecord,
+  ResultsViewMode,
   ScanConfig,
   ScanFolder,
+  ScanMode,
   ScanProgressState,
   SortOption,
+  WizardStage,
   WorkspaceView,
 } from './types/simulator';
 import {
+  computeBatchSectionStats,
+  groupMatchesBatchScope,
+  recycleScopedGroups,
+} from './utils/batchHelpers';
+import {
   applyAutoSelectRule,
-  getGroupReclaimableBytes,
-  hasAllMembersSelected,
+  formatBytes,
 } from './utils/format';
+import { countWarningGroups, filterAndSortGroups } from './utils/groupFilter';
 
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('simulator');
+  const [wizardStage, setWizardStage] = useState<WizardStage>('welcome');
+  const [scanMode, setScanMode] = useState<ScanMode>('duplicates');
+  const [resultsViewMode, setResultsViewMode] = useState<ResultsViewMode>('grid');
   const [folders, setFolders] = useState<ScanFolder[]>(INITIAL_FOLDERS);
   const [extraIndex, setExtraIndex] = useState(0);
 
@@ -48,6 +61,7 @@ export default function App() {
 
   const [groups, setGroups] = useState<DuplicateGroup[]>(INITIAL_GROUPS);
   const [recycledLog, setRecycledLog] = useState<RecycledRecord[]>([]);
+  const [hasCompletedScan, setHasCompletedScan] = useState(true);
   const [filterTab, setFilterTab] = useState<GroupFilterTab>('all');
   const [sortBy, setSortBy] = useState<SortOption>('reclaimable');
   const [searchQuery, setSearchQuery] = useState('');
@@ -59,25 +73,32 @@ export default function App() {
   );
   const [showFoldersModal, setShowFoldersModal] = useState(false);
   const [showRecycleModal, setShowRecycleModal] = useState(false);
+  const [recycleScope, setRecycleScope] = useState<BatchRecycleScope>('all');
+  const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(new Set());
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showGroupsSidebar, setShowGroupsSidebar] = useState(true);
-  const [showDetailsSidebar, setShowDetailsSidebar] = useState(true);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [toast, setToast] = useState<ToastBannerState | null>(null);
+  const [scanPreviewItems, setScanPreviewItems] = useState<ImageMember[]>([]);
 
   const [scanState, setScanState] = useState<ScanProgressState>({
     phase: 'complete',
     label: 'Ready · 4,490 files checked',
+    currentFolder: 'C:\\Users\\Alex\\Pictures\\Trips',
     percent: 100,
+    elapsedSecs: 0,
     scannedCount: 4490,
+    foundBytes: 94_680_000,
     skippedCloud: 184,
     skippedReparse: 12,
   });
 
   const timersRef = useRef<number[]>([]);
+  const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
@@ -86,76 +107,116 @@ export default function App() {
     timersRef.current = [];
   };
 
+  const showToast = (title: string, detail: string) => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    setToast({ title, detail });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 4000);
+  };
+
+  const handleSelectMode = (mode: ScanMode) => {
+    setScanMode(mode);
+    setConfig((prev) => ({
+      ...prev,
+      detectExact: true,
+      detectSimilar: mode === 'similar' ? true : prev.detectSimilar,
+    }));
+  };
+
   const handleStartScan = () => {
     clearScanTimers();
     setActiveView('simulator');
 
-    const totalEnabledFiles = folders
-      .filter((f) => f.enabled)
-      .reduce((acc, f) => acc + f.estimatedImages, 0);
+    const enabledFolders = folders.filter((f) => f.enabled);
+    const totalEnabledFiles = enabledFolders.reduce((acc, f) => acc + f.estimatedImages, 0);
 
     if (totalEnabledFiles === 0) {
-      setScanState({
-        phase: 'complete',
-        label: 'Add a folder to scan',
-        percent: 0,
-        scannedCount: 0,
-        skippedCloud: 0,
-        skippedReparse: 0,
-      });
-      setShowFoldersModal(true);
+      setWizardStage('folders');
+      showToast('Select at least one folder', 'Enable a folder or drive before starting a scan.');
       return;
     }
 
+    const firstFolder = enabledFolders[0]?.path ?? 'C:\\Users\\Alex\\Pictures';
+    const secondFolder = enabledFolders[1]?.path ?? firstFolder;
+    const allPreviewMembers = INITIAL_GROUPS.flatMap((g) => g.members).slice(0, 9);
+
+    setShowFoldersModal(false);
+    setWizardStage('scanning');
+    setScanPreviewItems([]);
     setScanState({
       phase: 'walking',
       label: 'Walking directories & skipping reparse points...',
-      percent: 22,
-      scannedCount: Math.round(totalEnabledFiles * 0.35),
+      currentFolder: firstFolder,
+      percent: 18.5,
+      elapsedSecs: 1,
+      scannedCount: Math.round(totalEnabledFiles * 0.14),
+      foundBytes: 12_400_000,
       skippedCloud: config.skipCloudPlaceholders ? 184 : 0,
       skippedReparse: config.skipReparsePoints ? 12 : 0,
     });
 
     const t1 = window.setTimeout(() => {
+      setScanPreviewItems(allPreviewMembers.slice(0, 4));
       setScanState((prev) => ({
         ...prev,
         phase: 'hashing',
         label: 'Computing partial & full BLAKE3 hashes...',
-        percent: 58,
-        scannedCount: Math.round(totalEnabledFiles * 0.8),
+        currentFolder: secondFolder,
+        percent: 54.2,
+        elapsedSecs: 2,
+        scannedCount: Math.round(totalEnabledFiles * 0.56),
+        foundBytes: 48_900_000,
       }));
-    }, 450);
+    }, 650);
 
     const t2 = window.setTimeout(() => {
+      setScanPreviewItems(allPreviewMembers);
       setScanState((prev) => ({
         ...prev,
         phase: 'grouping',
         label: 'Clustering 64-bit perceptual dHash fingerprints...',
-        percent: 86,
+        currentFolder: secondFolder,
+        percent: 87.37,
+        elapsedSecs: 3,
         scannedCount: totalEnabledFiles,
+        foundBytes: 94_680_000,
       }));
-    }, 900);
+    }, 1300);
 
     const t3 = window.setTimeout(() => {
+      setHasCompletedScan(true);
+      setFilterTab(scanMode === 'similar' ? 'similar' : 'all');
       setScanState((prev) => ({
         ...prev,
         phase: 'complete',
         label: `Scan complete · ${totalEnabledFiles.toLocaleString()} images analyzed`,
         percent: 100,
+        elapsedSecs: 4,
         scannedCount: totalEnabledFiles,
+        foundBytes: 94_680_000,
       }));
-    }, 1350);
+      setWizardStage('results');
+    }, 1950);
 
     timersRef.current = [t1, t2, t3];
   };
 
   const handleCancelScan = () => {
     clearScanTimers();
-    setScanState((prev) => ({ ...prev, phase: 'cancelled', label: 'Scan cancelled safely' }));
+    setScanState((prev) => ({
+      ...prev,
+      phase: 'cancelled',
+      label: 'Scan cancelled safely',
+    }));
   };
 
   const handleToggleFolder = (id: string) => {
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, enabled: !f.enabled } : f)));
+  };
+
+  const handleToggleAllFolders = (enabled: boolean) => {
+    setFolders((prev) => prev.map((f) => ({ ...f, enabled })));
   };
 
   const handleRemoveFolder = (id: string) => {
@@ -179,35 +240,14 @@ export default function App() {
     const newFolder: ScanFolder = {
       id: `dropped-${Date.now()}`,
       label,
-      path: `C:\\Users\\Demo\\${label}`,
+      path: `C:\\Users\\Alex\\Pictures\\${label}`,
       enabled: true,
       estimatedImages: Math.max(12, items.length * 25),
       isCloudSynced: false,
     };
     setFolders((prev) => (prev.some((f) => f.label === newFolder.label) ? prev : [...prev, newFolder]));
-    setScanState((prev) => ({ ...prev, label: `Added ${label}` }));
-  };
-
-  const handleUpdateConfig = (patch: Partial<ScanConfig>) => {
-    setConfig((prev) => ({ ...prev, ...patch }));
-  };
-
-  const handleResetSimulator = () => {
-    clearScanTimers();
-    setFolders(INITIAL_FOLDERS);
-    setExtraIndex(0);
-    setGroups(INITIAL_GROUPS);
-    setRecycledLog([]);
-    setActiveGroupId(INITIAL_GROUPS[0]?.id ?? null);
-    setActiveMemberId(INITIAL_GROUPS[0]?.members[1]?.id ?? null);
-    setScanState({
-      phase: 'complete',
-      label: 'Sample library restored · Ready',
-      percent: 100,
-      scannedCount: 4490,
-      skippedCloud: 184,
-      skippedReparse: 12,
-    });
+    if (wizardStage === 'welcome') setWizardStage('folders');
+    showToast('Folder added', `${newFolder.path} queued for scanning.`);
   };
 
   const handleToggleMemberSelection = (groupId: string, memberId: string) => {
@@ -225,35 +265,64 @@ export default function App() {
     );
   };
 
+  const handleKeepOnlyMember = (groupId: string, keepId: string) => {
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id !== groupId
+          ? g
+          : {
+              ...g,
+              members: g.members.map((m) => ({
+                ...m,
+                selectedForRemoval: m.id !== keepId,
+              })),
+            }
+      )
+    );
+  };
+
   const handleApplyAutoSelect = (rule: AutoSelectRule) => {
     setGroups((prev) => applyAutoSelectRule(prev, rule, config.dedupeHardLinks));
   };
 
-  const handleConfirmRecycle = (excludeUnc: boolean) => {
-    const movedRecords: RecycledRecord[] = [];
-    const nowLabel = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
+  const handleToggleBatchGroup = (groupId: string) => {
+    setBatchSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
     });
+  };
 
-    const nextGroups = groups
-      .map((group) => {
-        const remainingMembers = group.members.filter((m) => {
-          if (!m.selectedForRemoval) return true;
-          if (excludeUnc && m.recycleSupport !== 'supported') return true;
-          movedRecords.push({
-            id: `${group.id}-${m.id}-${Date.now()}`,
-            groupId: group.id,
-            member: { ...m, selectedForRemoval: false },
-            recycledAt: nowLabel,
-          });
-          return false;
-        });
-        return { ...group, members: remainingMembers };
-      })
-      .filter((g) => g.members.length > 1);
+  const handleToggleAllVisibleBatch = (selectAll: boolean) => {
+    setBatchSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const g of visibleGroups) {
+        if (selectAll) next.add(g.id);
+        else next.delete(g.id);
+      }
+      return next;
+    });
+  };
 
+  const openScopedRecycleModal = (scope: BatchRecycleScope) => {
+    setRecycleScope(scope);
+    setShowRecycleModal(true);
+  };
+
+  const handleConfirmRecycle = (excludeUnc: boolean) => {
+    const { nextGroups, movedRecords } = recycleScopedGroups(
+      groups,
+      recycleScope,
+      batchSelectedIds,
+      excludeUnc
+    );
+    const totalMovedBytes = movedRecords.reduce((acc, r) => acc + r.member.sizeBytes, 0);
     setGroups(nextGroups);
+    setBatchSelectedIds((prev) => {
+      const validIds = new Set(nextGroups.map((g) => g.id));
+      return new Set([...prev].filter((id) => validIds.has(id)));
+    });
     setRecycledLog((prev) => [...movedRecords, ...prev]);
     setShowRecycleModal(false);
 
@@ -264,82 +333,40 @@ export default function App() {
       setActiveGroupId(null);
       setActiveMemberId(null);
     }
+
+    if (movedRecords.length > 0) {
+      showToast(
+        `Moved ${movedRecords.length} file${movedRecords.length === 1 ? '' : 's'} to Recycle Bin`,
+        `Reclaimed ${formatBytes(totalMovedBytes)} · Restorable from Windows Recycle Bin.`
+      );
+    }
   };
 
   const handleUndoRecycled = () => {
     setGroups(INITIAL_GROUPS);
     setRecycledLog([]);
+    setBatchSelectedIds(new Set());
     setActiveGroupId(INITIAL_GROUPS[0]?.id ?? null);
     setActiveMemberId(INITIAL_GROUPS[0]?.members[1]?.id ?? null);
+    showToast('Sample files restored', 'All recycled demo files returned to their groups.');
   };
 
-  const visibleGroups = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  const warningGroupCount = useMemo(() => countWarningGroups(groups), [groups]);
 
-    return groups
-      .filter((g) => {
-        if (g.kind === 'exact' && !config.detectExact) return false;
-        if (g.kind === 'similar') {
-          if (!config.detectSimilar) return false;
-          if (g.similarityPct < config.similarityThreshold) return false;
-        }
-
-        if (filterTab === 'exact' && g.kind !== 'exact') return false;
-        if (filterTab === 'similar' && g.kind !== 'similar') return false;
-        if (filterTab === 'warnings') {
-          const hasWarn =
-            hasAllMembersSelected(g) ||
-            g.members.some((m) => m.recycleSupport !== 'supported');
-          if (!hasWarn) return false;
-        }
-
-        if (q) {
-          const matchesQuery =
-            g.title.toLowerCase().includes(q) ||
-            g.members.some((m) => m.fullPath.toLowerCase().includes(q));
-          if (!matchesQuery) return false;
-        }
-
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'reclaimable') {
-          return getGroupReclaimableBytes(b) - getGroupReclaimableBytes(a);
-        }
-        if (sortBy === 'similarity') {
-          return b.similarityPct - a.similarityPct;
-        }
-        return b.members.length - a.members.length;
-      });
-  }, [groups, config, filterTab, searchQuery, sortBy]);
+  const visibleGroups = useMemo(
+    () => filterAndSortGroups(groups, config, filterTab, searchQuery, sortBy),
+    [groups, config, filterTab, searchQuery, sortBy]
+  );
 
   const activeGroup = useMemo(
     () => visibleGroups.find((g) => g.id === activeGroupId) ?? visibleGroups[0] ?? null,
     [visibleGroups, activeGroupId]
   );
 
-  const summary = useMemo(() => {
-    let exactGroups = 0;
-    let similarGroups = 0;
-    let selectedFiles = 0;
-    let reclaimableBytes = 0;
-
-    for (const g of visibleGroups) {
-      if (g.kind === 'exact') exactGroups += 1;
-      else similarGroups += 1;
-
-      for (const m of g.members) {
-        if (m.selectedForRemoval) {
-          selectedFiles += 1;
-          if (!m.isHardLinkSibling) {
-            reclaimableBytes += m.sizeBytes;
-          }
-        }
-      }
-    }
-
-    return { exactGroups, similarGroups, selectedFiles, reclaimableBytes };
-  }, [visibleGroups]);
+  const summary = useMemo(
+    () => computeBatchSectionStats(groups, config, batchSelectedIds),
+    [groups, config, batchSelectedIds]
+  );
 
   const isScanning =
     scanState.phase === 'walking' ||
@@ -357,7 +384,7 @@ export default function App() {
         setIsDragOver(false);
       }}
       onDrop={handleDropImport}
-      className="relative min-h-screen h-screen bg-[#F4F5F7] text-[#0B0F19] flex flex-col overflow-hidden"
+      className="relative min-h-screen h-screen bg-[#EDF3FF] text-[#0F172A] flex flex-col overflow-hidden"
     >
       <TopBar
         activeView={activeView}
@@ -370,7 +397,7 @@ export default function App() {
       {activeView === 'slint' ? (
         <CodeInspectorView
           title="Slint Production UI"
-          subtitle="Production Slint 1.9 components"
+          subtitle="Production Slint 1.9 wizard & modular components"
           files={SLINT_SOURCE_FILES}
         />
       ) : activeView === 'rust' ? (
@@ -380,94 +407,111 @@ export default function App() {
           files={RUST_SOURCE_FILES}
         />
       ) : (
-        <main className="flex-1 min-h-0 flex flex-col">
-          <StudioRibbon
-            reclaimableBytes={summary.reclaimableBytes}
-            exactGroups={summary.exactGroups}
-            similarGroups={summary.similarGroups}
-            selectedFiles={summary.selectedFiles}
-            statusLabel={scanState.label}
-            folderCount={folders.length}
-            recycledCount={recycledLog.length}
-            onApplyAutoSelect={handleApplyAutoSelect}
-            onOpenFolders={() => setShowFoldersModal(true)}
-            onOpenSettings={() => setShowSettingsModal(true)}
-            onResetSimulator={handleResetSimulator}
-            onUndoRecycled={handleUndoRecycled}
-            onRequestRecycle={() => setShowRecycleModal(true)}
-          />
-
-          {isScanning && (
-            <div className="h-[2px] bg-[#E6E8EE] w-full overflow-hidden">
-              <div
-                className="h-full bg-[#2563EB] transition-all duration-300"
-                style={{ width: `${scanState.percent}%` }}
+        <main className="flex-1 min-h-0 flex overflow-hidden">
+          {wizardStage === 'welcome' || wizardStage === 'folders' ? (
+            <div className="flex-1 min-h-0 flex">
+              <WizardSidebar
+                scanMode={scanMode}
+                hasResults={hasCompletedScan && groups.length > 0}
+                onSelectMode={handleSelectMode}
+                onOpenFoldersStage={() => setWizardStage('folders')}
+                onOpenSettings={() => setShowSettingsModal(true)}
+                onViewResults={() => setWizardStage('results')}
               />
+              {wizardStage === 'welcome' ? (
+                <WelcomeStage
+                  scanMode={scanMode}
+                  onGetStarted={() => setWizardStage('folders')}
+                />
+              ) : (
+                <FolderSelectStage
+                  scanMode={scanMode}
+                  folders={folders}
+                  extraPresetsAvailable={extraIndex < EXTRA_FOLDER_PRESETS.length}
+                  onToggleFolder={handleToggleFolder}
+                  onToggleAll={handleToggleAllFolders}
+                  onRemoveFolder={handleRemoveFolder}
+                  onAddFolder={handleAddPresetFolder}
+                  onOpenSettings={() => setShowSettingsModal(true)}
+                  onBack={() => setWizardStage('welcome')}
+                  onStartScan={handleStartScan}
+                />
+              )}
             </div>
-          )}
-
-          {/* 3-Column Studio Workspace with Toggleable Sidebars */}
-          <div className="flex-1 min-h-0 p-3 flex gap-3 overflow-hidden">
-            {showGroupsSidebar && (
-              <GroupListPane
-                groups={visibleGroups}
-                activeGroupId={activeGroup?.id ?? null}
-                filterTab={filterTab}
-                sortBy={sortBy}
-                searchQuery={searchQuery}
-                onFilterTabChange={setFilterTab}
-                onSortChange={setSortBy}
-                onSearchChange={setSearchQuery}
-                onSelectGroup={(groupId) => {
-                  setActiveGroupId(groupId);
-                  const grp = visibleGroups.find((g) => g.id === groupId);
-                  if (grp) {
-                    const fallbackCand =
-                      grp.members.find((m) => m.selectedForRemoval) ??
-                      grp.members[1] ??
-                      grp.members[0];
-                    setActiveMemberId(fallbackCand?.id ?? null);
-                  }
-                }}
-              />
-            )}
-
-            <StudioStagePane
-              group={activeGroup}
-              focusedMemberId={activeMemberId}
-              showGroupsSidebar={showGroupsSidebar}
-              showDetailsSidebar={showDetailsSidebar}
-              onToggleGroupsSidebar={() => setShowGroupsSidebar((v) => !v)}
-              onToggleDetailsSidebar={() => setShowDetailsSidebar((v) => !v)}
-              onSelectCandidate={(memberId) => setActiveMemberId(memberId)}
-              onToggleMemberSelection={handleToggleMemberSelection}
+          ) : wizardStage === 'scanning' ? (
+            <ScanningStage
+              scanState={scanState}
+              previewItems={scanPreviewItems}
+              onCancelScan={handleCancelScan}
+              onBack={() => setWizardStage('folders')}
             />
-
-            {showDetailsSidebar && (
-              <ComparisonInspector
-                group={activeGroup}
-                focusedMemberId={activeMemberId}
-                selectedCount={summary.selectedFiles}
-                reclaimableBytes={summary.reclaimableBytes}
-                onSelectCandidate={(memberId) => setActiveMemberId(memberId)}
-                onRequestRecycle={() => setShowRecycleModal(true)}
-              />
-            )}
-          </div>
+          ) : (
+            <ResultsStage
+              groups={visibleGroups}
+              totalUnfilteredGroups={summary.exactGroups + summary.similarGroups}
+              activeGroup={activeGroup}
+              activeMemberId={activeMemberId}
+              warningGroupCount={warningGroupCount}
+              similarityThreshold={config.similarityThreshold}
+              filterTab={filterTab}
+              sortBy={sortBy}
+              searchQuery={searchQuery}
+              batchSelectedIds={batchSelectedIds}
+              summary={summary}
+              viewMode={resultsViewMode}
+              onViewModeChange={setResultsViewMode}
+              onFilterTabChange={setFilterTab}
+              onSortChange={setSortBy}
+              onSearchChange={setSearchQuery}
+              onClearFilters={() => {
+                setFilterTab('all');
+                setSearchQuery('');
+              }}
+              onApplyAutoSelect={handleApplyAutoSelect}
+              onSelectGroup={(groupId) => {
+                setActiveGroupId(groupId);
+                const grp = visibleGroups.find((g) => g.id === groupId);
+                if (grp) {
+                  const fallbackCand =
+                    grp.members.find((m) => m.selectedForRemoval) ??
+                    grp.members[1] ??
+                    grp.members[0];
+                  setActiveMemberId(fallbackCand?.id ?? null);
+                }
+              }}
+              onToggleBatchGroup={handleToggleBatchGroup}
+              onToggleAllVisibleBatch={handleToggleAllVisibleBatch}
+              onSelectCandidate={setActiveMemberId}
+              onToggleMemberSelection={handleToggleMemberSelection}
+              onKeepOnlyMember={handleKeepOnlyMember}
+              onRequestBatchDelete={openScopedRecycleModal}
+              onOpenSettings={() => setShowSettingsModal(true)}
+              onBack={() => setWizardStage('folders')}
+            />
+          )}
         </main>
       )}
 
-      <RecycleModal
-        isOpen={showRecycleModal}
-        groups={visibleGroups}
-        onClose={() => setShowRecycleModal(false)}
-        onConfirmRecycle={handleConfirmRecycle}
+      <ToastBanner
+        toast={toast}
+        recycledCount={recycledLog.length}
+        showRestorePill={wizardStage === 'results'}
+        onRestore={handleUndoRecycled}
+        onDismiss={() => setToast(null)}
       />
 
-      <SettingsModal
-        isOpen={showSettingsModal}
+      <StudioModals
+        showRecycleModal={showRecycleModal}
+        recycleScope={recycleScope}
+        checkedGroupCount={batchSelectedIds.size}
+        scopedGroups={groups.filter((g) =>
+          groupMatchesBatchScope(g, recycleScope, batchSelectedIds)
+        )}
+        onCloseRecycle={() => setShowRecycleModal(false)}
+        onConfirmRecycle={handleConfirmRecycle}
+        showSettingsModal={showSettingsModal}
         config={config}
-        onUpdateConfig={handleUpdateConfig}
+        onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
         onResetDefaults={() =>
           setConfig({
             detectExact: true,
@@ -479,11 +523,8 @@ export default function App() {
             excludeSystemPaths: true,
           })
         }
-        onClose={() => setShowSettingsModal(false)}
-      />
-
-      <FoldersModal
-        isOpen={showFoldersModal}
+        onCloseSettings={() => setShowSettingsModal(false)}
+        showFoldersModal={showFoldersModal}
         folders={folders}
         extraPresetsAvailable={extraIndex < EXTRA_FOLDER_PRESETS.length}
         isScanning={isScanning}
@@ -491,19 +532,9 @@ export default function App() {
         onRemoveFolder={handleRemoveFolder}
         onAddPresetFolder={handleAddPresetFolder}
         onStartScan={handleStartScan}
-        onClose={() => setShowFoldersModal(false)}
+        onCloseFolders={() => setShowFoldersModal(false)}
+        isDragOver={isDragOver}
       />
-
-      {isDragOver && (
-        <div className="fixed inset-0 z-50 bg-[#F4F5F7]/85 backdrop-blur-[2px] flex items-center justify-center pointer-events-none">
-          <div className="px-10 py-8 rounded-[14px] bg-white border-2 border-dashed border-[#2563EB] shadow-xl text-center">
-            <p className="text-base font-bold text-[#2563EB]">Drop to Add Folders</p>
-            <p className="text-xs text-[#475467] mt-1">
-              Folders or image files will be added to your scan list
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

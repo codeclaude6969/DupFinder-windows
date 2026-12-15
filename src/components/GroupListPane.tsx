@@ -21,6 +21,7 @@ import { SafeImage, SegmentedTabs } from './common';
 interface GroupListPaneProps {
   groups: DuplicateGroup[];
   activeGroupId: string | null;
+  batchSelectedIds: Set<string>;
   filterTab: GroupFilterTab;
   sortBy: SortOption;
   searchQuery: string;
@@ -28,6 +29,10 @@ interface GroupListPaneProps {
   onSortChange: (sort: SortOption) => void;
   onSearchChange: (q: string) => void;
   onSelectGroup: (groupId: string) => void;
+  onToggleBatchGroup: (groupId: string) => void;
+  onToggleAllVisibleBatch: (selectAll: boolean) => void;
+  onClearBatchGroups: () => void;
+  onDeleteBatchGroups: () => void;
 }
 
 const FILTER_TABS: { id: GroupFilterTab; label: string }[] = [
@@ -40,6 +45,7 @@ const FILTER_TABS: { id: GroupFilterTab; label: string }[] = [
 export function GroupListPane({
   groups,
   activeGroupId,
+  batchSelectedIds,
   filterTab,
   sortBy,
   searchQuery,
@@ -47,7 +53,14 @@ export function GroupListPane({
   onSortChange,
   onSearchChange,
   onSelectGroup,
+  onToggleBatchGroup,
+  onToggleAllVisibleBatch,
+  onClearBatchGroups,
+  onDeleteBatchGroups,
 }: GroupListPaneProps) {
+  const checkedCount = batchSelectedIds.size;
+  const allVisibleChecked = groups.length > 0 && groups.every((g) => batchSelectedIds.has(g.id));
+
   return (
     <aside className={`w-[304px] xl:w-[324px] shrink-0 flex flex-col overflow-hidden ${SURFACE_CARD}`}>
       <div className="p-4 border-b border-[#E6E8EE] flex flex-col gap-3 bg-white">
@@ -112,6 +125,46 @@ export function GroupListPane({
             </button>
           )}
         </div>
+        {groups.length > 0 && (
+          <div
+            className={`h-8 px-2.5 rounded-[8px] border flex items-center justify-between gap-2 ${
+              checkedCount > 0
+                ? 'bg-[#FEF2F2] border-[#FECACA]'
+                : 'bg-[#F8F9FB] border-[#E6E8EE]'
+            }`}
+          >
+            <label className="flex items-center gap-2 min-w-0 cursor-pointer text-[11px] font-semibold">
+              <input
+                type="checkbox"
+                checked={allVisibleChecked}
+                onChange={(e) => onToggleAllVisibleBatch(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#DC2626] rounded cursor-pointer"
+              />
+              <span className={checkedCount > 0 ? 'text-[#DC2626]' : 'text-[#475467]'}>
+                {checkedCount > 0 ? `${checkedCount} selected` : `Select all (${groups.length})`}
+              </span>
+            </label>
+
+            {checkedCount > 0 && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onClearBatchGroups}
+                  className="px-2 py-0.5 text-[11px] font-medium text-[#475467] hover:text-[#0B0F19] rounded cursor-pointer"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={onDeleteBatchGroups}
+                  className="px-2 py-0.5 text-[11px] font-semibold bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded cursor-pointer"
+                >
+                  Delete ({checkedCount})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Edge-to-edge Left Group Queue with Visual Thumbnails */}
@@ -129,6 +182,7 @@ export function GroupListPane({
         ) : (
           groups.map((group) => {
             const isSelected = group.id === activeGroupId;
+            const isBatchChecked = batchSelectedIds.has(group.id);
             const reclaimBytes = getGroupReclaimableBytes(group);
             const coverMember = group.members[0];
             const hasWarning =
@@ -138,14 +192,14 @@ export function GroupListPane({
               );
 
             return (
-              <button
+              <div
                 key={group.id}
-                type="button"
-                onClick={() => onSelectGroup(group.id)}
-                className={`relative w-full text-left px-4 py-3 flex items-center gap-3 transition-colors cursor-pointer ${
+                className={`relative w-full px-3 py-3 flex items-center gap-2.5 transition-colors ${
                   isSelected
                     ? 'bg-[#EFF6FF]'
-                    : 'bg-white hover:bg-[#F8F9FB]'
+                    : isBatchChecked
+                      ? 'bg-[#FEF2F2]'
+                      : 'bg-white hover:bg-[#F8F9FB]'
                 }`}
               >
                 {isSelected && (
@@ -155,7 +209,20 @@ export function GroupListPane({
                   />
                 )}
 
-                <div className="w-11 h-11 rounded-[8px] bg-[#F8F9FB] overflow-hidden shrink-0">
+                <input
+                  type="checkbox"
+                  aria-label={`Batch select group ${group.title}`}
+                  checked={isBatchChecked}
+                  onChange={() => onToggleBatchGroup(group.id)}
+                  className="h-4 w-4 accent-[#DC2626] rounded cursor-pointer shrink-0"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => onSelectGroup(group.id)}
+                  className="min-w-0 flex-1 flex items-center gap-3 text-left cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-[8px] bg-[#F8F9FB] overflow-hidden shrink-0">
                   {coverMember ? (
                     <SafeImage
                       src={coverMember.imageUrl}
@@ -203,7 +270,8 @@ export function GroupListPane({
                     )}
                   </div>
                 </div>
-              </button>
+                </button>
+              </div>
             );
           })
         )}

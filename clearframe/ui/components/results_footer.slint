@@ -1,0 +1,179 @@
+import { Theme } from "../theme.slint";
+import { ChevronDownIcon } from "./icons.slint";
+
+component ScopeOptionRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 30px;
+    border-radius: 6px;
+    background: root.active ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : transparent);
+
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-small;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? Theme.accent : Theme.text;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ResultsFooterBar inherits HorizontalLayout {
+    in property <int> selected-file-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
+    in property <bool> is-scanning: false;
+    in-out property <int> remove-scope-code: 0;
+    in-out property <bool> scope-menu-open: false;
+    callback request-batch-recycle(int);
+
+    height: Theme.btn-h-lg;
+    vertical-stretch: 0;
+    alignment: end;
+    spacing: 12px;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 1px;
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 4px;
+            Text {
+                text: "Selected:";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                color: Theme.text;
+            }
+            Text {
+                text: root.selected-file-count;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                font-weight: 600;
+                color: Theme.accent;
+            }
+            Text {
+                text: "( " + root.reclaimable-label + " )";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                font-weight: 600;
+                color: Theme.accent;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: end;
+            spacing: 4px;
+
+            Text {
+                text: root.remove-scope-code == 1
+                    ? "Duplicates Only -> Trash"
+                    : (root.remove-scope-code == 2
+                        ? "Similar Only -> Trash"
+                        : (root.remove-scope-code == 3
+                            ? "Checked Groups -> Trash"
+                            : (root.remove-scope-code == 4 ? "Current Group -> Trash" : "Remove to Trash")));
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 3px;
+                background: Theme.accent;
+                ChevronDownIcon {
+                    x: 3px;
+                    y: 3px;
+                    icon-color: #FFFFFF;
+                }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.scope-menu-open = !root.scope-menu-open; }
+            }
+        }
+    }
+
+    Rectangle {
+        width: 126px;
+        height: Theme.btn-h-lg;
+        border-radius: Theme.radius-btn;
+        background: root.selected-file-count == 0
+            ? Theme.accent-disabled
+            : (rem-touch.pressed ? Theme.accent-pressed : (rem-touch.has-hover ? Theme.accent-hover : Theme.accent));
+
+        Text {
+            text: "Remove";
+            font-family: Theme.font-ui;
+            font-size: 14px;
+            font-weight: 600;
+            color: Theme.on-accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        rem-touch := TouchArea {
+            enabled: root.selected-file-count > 0 && !root.is-scanning;
+            mouse-cursor: (root.selected-file-count > 0 && !root.is-scanning) ? pointer : default;
+            clicked => { root.request-batch-recycle(root.remove-scope-code); }
+        }
+    }
+}
+
+export component RemoveScopePopover inherits Rectangle {
+    in-out property <int> remove-scope-code: 0;
+    in-out property <bool> scope-menu-open: false;
+
+    width: 194px;
+    height: 170px;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.hairline;
+    background: Theme.glass-modal;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: Theme.shadow-card;
+
+    VerticalLayout {
+        padding: 5px;
+        spacing: 2px;
+
+        ScopeOptionRow {
+            label: "All Selected -> Trash";
+            active: root.remove-scope-code == 0;
+            clicked => { root.remove-scope-code = 0; root.scope-menu-open = false; }
+        }
+        ScopeOptionRow {
+            label: "Duplicates Only -> Trash";
+            active: root.remove-scope-code == 1;
+            clicked => { root.remove-scope-code = 1; root.scope-menu-open = false; }
+        }
+        ScopeOptionRow {
+            label: "Similar Only -> Trash";
+            active: root.remove-scope-code == 2;
+            clicked => { root.remove-scope-code = 2; root.scope-menu-open = false; }
+        }
+        ScopeOptionRow {
+            label: "Checked Groups -> Trash";
+            active: root.remove-scope-code == 3;
+            clicked => { root.remove-scope-code = 3; root.scope-menu-open = false; }
+        }
+        ScopeOptionRow {
+            label: "Current Group -> Trash";
+            active: root.remove-scope-code == 4;
+            clicked => { root.remove-scope-code = 4; root.scope-menu-open = false; }
+        }
+    }
+}

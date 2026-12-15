@@ -2,8 +2,8 @@
 
 - **Alpha Phase 1 (`v0.1.0`) — Core Architecture, Light Theme UI & Safety Guards**: Complete
   - Modular Rust domain, Windows-safe filesystem walker, BLAKE3 exact pipeline, 64-bit dHash perceptual similarity pipeline, Recycle Bin safety validation, Slint light component library, and interactive React UI simulator.
-- **Alpha Phase 2 (`v0.2.0` -> `v0.3.5`) — Offline Hybrid AI, Light Glass UI & Crash Hardening**: Complete
-  - 5-signal Hybrid AI similarity scoring (`pHash`, `H/V dHash`, Sobel HOG, 4x4 Luma, Opponent Chroma/Palette), persistent signature disk cache, parallel `jwalk` traversal, light white-first glass UI (`clearframe/ui/theme.slint`) with Large View zoom/pan and Split/Overlay wipe.
-  - Stack-overflow, OOM, and decode-panic hardening (`v0.3.5`), filtered active-group selection sync, 48–61MP camera decode budget, UI-safe live regrouping, authoritative versioning, Recycle Bin toast (`toast.slint`), contextual Empty States, Keep vs Remove diff cues, conditional Warnings filter chip, scan file count + ETA progress, and automatic Windows GitHub Release publishing (`push` + `workflow_dispatch`).
+- **Alpha Phase 2 (`v0.2.0` -> `v0.3.8`) — Offline Hybrid AI, 4-Stage Guided UI & Batch Workflows**: Complete
+  - 5-signal Hybrid AI similarity scoring (`pHash`, `H/V dHash`, Sobel HOG, 4x4 Luma, Opponent Chroma/Palette), persistent signature disk cache, parallel `jwalk` traversal, and LIFO-prioritized image preview decoding.
+  - Complete 4-stage light-blue wizard UI (`v0.3.8`): Mode Landing (`Duplicates` / `Similar Photos`), Drive & Folder Selector with `Select All`, Live Circular Progress Gauge with elapsed timer & found-bytes telemetry, and Results Stage featuring `Size | Quantity` sidebar, `Auto select ▾`, Grid View & Details List View, per-section Batch Delete (`All`, `Duplicates`, `Similar`, `Selected`), Split/Overlay Large Compare viewer, and auto Windows GitHub Releases.
 - **Next Milestone — Beta (`v0.4.0`)**: Ready to proceed
   - Installer packaging (MSIX / Inno Setup), automated perceptual regression test suite on real photo sets, and telemetry-free crash/diagnostic log export.

@@ -1,7 +1,27 @@
 use crate::domain::{CleanupOutcome, DuplicateGroup, GroupMember, RecycleSupport};
 use crate::fs_walker::read_file_identity;
+use std::collections::HashSet;
 use std::fs;
 use std::time::UNIX_EPOCH;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecycleScope<'a> {
+    All,
+    ExactOnly,
+    SimilarOnly,
+    Group(u64),
+    GroupSet(&'a HashSet<u64>),
+}
+
+fn scope_matches_group(scope: RecycleScope<'_>, group: &DuplicateGroup) -> bool {
+    match scope {
+        RecycleScope::All => true,
+        RecycleScope::ExactOnly => group.kind == crate::domain::MatchKind::Exact,
+        RecycleScope::SimilarOnly => group.kind == crate::domain::MatchKind::Similar,
+        RecycleScope::Group(gid) => group.group_id == gid,
+        RecycleScope::GroupSet(set) => set.contains(&group.group_id),
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct PreFlightReport {
@@ -19,13 +39,18 @@ pub fn audit_group_cleanup(
     groups: &[DuplicateGroup],
     target_group_id: Option<u64>,
 ) -> PreFlightReport {
+    let scope = target_group_id.map_or(RecycleScope::All, RecycleScope::Group);
+    audit_scope_cleanup(groups, scope)
+}
+
+pub fn audit_scope_cleanup(groups: &[DuplicateGroup], scope: RecycleScope<'_>) -> PreFlightReport {
     let mut total_selected = 0usize;
     let mut total_bytes = 0u64;
     let mut groups_leaving_zero_copies = Vec::new();
     let mut non_recyclable_paths = Vec::new();
 
     for group in groups {
-        if target_group_id.is_some_and(|gid| group.group_id != gid) {
+        if !scope_matches_group(scope, group) {
             continue;
         }
         let selected_count = group
@@ -66,7 +91,17 @@ pub fn execute_safe_recycle_filtered(
     allow_last_copy_override: bool,
     skip_non_recyclable: bool,
 ) -> CleanupOutcome {
-    let report = audit_group_cleanup(groups, target_group_id);
+    let scope = target_group_id.map_or(RecycleScope::All, RecycleScope::Group);
+    execute_safe_recycle_scope(groups, scope, allow_last_copy_override, skip_non_recyclable)
+}
+
+pub fn execute_safe_recycle_scope(
+    groups: &mut Vec<DuplicateGroup>,
+    scope: RecycleScope<'_>,
+    allow_last_copy_override: bool,
+    skip_non_recyclable: bool,
+) -> CleanupOutcome {
+    let report = audit_scope_cleanup(groups, scope);
     let mut outcome = CleanupOutcome::default();
 
     if !report.groups_leaving_zero_copies.is_empty() && !allow_last_copy_override {
@@ -78,7 +113,7 @@ pub fn execute_safe_recycle_filtered(
     }
 
     for group in groups.iter_mut() {
-        if target_group_id.is_some_and(|gid| group.group_id != gid) {
+        if !scope_matches_group(scope, group) {
             continue;
         }
         let mut retained = Vec::with_capacity(group.members.len());
@@ -293,5 +328,44 @@ mod tests {
         assert_eq!(outcome.moved_to_recycle_bin, 0);
         assert_eq!(outcome.blocked_permanent_delete.len(), 1);
         assert_eq!(groups[0].members.len(), 2);
+    }
+
+    #[test]
+    fn audit_scope_separates_exact_similar_and_group_set() {
+        let groups = vec![
+            DuplicateGroup {
+                group_id: 1,
+                kind: MatchKind::Exact,
+                similarity_pct: 100,
+                reclaimable_bytes: 500,
+                members: vec![
+                    sample_member(1, 500, false, false),
+                    sample_member(2, 500, true, false),
+                ],
+            },
+            DuplicateGroup {
+                group_id: 2,
+                kind: MatchKind::Similar,
+                similarity_pct: 91,
+                reclaimable_bytes: 900,
+                members: vec![
+                    sample_member(3, 900, false, false),
+                    sample_member(4, 900, true, false),
+                ],
+            },
+        ];
+
+        let exact_rep = audit_scope_cleanup(&groups, RecycleScope::ExactOnly);
+        assert_eq!(exact_rep.total_selected, 1);
+        assert_eq!(exact_rep.total_bytes, 500);
+
+        let sim_rep = audit_scope_cleanup(&groups, RecycleScope::SimilarOnly);
+        assert_eq!(sim_rep.total_selected, 1);
+        assert_eq!(sim_rep.total_bytes, 900);
+
+        let set: HashSet<u64> = [2].into_iter().collect();
+        let set_rep = audit_scope_cleanup(&groups, RecycleScope::GroupSet(&set));
+        assert_eq!(set_rep.total_selected, 1);
+        assert_eq!(set_rep.total_bytes, 900);
     }
 }

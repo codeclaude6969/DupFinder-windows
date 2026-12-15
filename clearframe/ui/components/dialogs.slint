@@ -5,6 +5,7 @@ import { AlertBanner, AlertTone, GlassModalSurface, HairlineDivider, SectionHead
 
 export component RecycleConfirmDialog inherits Rectangle {
     in property <bool> visible-dialog: false;
+    in property <string> scope-label: "All duplicate & similar groups";
     in property <int> selected-count: 0;
     in property <string> reclaimable-label: "0.0 MB";
     in property <bool> has-last-copy-warning: false;
@@ -40,6 +41,15 @@ export component RecycleConfirmDialog inherits Rectangle {
                         font-family: Theme.font-title;
                         font-size: Theme.fs-title;
                         font-weight: 600;
+                    }
+
+                    if root.scope-label != "" : Text {
+                        text: "Scope: " + root.scope-label;
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-small;
+                        font-weight: 600;
+                        color: Theme.accent;
+                        overflow: elide;
                     }
 
                     Text {

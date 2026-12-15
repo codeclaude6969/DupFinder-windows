@@ -1,0 +1,283 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
+import { AppCheckBox } from "./checkbox.slint";
+import { FolderItem } from "./folder_panel.slint";
+import { CloseIcon, PlusCircleIcon, SettingsIcon, SolidFolderIcon } from "./icons.slint";
+
+export component FolderSelectStage inherits Rectangle {
+    in property <int> scan-mode: 0;
+    in property <[FolderItem]> folders: [];
+    in property <bool> all-selected: false;
+    in property <bool> any-selected: false;
+
+    callback toggle-all(bool);
+    callback toggle-folder(int);
+    callback remove-folder(int);
+    callback add-folder();
+    callback open-settings();
+    callback go-back();
+    callback start-scan();
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: Theme.surface-card;
+
+    VerticalLayout {
+        padding-left: 44px;
+        padding-right: 44px;
+        padding-top: 18px;
+        padding-bottom: 24px;
+        spacing: 16px;
+        alignment: center;
+
+        Text {
+            text: root.scan-mode == 1
+                ? "Select folders to scan for similar photos"
+                : "Select folders to scan for duplicates";
+            font-family: Theme.font-title;
+            font-size: 20px;
+            font-weight: 700;
+            color: Theme.text-strong;
+            horizontal-alignment: center;
+        }
+
+        // Main Drive & Folder Card Container
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 280px;
+            max-height: 440px;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.hairline;
+            background: Theme.surface-card;
+            clip: true;
+
+            VerticalLayout {
+                // Soft sky-tinted header row with Select All
+                Rectangle {
+                    height: 42px;
+                    vertical-stretch: 0;
+                    background: Theme.accent-tint;
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+
+                        AppCheckBox {
+                            label: "Select All";
+                            checked: root.all-selected;
+                            toggled(val) => { root.toggle-all(val); }
+                        }
+                    }
+
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: Theme.hairline;
+                    }
+                }
+
+                // Scrollable drives & folders list
+                ListView {
+                    vertical-stretch: 1;
+                    for folder in root.folders : Rectangle {
+                        height: 40px;
+                        background: row-touch.has-hover ? Theme.row-hover : transparent;
+
+                        row-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-folder(folder.id); }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 10px;
+                            spacing: 8px;
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                AppCheckBox {
+                                    accessible-text: "Include " + folder.path;
+                                    checked: folder.enabled;
+                                    toggled => { root.toggle-folder(folder.id); }
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                SolidFolderIcon {}
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: folder.path;
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-ui;
+                                font-weight: 500;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            if folder.is_cloud : Text {
+                                horizontal-stretch: 0;
+                                text: "Cloud";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-label;
+                                font-weight: 600;
+                                color: Theme.accent;
+                                vertical-alignment: center;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                rm-btn := AppIconButton {
+                                    accessible-text: "Remove " + folder.path;
+                                    subtle: true;
+                                    clicked => { root.remove-folder(folder.id); }
+
+                                    CloseIcon {
+                                        width: 11px;
+                                        height: 11px;
+                                        icon-color: rm-btn.hovered ? Theme.danger : Theme.text-muted;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    vertical-stretch: 0;
+                    background: Theme.hairline;
+                }
+
+                // Bottom "+ Select Folder" action strip
+                Rectangle {
+                    height: 44px;
+                    vertical-stretch: 0;
+                    background: add-touch.has-hover ? Theme.row-hover : Theme.surface-card;
+
+                    add-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.add-folder(); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        spacing: 8px;
+                        alignment: start;
+
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            PlusCircleIcon {}
+                        }
+
+                        Text {
+                            text: "Select Folder";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-ui;
+                            font-weight: 600;
+                            color: Theme.accent;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: "· or drag & drop folders anywhere";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Settings trigger bar right below folder card
+        Rectangle {
+            height: 42px;
+            vertical-stretch: 0;
+            border-radius: Theme.radius-btn;
+            background: set-touch.has-hover ? Theme.accent-soft : Theme.accent-tint;
+
+            set-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-settings(); }
+            }
+
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                alignment: space-between;
+
+                Text {
+                    text: "Settings";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    SettingsIcon {
+                        icon-color: Theme.text-muted;
+                    }
+                }
+            }
+        }
+
+        // Centered Back & Scan CTAs
+        HorizontalLayout {
+            alignment: center;
+            spacing: 14px;
+            padding-top: 4px;
+
+            AppButton {
+                width: 122px;
+                label: "Back";
+                variant: ButtonVariant.Secondary;
+                clicked => { root.go-back(); }
+            }
+
+            scan-cta := Rectangle {
+                width: 122px;
+                height: Theme.btn-h-lg;
+                border-radius: Theme.radius-btn;
+                background: !root.any-selected
+                    ? Theme.accent-disabled
+                    : (scan-touch.pressed ? Theme.accent-pressed : (scan-touch.has-hover ? Theme.accent-hover : Theme.accent));
+
+                animate background { duration: 100ms; easing: ease-out; }
+
+                accessible-role: button;
+                accessible-label: "Start scanning selected folders";
+
+                Text {
+                    text: "Scan";
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.on-accent;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                scan-touch := TouchArea {
+                    enabled: root.any-selected;
+                    mouse-cursor: root.any-selected ? pointer : default;
+                    clicked => { root.start-scan(); }
+                }
+            }
+        }
+    }
+}

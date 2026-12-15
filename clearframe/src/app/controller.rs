@@ -1,5 +1,10 @@
-use crate::app::presenter::format_bytes;
-use crate::app::shell::default_picture_folders;
+pub use crate::app::batch::RecycleFeedback;
+use crate::app::batch::{
+    batch_preflight_summary, batch_scope_from_code, build_recycle_feedback,
+    build_single_recycle_feedback, compute_batch_overview, set_visible_batch_groups,
+    toggle_batch_group, BatchOverviewStats,
+};
+use crate::app::shell::default_drives_and_folders;
 use crate::domain::{
     AutoSelectRule, DuplicateGroup, ImageEntry, MatchKind, RecycleSupport, ScanConfig,
     ScanDiagnostics, ScanFolderEntry, ScanProgress,
@@ -8,9 +13,9 @@ use crate::hashing::{
     apply_auto_select, compute_reclaimable_bytes, regroup_already_hashed_entries,
 };
 use crate::safety::{
-    audit_cleanup_selection, audit_group_cleanup, execute_safe_recycle_filtered,
-    execute_single_recycle, PreFlightReport,
+    audit_cleanup_selection, execute_safe_recycle_scope, execute_single_recycle, PreFlightReport,
 };
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -32,18 +37,14 @@ pub enum SortMode {
     Copies,
 }
 
-#[derive(Debug, Clone)]
-pub struct RecycleFeedback {
-    pub title: String,
-    pub detail: String,
-    pub is_error: bool,
-}
-
 pub struct AppState {
+    pub screen_stage: i32, // 0: Welcome, 1: SelectFolders, 2: Scanning, 3: Results
+    pub scan_mode: i32,    // 0: Duplicates, 1: Similar Photos
     pub folders: Vec<ScanFolderEntry>,
     pub next_folder_id: i32,
     pub config: ScanConfig,
     pub cached_entries: Vec<ImageEntry>,
+    pub scan_preview_paths: Vec<(u64, PathBuf)>,
     pub groups: Vec<DuplicateGroup>,
     pub diagnostics: ScanDiagnostics,
     pub progress: ScanProgress,
@@ -55,6 +56,7 @@ pub struct AppState {
     pub selected_group_id: Option<u64>,
     pub focused_entry_id: Option<u64>,
     pub large_entry_id: Option<u64>,
+    pub batch_selected_groups: HashSet<u64>,
     pub cache_epoch: u64,
     pub perceptual_ready: bool,
     pub has_completed_scan: bool,
@@ -70,21 +72,16 @@ impl AppState {
     pub fn new() -> Self {
         let mut folders = Vec::new();
         let mut next_id = 1;
-        for path in default_picture_folders() {
-            let label = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.display().to_string());
+        for (label, path, enabled) in default_drives_and_folders() {
             folders.push(ScanFolderEntry {
                 id: next_id,
                 label,
                 path,
-                enabled: true,
+                enabled,
                 is_cloud: false,
             });
             next_id += 1;
         }
-
         let roots = folders
             .iter()
             .filter(|f| f.enabled)
@@ -92,6 +89,8 @@ impl AppState {
             .collect();
 
         Self {
+            screen_stage: 0,
+            scan_mode: 0,
             folders,
             next_folder_id: next_id,
             config: ScanConfig {
@@ -99,6 +98,7 @@ impl AppState {
                 ..ScanConfig::default()
             },
             cached_entries: Vec::new(),
+            scan_preview_paths: Vec::new(),
             groups: Vec::new(),
             diagnostics: ScanDiagnostics::default(),
             progress: ScanProgress::default(),
@@ -110,6 +110,7 @@ impl AppState {
             selected_group_id: None,
             focused_entry_id: None,
             large_entry_id: None,
+            batch_selected_groups: HashSet::new(),
             cache_epoch: 0,
             perceptual_ready: false,
             has_completed_scan: false,
@@ -117,12 +118,15 @@ impl AppState {
     }
 
     pub fn add_folder(&mut self, path: PathBuf) {
-        if self.folders.iter().any(|f| f.path == path) {
+        if let Some(existing) = self.folders.iter_mut().find(|f| f.path == path) {
+            existing.enabled = true;
+            self.sync_roots_from_folders();
             return;
         }
         let label = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
+            .filter(|s| !s.is_empty())
             .unwrap_or_else(|| path.display().to_string());
         let is_cloud = path
             .to_string_lossy()
@@ -142,6 +146,13 @@ impl AppState {
     pub fn toggle_folder(&mut self, folder_id: i32) {
         if let Some(f) = self.folders.iter_mut().find(|f| f.id == folder_id) {
             f.enabled = !f.enabled;
+        }
+        self.sync_roots_from_folders();
+    }
+
+    pub fn set_all_folders_enabled(&mut self, enabled: bool) {
+        for f in &mut self.folders {
+            f.enabled = enabled;
         }
         self.sync_roots_from_folders();
     }
@@ -167,6 +178,7 @@ impl AppState {
         let no_cancel = AtomicBool::new(false);
         self.groups =
             regroup_already_hashed_entries(&mut self.cached_entries, &self.config, &no_cancel);
+        self.batch_selected_groups.clear();
         self.selected_group_id = self.groups.first().map(|g| g.group_id);
         self.focused_entry_id = None;
     }
@@ -260,10 +272,43 @@ impl AppState {
 
     pub fn dismiss_group(&mut self, group_id: u64) {
         self.groups.retain(|g| g.group_id != group_id);
+        self.batch_selected_groups.remove(&group_id);
         if self.selected_group_id == Some(group_id) {
             self.selected_group_id = self.groups.first().map(|g| g.group_id);
             self.focused_entry_id = None;
         }
+    }
+
+    pub fn toggle_group_batch(&mut self, group_id: u64) {
+        toggle_batch_group(&mut self.groups, &mut self.batch_selected_groups, group_id);
+    }
+
+    pub fn set_visible_groups_batch(&mut self, select_all: bool) {
+        let visible_ids: Vec<u64> = self.filtered_groups().iter().map(|g| g.group_id).collect();
+        set_visible_batch_groups(
+            &mut self.groups,
+            &mut self.batch_selected_groups,
+            &visible_ids,
+            select_all,
+        );
+    }
+
+    pub fn clear_batch_groups(&mut self) {
+        self.batch_selected_groups.clear();
+    }
+
+    pub fn batch_overview(&self) -> BatchOverviewStats {
+        compute_batch_overview(&self.groups, &self.batch_selected_groups)
+    }
+
+    pub fn results_totals(&self) -> (usize, usize, u64) {
+        let mut images = 0usize;
+        let mut bytes = 0u64;
+        for g in &self.groups {
+            images += g.members.len();
+            bytes += g.members.iter().map(|m| m.entry.size_bytes).sum::<u64>();
+        }
+        (self.groups.len(), images, bytes)
     }
 
     pub fn step_navigation(&mut self, group_delta: i32, member_delta: i32) {
@@ -316,11 +361,13 @@ impl AppState {
         apply_auto_select(&mut self.groups, rule);
     }
 
-    pub fn preflight_audit(&self, active_group_only: bool) -> PreFlightReport {
-        let gid = active_group_only
-            .then_some(self.selected_group_id)
-            .flatten();
-        audit_group_cleanup(&self.groups, gid)
+    pub fn preflight_audit(&self, scope_code: i32) -> PreFlightReport {
+        batch_preflight_summary(
+            &self.groups,
+            scope_code,
+            self.selected_group_id,
+            &self.batch_selected_groups,
+        )
     }
 
     pub fn summary_counts(&self) -> (usize, usize, usize, u64) {
@@ -342,19 +389,24 @@ impl AppState {
         &mut self,
         override_last_copy: bool,
         skip_non_recyclable: bool,
-        active_group_only: bool,
+        scope_code: i32,
     ) -> RecycleFeedback {
-        let gid = active_group_only
-            .then_some(self.selected_group_id)
-            .flatten();
-        let outcome = execute_safe_recycle_filtered(
-            &mut self.groups,
-            gid,
-            override_last_copy,
-            skip_non_recyclable,
-        );
+        let outcome = {
+            let scope = batch_scope_from_code(
+                scope_code,
+                self.selected_group_id,
+                &self.batch_selected_groups,
+            );
+            execute_safe_recycle_scope(
+                &mut self.groups,
+                scope,
+                override_last_copy,
+                skip_non_recyclable,
+            )
+        };
         self.cache_epoch = self.cache_epoch.wrapping_add(1);
-        // Prune deleted paths from cached_entries in memory (zero disk stat syscalls)
+        self.batch_selected_groups
+            .retain(|id| self.groups.iter().any(|g| g.group_id == *id));
         if !outcome.deleted_paths.is_empty() {
             self.cached_entries
                 .retain(|e| !outcome.deleted_paths.contains(&e.path));
@@ -366,55 +418,7 @@ impl AppState {
             self.selected_group_id = self.groups.first().map(|g| g.group_id);
             self.focused_entry_id = None;
         }
-        let feedback = if outcome.moved_to_recycle_bin > 0 {
-            let count = outcome.moved_to_recycle_bin;
-            let noun = if count == 1 { "file" } else { "files" };
-            let size_str = format_bytes(outcome.reclaimed_bytes);
-            let mut notes = Vec::new();
-            if !outcome.blocked_permanent_delete.is_empty() {
-                let blocked = outcome.blocked_permanent_delete.len();
-                notes.push(format!("{blocked} blocked (no Recycle Bin)"));
-            }
-            if !outcome.skipped_changed.is_empty() {
-                let skipped = outcome.skipped_changed.len();
-                notes.push(format!("{skipped} skipped (changed)"));
-            }
-            let detail = if notes.is_empty() {
-                "You can restore removed files from Windows Recycle Bin.".to_string()
-            } else {
-                let summary = notes.join(", ");
-                format!("Restorable from Windows Recycle Bin · {summary}.")
-            };
-            RecycleFeedback {
-                title: format!("Moved {count} {noun} ({size_str}) to Recycle Bin"),
-                detail,
-                is_error: false,
-            }
-        } else if !outcome.blocked_permanent_delete.is_empty() {
-            RecycleFeedback {
-                title: "Blocked — Recycle Bin unavailable".to_string(),
-                detail: "Files on UNC or unsupported drives were left untouched.".to_string(),
-                is_error: true,
-            }
-        } else if !outcome.skipped_changed.is_empty() {
-            RecycleFeedback {
-                title: "Skipped changed files".to_string(),
-                detail: "Files changed on disk since the scan completed.".to_string(),
-                is_error: true,
-            }
-        } else if let Some(err) = outcome.errors.first() {
-            RecycleFeedback {
-                title: "Could not move files to Recycle Bin".to_string(),
-                detail: err.clone(),
-                is_error: true,
-            }
-        } else {
-            RecycleFeedback {
-                title: "No files moved".to_string(),
-                detail: "No eligible files were selected for removal.".to_string(),
-                is_error: true,
-            }
-        };
+        let feedback = build_recycle_feedback(&outcome);
         self.progress.stage_label = feedback.title.clone();
         feedback
     }
@@ -427,9 +431,9 @@ impl AppState {
             .and_then(|g| g.members.iter().find(|m| m.entry.id == entry_id))
             .map(|m| m.entry.file_name.clone())
             .unwrap_or_else(|| "file".to_string());
-
         let outcome = execute_single_recycle(&mut self.groups, group_id, entry_id);
-        let feedback = if outcome.moved_to_recycle_bin > 0 {
+        let feedback = build_single_recycle_feedback(&outcome, &file_name);
+        if outcome.moved_to_recycle_bin > 0 {
             self.cache_epoch = self.cache_epoch.wrapping_add(1);
             if !outcome.deleted_paths.is_empty() {
                 self.cached_entries
@@ -441,37 +445,10 @@ impl AppState {
             {
                 self.selected_group_id = self.groups.first().map(|g| g.group_id);
             }
+            self.batch_selected_groups
+                .retain(|id| self.groups.iter().any(|g| g.group_id == *id));
             self.focused_entry_id = None;
-            let size_str = format_bytes(outcome.reclaimed_bytes);
-            RecycleFeedback {
-                title: format!("Moved {file_name} ({size_str}) to Recycle Bin"),
-                detail: "You can restore this file from Windows Recycle Bin.".to_string(),
-                is_error: false,
-            }
-        } else if !outcome.blocked_permanent_delete.is_empty() {
-            RecycleFeedback {
-                title: format!("Blocked: {file_name}"),
-                detail: "Path does not support Windows Recycle Bin.".to_string(),
-                is_error: true,
-            }
-        } else if !outcome.skipped_changed.is_empty() {
-            RecycleFeedback {
-                title: format!("Skipped: {file_name}"),
-                detail: "File changed on disk since the scan completed.".to_string(),
-                is_error: true,
-            }
-        } else {
-            let err = outcome
-                .errors
-                .first()
-                .cloned()
-                .unwrap_or_else(|| format!("Could not recycle {file_name}."));
-            RecycleFeedback {
-                title: format!("Could not recycle {file_name}"),
-                detail: err,
-                is_error: true,
-            }
-        };
+        }
         self.progress.stage_label = feedback.title.clone();
         feedback
     }

@@ -1,0 +1,152 @@
+import { Theme } from "../theme.slint";
+import { DragDropOverlay } from "./common.slint";
+import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./dialogs.slint";
+import { FolderItem } from "./folder_panel.slint";
+import { FolderModal } from "./folders_modal.slint";
+import { ComparisonMetadata } from "./group_row.slint";
+import { LargeImageViewer } from "./large_viewer.slint";
+import { ScanSettingsState, SettingsModal } from "./settings_modal.slint";
+import { ToastBanner } from "./toast.slint";
+
+export component StudioOverlays {
+    in property <string> app-version: "";
+    in property <bool> is-drag-over: false;
+    in property <bool> is-scanning: false;
+    in property <[FolderItem]> folder-items: [];
+    in property <int> active-group-index: -1;
+    in property <int> active-group-id: -1;
+    in property <ComparisonMetadata> comparison-meta;
+    in property <image> large-preview;
+    in-out property <ScanSettingsState> scan-settings;
+
+    in-out property <bool> show-large-viewer: false;
+    in-out property <bool> large-viewer-compare: true;
+    in-out property <bool> large-viewer-fit: true;
+    in-out property <int> large-viewer-zoom: 100;
+    in-out property <length> large-viewer-pan-x: 0px;
+    in-out property <length> large-viewer-pan-y: 0px;
+
+    in-out property <bool> show-folders-dialog: false;
+    in-out property <bool> show-settings-dialog: false;
+    in-out property <bool> show-confirm-dialog: false;
+    in property <int> recycle-scope-code: 0;
+    in property <string> confirm-recycle-scope-label: "";
+    in property <int> confirm-recycle-count: 0;
+    in property <string> confirm-recycle-label: "0.0 MB";
+    in property <bool> has-last-copy-warning: false;
+    in property <int> non-recyclable-count: 0;
+    in-out property <bool> recycle-override-confirmed: false;
+    in-out property <bool> recycle-skip-non-recyclable: true;
+
+    in-out property <bool> show-single-confirm-dialog: false;
+    in-out property <int> single-recycle-group-id: -1;
+    in-out property <int> single-recycle-entry-id: -1;
+    in-out property <string> single-recycle-name: "";
+
+    in-out property <bool> toast-visible: false;
+    in property <string> toast-title: "";
+    in property <string> toast-detail: "";
+    in property <bool> toast-is-error: false;
+
+    callback request-large-preview(int, int);
+    callback open-image-file(int, int);
+    callback open-with-app(int, int);
+    callback reveal-in-explorer(int, int);
+    callback confirm-recycle(bool, bool, int);
+    callback confirm-single-recycle(int, int);
+    callback settings-changed(ScanSettingsState);
+    callback add-folder();
+    callback toggle-folder(int);
+    callback remove-folder(int);
+    callback start-scan();
+
+    DragDropOverlay {
+        visible-overlay: root.is-drag-over;
+    }
+
+    LargeImageViewer {
+        visible-viewer: root.show-large-viewer && root.active-group-index >= 0;
+        active-group-id: root.active-group-id;
+        meta: root.comparison-meta;
+        preview: root.large-preview;
+        viewing-compare <=> root.large-viewer-compare;
+        fit-mode <=> root.large-viewer-fit;
+        zoom-pct <=> root.large-viewer-zoom;
+        pan-x <=> root.large-viewer-pan-x;
+        pan-y <=> root.large-viewer-pan-y;
+        close => { root.show-large-viewer = false; }
+        switch-target(is_compare) => {
+            root.large-viewer-compare = is_compare;
+            root.request-large-preview(
+                root.active-group-id,
+                is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
+            );
+        }
+        open-external(gid, eid) => { root.open-image-file(gid, eid); }
+        open-with(gid, eid) => { root.open-with-app(gid, eid); }
+        reveal-in-folder(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+        request-single-recycle(gid, eid, fname) => {
+            root.single-recycle-group-id = gid;
+            root.single-recycle-entry-id = eid;
+            root.single-recycle-name = fname;
+            root.show-single-confirm-dialog = true;
+        }
+    }
+
+    RecycleConfirmDialog {
+        visible-dialog: root.show-confirm-dialog;
+        scope-label: root.confirm-recycle-scope-label;
+        selected-count: root.confirm-recycle-count;
+        reclaimable-label: root.confirm-recycle-label;
+        has-last-copy-warning: root.has-last-copy-warning;
+        non-recyclable-count: root.non-recyclable-count;
+        override-confirmed <=> root.recycle-override-confirmed;
+        skip-non-recyclable <=> root.recycle-skip-non-recyclable;
+        cancel => { root.show-confirm-dialog = false; }
+        confirm(override_last, skip_unc) => {
+            root.show-confirm-dialog = false;
+            root.confirm-recycle(override_last, skip_unc, root.recycle-scope-code);
+        }
+    }
+
+    SingleFileRecycleDialog {
+        visible-dialog: root.show-single-confirm-dialog;
+        file-name: root.single-recycle-name;
+        cancel => { root.show-single-confirm-dialog = false; }
+        confirm => {
+            root.show-single-confirm-dialog = false;
+            root.show-large-viewer = false;
+            root.confirm-single-recycle(root.single-recycle-group-id, root.single-recycle-entry-id);
+        }
+    }
+
+    SettingsModal {
+        visible-dialog: root.show-settings-dialog;
+        app-version: root.app-version;
+        settings <=> root.scan-settings;
+        settings-changed(s) => { root.settings-changed(s); }
+        close => { root.show-settings-dialog = false; }
+    }
+
+    FolderModal {
+        visible-dialog: root.show-folders-dialog;
+        folders: root.folder-items;
+        is-scanning: root.is-scanning;
+        add-folder => { root.add-folder(); }
+        toggle-folder(fid) => { root.toggle-folder(fid); }
+        remove-folder(fid) => { root.remove-folder(fid); }
+        start-scan => { root.start-scan(); }
+        close => { root.show-folders-dialog = false; }
+    }
+
+    ToastBanner {
+        x: (parent.width - self.width) / 2;
+        y: Theme.titlebar-h + 12px;
+        width: Math.min(480px, parent.width - 48px);
+        visible-toast: root.toast-visible;
+        title: root.toast-title;
+        detail: root.toast-detail;
+        is-error: root.toast-is-error;
+        dismiss => { root.toast-visible = false; }
+    }
+}

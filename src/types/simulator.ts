@@ -11,6 +11,12 @@ export type AutoSelectRule =
 
 export type WorkspaceView = 'simulator' | 'slint' | 'rust';
 
+export type WizardStage = 'welcome' | 'folders' | 'scanning' | 'results';
+
+export type ScanMode = 'duplicates' | 'similar';
+
+export type ResultsViewMode = 'grid' | 'details' | 'compare';
+
 export type GroupFilterTab = 'all' | 'exact' | 'similar' | 'warnings';
 
 export type SortOption = 'reclaimable' | 'similarity' | 'count';
@@ -74,8 +80,11 @@ export interface RecycledRecord {
 export interface ScanProgressState {
   phase: 'idle' | 'walking' | 'hashing' | 'grouping' | 'complete' | 'cancelled';
   label: string;
+  currentFolder: string;
   percent: number;
+  elapsedSecs: number;
   scannedCount: number;
+  foundBytes: number;
   skippedCloud: number;
   skippedReparse: number;
 }

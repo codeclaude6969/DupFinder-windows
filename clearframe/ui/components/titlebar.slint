@@ -1,8 +1,8 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
+import { AppIconButton } from "./button.slint";
 import {
+    FolderIcon,
     SettingsIcon,
-    TrashIcon,
     WinCloseIcon,
     WinMaximizeIcon,
     WinMinimizeIcon,
@@ -44,19 +44,12 @@ component WinCaptionButton inherits Rectangle {
 export component CustomTitleBar inherits Rectangle {
     in property <string> app-title: "ClearFrame";
     in property <string> app-version: "";
-    in property <string> status-summary: "Ready";
-    in property <bool> is-scanning: false;
     in property <bool> is-maximized: false;
+    in property <bool> show-brand: false;
     in property <int> folder-count: 0;
-    in property <int> group-count: 0;
-    in property <int> selected-file-count: 0;
-    in property <string> reclaimable-label: "0.0 MB";
 
-    callback start-scan();
-    callback cancel-scan();
     callback open-folders();
     callback open-settings();
-    callback request-recycle();
     callback minimize-window();
     callback toggle-maximize();
     callback close-window();
@@ -64,9 +57,8 @@ export component CustomTitleBar inherits Rectangle {
 
     height: Theme.titlebar-h;
     vertical-stretch: 0;
-    background: Theme.glass-header;
+    background: transparent;
 
-    // Drag region behind bar content
     TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
@@ -78,188 +70,108 @@ export component CustomTitleBar inherits Rectangle {
         }
     }
 
-    VerticalLayout {
-        HorizontalLayout {
-            vertical-stretch: 1;
-            padding-left: Theme.pad-sidebar;
-            padding-right: 0px;
-            spacing: Theme.gap;
+    HorizontalLayout {
+        padding-left: Theme.pad-sidebar;
+        padding-right: 0px;
+        spacing: Theme.gap-sm;
 
-            // Left: App Logo & Title
-            HorizontalLayout {
-                horizontal-stretch: 0;
-                spacing: 10px;
+        if root.show-brand : HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 8px;
 
-                VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    Image {
-                        source: @image-url("../../assets/clearframe_icon.png");
-                        width: 26px;
-                        height: 26px;
-                        image-fit: contain;
-                    }
-                }
-
-                Text {
-                    text: root.app-title;
-                    font-family: Theme.font-title;
-                    font-size: Theme.fs-title;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                }
-
-                if root.app-version != "" : Text {
-                    text: root.app-version;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
-                    font-weight: 500;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                }
-            }
-
-            // Center: Summary text
-            HorizontalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: Theme.gap-xs;
-
-                if root.is-scanning || root.group-count == 0 : Text {
-                    text: root.status-summary;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 500;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-
-                if !root.is-scanning && root.group-count > 0 : Text {
-                    text: root.group-count + " groups";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                }
-
-                if !root.is-scanning && root.group-count > 0 : Text {
-                    text: "·";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 500;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                }
-
-                if !root.is-scanning && root.group-count > 0 : Text {
-                    text: root.reclaimable-label;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 600;
-                    color: Theme.accent;
-                    vertical-alignment: center;
-                }
-
-                if !root.is-scanning && root.group-count > 0 : Text {
-                    text: "can be freed";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 400;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                }
-            }
-
-            // Right: Toolbar Actions
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
-                HorizontalLayout {
-                    spacing: Theme.gap-sm;
-
-                    AppButton {
-                        label: "Folders · " + root.folder-count;
-                        titlebar: true;
-                        variant: ButtonVariant.Secondary;
-                        clicked => { root.open-folders(); }
-                    }
-
-                    recycle-btn := AppIconButton {
-                        accessible-text: "Move all selected duplicates to Recycle Bin";
-                        badge-count: root.selected-file-count;
-                        enabled: root.selected-file-count > 0;
-                        clicked => { root.request-recycle(); }
-
-                        TrashIcon {
-                            icon-color: root.selected-file-count > 0 ? Theme.text : Theme.text-muted;
-                        }
-                    }
-
-                    settings-btn := AppIconButton {
-                        accessible-text: "Open scan and safety settings";
-                        clicked => { root.open-settings(); }
-
-                        SettingsIcon {
-                            icon-color: settings-btn.hovered ? Theme.accent : Theme.text;
-                        }
-                    }
-
-                    AppButton {
-                        label: root.is-scanning ? "Stop" : "Scan";
-                        titlebar: true;
-                        variant: root.is-scanning ? ButtonVariant.Secondary : ButtonVariant.Primary;
-                        clicked => {
-                            if (root.is-scanning) {
-                                root.cancel-scan();
-                            } else {
-                                root.start-scan();
-                            }
-                        }
-                    }
+                Image {
+                    source: @image-url("../../assets/clearframe_icon.png");
+                    width: 22px;
+                    height: 22px;
+                    image-fit: contain;
                 }
             }
 
-            // Windows 11 Native Window Controls (46px wide, full bar height, no gap)
+            Text {
+                text: root.app-title;
+                font-family: Theme.font-title;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+
+            if root.app-version != "" : Text {
+                text: root.app-version;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 500;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        // Utility action icons (Folders & Settings — 100% free utility, zero Buy Now button)
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
             HorizontalLayout {
-                horizontal-stretch: 0;
-                spacing: 0px;
+                spacing: 4px;
 
-                WinCaptionButton {
-                    accessible-text: "Minimize window";
-                    clicked => { root.minimize-window(); }
-                    WinMinimizeIcon {
-                        icon-color: Theme.text;
+                folders-btn := AppIconButton {
+                    accessible-text: "Manage scan folders (" + root.folder-count + ")";
+                    subtle: true;
+                    clicked => { root.open-folders(); }
+
+                    FolderIcon {
+                        icon-color: folders-btn.hovered ? Theme.accent : Theme.text-muted;
                     }
                 }
 
-                WinCaptionButton {
-                    accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
-                    clicked => { root.toggle-maximize(); }
-                    if !root.is-maximized : WinMaximizeIcon {
-                        icon-color: Theme.text;
-                    }
-                    if root.is-maximized : WinRestoreIcon {
-                        icon-color: Theme.text;
-                    }
-                }
+                settings-btn := AppIconButton {
+                    accessible-text: "Open scan and safety settings";
+                    subtle: true;
+                    clicked => { root.open-settings(); }
 
-                close-btn := WinCaptionButton {
-                    accessible-text: "Close window";
-                    is-close: true;
-                    clicked => { root.close-window(); }
-                    WinCloseIcon {
-                        icon-color: close-btn.hovered ? Theme.on-accent : Theme.text;
+                    SettingsIcon {
+                        icon-color: settings-btn.hovered ? Theme.accent : Theme.text-muted;
                     }
                 }
             }
         }
 
         Rectangle {
-            height: 1px;
-            background: Theme.hairline;
+            width: 1px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            background: Theme.border-soft;
+        }
+
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 0px;
+
+            WinCaptionButton {
+                accessible-text: "Minimize window";
+                clicked => { root.minimize-window(); }
+                WinMinimizeIcon { icon-color: Theme.text; }
+            }
+
+            WinCaptionButton {
+                accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
+                clicked => { root.toggle-maximize(); }
+                if !root.is-maximized : WinMaximizeIcon { icon-color: Theme.text; }
+                if root.is-maximized : WinRestoreIcon { icon-color: Theme.text; }
+            }
+
+            close-btn := WinCaptionButton {
+                accessible-text: "Close window";
+                is-close: true;
+                clicked => { root.close-window(); }
+                WinCloseIcon {
+                    icon-color: close-btn.hovered ? Theme.on-accent : Theme.text;
+                }
+            }
         }
     }
 }

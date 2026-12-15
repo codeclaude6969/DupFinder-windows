@@ -3,23 +3,24 @@ import "./fonts/Inter-SemiBold.ttf";
 import "./fonts/SpaceGrotesk-SemiBold.ttf";
 
 import { Theme } from "./theme.slint";
-import { DragDropOverlay } from "./components/common.slint";
-import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./components/dialogs.slint";
 import { FolderItem } from "./components/folder_panel.slint";
-import { FolderModal } from "./components/folders_modal.slint";
-import { GroupBrowserPane } from "./components/group_browser.slint";
+import { FolderSelectStage } from "./components/folder_select_stage.slint";
 import {
+    BatchSectionSummary,
     ComparisonMetadata,
     GroupMemberItem,
     GroupSummaryItem,
 } from "./components/group_row.slint";
-import { LargeImageViewer } from "./components/large_viewer.slint";
-import { ScanSettingsState, SettingsModal } from "./components/settings_modal.slint";
-import { StudioStagePane } from "./components/studio_stage.slint";
+import { StudioOverlays } from "./components/overlays.slint";
+import { ResultsStage } from "./components/results_stage.slint";
+import { ScanningStage } from "./components/scanning_stage.slint";
+import { ScanSettingsState } from "./components/settings_modal.slint";
 import { CustomTitleBar } from "./components/titlebar.slint";
-import { ToastBanner } from "./components/toast.slint";
+import { WelcomeStage } from "./components/welcome_stage.slint";
+import { WizardSidebar } from "./components/wizard_sidebar.slint";
 
 export {
+    BatchSectionSummary,
     FolderItem,
     GroupSummaryItem,
     GroupMemberItem,
@@ -33,28 +34,60 @@ export component AppWindow inherits Window {
     default-font-family: Theme.font-ui;
     no-frame: true;
     resize-border-width: 6px;
-    preferred-width: 1440px;
-    preferred-height: 880px;
+    preferred-width: 1200px;
+    preferred-height: 760px;
     min-width: 960px;
     min-height: 600px;
     background: Theme.window-bg;
 
-    // Window & Scan State
+    // Wizard & Window State
     in property <string> app-version: "";
+    in-out property <int> screen-stage: 0; // 0: Welcome, 1: SelectFolders, 2: Scanning, 3: Results
+    in-out property <int> scan-mode: 0;    // 0: Duplicates, 1: Similar Photos
+    in-out property <int> results-view-mode: 0; // 0: Grid, 1: Details, 2: Split/Overlay
     in-out property <bool> is-maximized: false;
     in-out property <bool> is-drag-over: false;
+
+    // Scan & Progress Telemetry
     in property <bool> is-scanning: false;
     in property <bool> has-completed-scan: false;
     in property <float> scan-progress: 0.0;
+    in property <string> scan-pct-label: "0.00%";
+    in property <string> elapsed-label: "0:00";
+    in property <string> current-scan-folder: "";
+    in property <int> found-image-count: 0;
+    in property <string> found-bytes-label: "0 Byte";
     in property <string> status-message: "Ready";
+
+    // Results & Batch Totals
     in property <int> exact-group-count: 0;
     in property <int> similar-group-count: 0;
     in property <int> warning-group-count: 0;
     in property <int> selected-file-count: 0;
     in property <string> reclaimable-label: "0.0 MB";
+    in property <int> total-images-count: 0;
+    in property <string> total-images-size: "0.0 MB";
+    in property <bool> all-folders-selected: false;
+    in property <bool> any-folder-selected: false;
+    in property <bool> all-visible-batch-selected: false;
+    in property <BatchSectionSummary> batch-summary: {
+        all_groups: 0,
+        all_selected_files: 0,
+        all_reclaimable: "0.0 MB",
+        exact_groups: 0,
+        exact_selected_files: 0,
+        exact_reclaimable: "0.0 MB",
+        similar_groups: 0,
+        similar_selected_files: 0,
+        similar_reclaimable: "0.0 MB",
+        checked_groups: 0,
+        checked_selected_files: 0,
+        checked_reclaimable: "0.0 MB",
+    };
 
     // Models
     in property <[FolderItem]> folder-items: [];
+    in property <[GroupMemberItem]> scan-preview-items: [];
     in property <[GroupSummaryItem]> group-items: [];
     in property <[GroupMemberItem]> active-group-members: [];
 
@@ -80,7 +113,7 @@ export component AppWindow inherits Window {
         exclude_system_paths: true,
     };
 
-    // Dialog & Layout State
+    // Dialog & Overlay State
     in-out property <bool> show-large-viewer: false;
     in-out property <bool> large-viewer-compare: true;
     in-out property <bool> large-viewer-fit: true;
@@ -90,7 +123,8 @@ export component AppWindow inherits Window {
     in-out property <bool> show-folders-dialog: false;
     in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
-    in-out property <bool> recycle-scope-active-group: false;
+    in-out property <int> recycle-scope-code: 0;
+    in-out property <string> confirm-recycle-scope-label: "All duplicate & similar groups";
     in-out property <int> confirm-recycle-count: 0;
     in-out property <string> confirm-recycle-label: "0.0 MB";
     in-out property <bool> show-single-confirm-dialog: false;
@@ -114,11 +148,14 @@ export component AppWindow inherits Window {
     callback close-window();
     callback drag-window();
 
-    // App Callbacks
+    // Wizard & App Callbacks
+    callback set-screen-stage(int);
+    callback set-scan-mode(int);
     callback start-scan();
     callback cancel-scan();
     callback add-folder();
     callback toggle-folder(int);
+    callback toggle-all-folders(bool);
     callback remove-folder(int);
     callback settings-changed(ScanSettingsState);
     callback filter-changed(int);
@@ -130,10 +167,13 @@ export component AppWindow inherits Window {
     callback keep-only-member(int, int);
     callback dismiss-group(int);
     callback select-group(int);
+    callback toggle-group-batch(int);
+    callback toggle-visible-batch(bool);
+    callback clear-batch-groups();
     callback select-candidate(int);
     callback toggle-member-selection(int, int);
-    callback prepare-recycle-dialog(bool);
-    callback confirm-recycle(bool, bool, bool);
+    callback prepare-recycle-dialog(int);
+    callback confirm-recycle(bool, bool, int);
     callback confirm-single-recycle(int, int);
     callback reveal-in-explorer(int, int);
     callback open-image-file(int, int);
@@ -149,64 +189,32 @@ export component AppWindow inherits Window {
 
         key-pressed(event) => {
             if (event.text == Key.Escape) {
-                if (root.show-single-confirm-dialog) {
-                    root.show-single-confirm-dialog = false;
-                    return accept;
-                }
-                if (root.show-confirm-dialog) {
-                    root.show-confirm-dialog = false;
-                    return accept;
-                }
-                if (root.show-settings-dialog) {
-                    root.show-settings-dialog = false;
-                    return accept;
-                }
-                if (root.show-folders-dialog) {
-                    root.show-folders-dialog = false;
-                    return accept;
-                }
-                if (root.show-large-viewer) {
-                    root.show-large-viewer = false;
-                    return accept;
-                }
+                if (root.show-single-confirm-dialog) { root.show-single-confirm-dialog = false; return accept; }
+                if (root.show-confirm-dialog) { root.show-confirm-dialog = false; return accept; }
+                if (root.show-settings-dialog) { root.show-settings-dialog = false; return accept; }
+                if (root.show-folders-dialog) { root.show-folders-dialog = false; return accept; }
+                if (root.show-large-viewer) { root.show-large-viewer = false; return accept; }
             }
-            if (!(root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
+            if (root.screen-stage == 3 && !(root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
                 if (root.show-large-viewer) {
                     if (event.text == Key.Tab || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
-                        root.large-viewer-compare = event.text == Key.Tab
-                            ? !root.large-viewer-compare
-                            : (event.text == Key.RightArrow);
+                        root.large-viewer-compare = event.text == Key.Tab ? !root.large-viewer-compare : (event.text == Key.RightArrow);
                         root.large-viewer-fit = true;
                         root.large-viewer-zoom = 100;
                         root.large-viewer-pan-x = 0px;
                         root.large-viewer-pan-y = 0px;
-                        root.request-large-preview(
-                            root.active-group-id,
-                            root.large-viewer-compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
-                        );
+                        root.request-large-preview(root.active-group-id, root.large-viewer-compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id);
                         return accept;
                     }
                     if (event.text == "+" || event.text == "=") {
-                        if (root.large-viewer-fit) {
-                            root.large-viewer-fit = false;
-                            root.large-viewer-zoom = 150;
-                        } else {
-                            root.large-viewer-zoom = Math.min(500, root.large-viewer-zoom + 25);
-                        }
+                        if (root.large-viewer-fit) { root.large-viewer-fit = false; root.large-viewer-zoom = 150; }
+                        else { root.large-viewer-zoom = Math.min(500, root.large-viewer-zoom + 25); }
                         return accept;
                     }
                     if (event.text == "-") {
-                        if (root.large-viewer-fit) {
-                            root.large-viewer-fit = false;
-                            root.large-viewer-zoom = 75;
-                        } else if (root.large-viewer-zoom <= 75) {
-                            root.large-viewer-fit = true;
-                            root.large-viewer-zoom = 100;
-                            root.large-viewer-pan-x = 0px;
-                            root.large-viewer-pan-y = 0px;
-                        } else {
-                            root.large-viewer-zoom = Math.max(50, root.large-viewer-zoom - 25);
-                        }
+                        if (root.large-viewer-fit) { root.large-viewer-fit = false; root.large-viewer-zoom = 75; }
+                        else if (root.large-viewer-zoom <= 75) { root.large-viewer-fit = true; root.large-viewer-zoom = 100; root.large-viewer-pan-x = 0px; root.large-viewer-pan-y = 0px; }
+                        else { root.large-viewer-zoom = Math.max(50, root.large-viewer-zoom - 25); }
                         return accept;
                     }
                     if (event.text == "0") {
@@ -216,54 +224,12 @@ export component AppWindow inherits Window {
                         root.large-viewer-pan-y = 0px;
                         return accept;
                     }
-                    if (event.text == Key.Delete && root.active-group-id >= 0) {
-                        root.single-recycle-group-id = root.active-group-id;
-                        root.single-recycle-entry-id = root.large-viewer-compare
-                            ? root.comparison-meta.cand_entry_id
-                            : root.comparison-meta.keep_entry_id;
-                        root.single-recycle-name = root.large-viewer-compare
-                            ? root.comparison-meta.cand_name
-                            : root.comparison-meta.keep_name;
-                        root.show-single-confirm-dialog = true;
-                        return accept;
-                    }
                     return accept;
                 }
-                if (event.text == Key.UpArrow || event.text == Key.PageUp) {
-                    root.navigate-step(-1, 0);
-                    return accept;
-                }
-                if (event.text == Key.DownArrow || event.text == Key.PageDown) {
-                    root.navigate-step(1, 0);
-                    return accept;
-                }
-                if (event.text == Key.LeftArrow) {
-                    root.navigate-step(0, -1);
-                    return accept;
-                }
-                if (event.text == Key.RightArrow) {
-                    root.navigate-step(0, 1);
-                    return accept;
-                }
+                if (event.text == Key.UpArrow || event.text == Key.PageUp) { root.navigate-step(-1, 0); return accept; }
+                if (event.text == Key.DownArrow || event.text == Key.PageDown) { root.navigate-step(1, 0); return accept; }
                 if (event.text == Key.Space && root.active-group-id >= 0 && root.focused-entry-id >= 0) {
                     root.toggle-member-selection(root.active-group-id, root.focused-entry-id);
-                    return accept;
-                }
-                if ((event.text == "f" || event.text == "F") && root.active-group-id >= 0 && root.comparison-meta.cand_entry_id >= 0) {
-                    root.large-viewer-compare = true;
-                    root.large-viewer-fit = true;
-                    root.large-viewer-zoom = 100;
-                    root.large-viewer-pan-x = 0px;
-                    root.large-viewer-pan-y = 0px;
-                    root.request-large-preview(root.active-group-id, root.comparison-meta.cand_entry_id);
-                    root.show-large-viewer = true;
-                    return accept;
-                }
-                if (event.text == Key.Delete && root.active-group-id >= 0 && root.comparison-meta.cand_entry_id >= 0) {
-                    root.single-recycle-group-id = root.active-group-id;
-                    root.single-recycle-entry-id = root.comparison-meta.cand_entry_id;
-                    root.single-recycle-name = root.comparison-meta.cand_name;
-                    root.show-single-confirm-dialog = true;
                     return accept;
                 }
             }
@@ -271,247 +237,219 @@ export component AppWindow inherits Window {
         }
 
         Rectangle {
-            x: 0px;
-            y: 0px;
             width: 100%;
             height: 100%;
             background: Theme.window-bg;
             border-width: root.is-maximized ? 0px : 1px;
-            border-color: Theme.border-soft;
+            border-color: Theme.hairline;
             clip: true;
 
-            // Soft blue ambient glows behind translucent glass panels
-            Rectangle {
-                x: parent.width - 420px;
-                y: -160px;
-                width: 700px;
-                height: 560px;
-                background: @radial-gradient(circle, Theme.glow-a 0%, transparent 100%);
-            }
+            // Stages 0 & 1: Left Mode Rail + Right White Canvas with Titlebar
+            if root.screen-stage <= 1 : HorizontalLayout {
+                spacing: 0px;
 
-            Rectangle {
-                x: -180px;
-                y: parent.height - 380px;
-                width: 640px;
-                height: 520px;
-                background: @radial-gradient(circle, Theme.glow-b 0%, transparent 100%);
-            }
-
-            VerticalLayout {
-                CustomTitleBar {
-                    app-title: "ClearFrame";
+                WizardSidebar {
                     app-version: root.app-version;
-                    status-summary: root.status-message;
-                    is-scanning: root.is-scanning;
+                    scan-mode: root.scan-mode;
+                    has-results: root.has-completed-scan && (root.exact-group-count + root.similar-group-count) > 0;
+                    select-mode(m) => { root.scan-mode = m; root.set-scan-mode(m); }
+                    open-folders => { root.screen-stage = 1; root.set-screen-stage(1); }
+                    open-settings => { root.show-settings-dialog = true; }
+                    view-results => { root.screen-stage = 3; root.set-screen-stage(3); }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.surface-card;
+
+                    VerticalLayout {
+                        CustomTitleBar {
+                            app-version: root.app-version;
+                            is-maximized: root.is-maximized;
+                            show-brand: false;
+                            folder-count: root.folder-items.length;
+                            open-folders => { root.show-folders-dialog = true; }
+                            open-settings => { root.show-settings-dialog = true; }
+                            minimize-window => { root.minimize-window(); }
+                            toggle-maximize => { root.toggle-maximize(); }
+                            close-window => { root.close-window(); }
+                            drag-window => { root.drag-window(); }
+                        }
+
+                        if root.screen-stage == 0 : WelcomeStage {
+                            scan-mode: root.scan-mode;
+                            get-started => { root.screen-stage = 1; root.set-screen-stage(1); }
+                        }
+
+                        if root.screen-stage == 1 : FolderSelectStage {
+                            scan-mode: root.scan-mode;
+                            folders: root.folder-items;
+                            all-selected: root.all-folders-selected;
+                            any-selected: root.any-folder-selected;
+                            toggle-all(val) => { root.toggle-all-folders(val); }
+                            toggle-folder(fid) => { root.toggle-folder(fid); }
+                            remove-folder(fid) => { root.remove-folder(fid); }
+                            add-folder => { root.add-folder(); }
+                            open-settings => { root.show-settings-dialog = true; }
+                            go-back => { root.screen-stage = 0; root.set-screen-stage(0); }
+                            start-scan => { root.start-scan(); }
+                        }
+                    }
+                }
+            }
+
+            // Stages 2 & 3: Full-Width Soft Blue Shell with TitleBar + Scanning/Results Split Cards
+            if root.screen-stage >= 2 : VerticalLayout {
+                CustomTitleBar {
+                    app-version: root.app-version;
                     is-maximized: root.is-maximized;
+                    show-brand: true;
                     folder-count: root.folder-items.length;
-                    group-count: root.exact-group-count + root.similar-group-count;
-                    selected-file-count: root.selected-file-count;
-                    reclaimable-label: root.reclaimable-label;
-                    start-scan => { root.start-scan(); }
-                    cancel-scan => { root.cancel-scan(); }
                     open-folders => { root.show-folders-dialog = true; }
                     open-settings => { root.show-settings-dialog = true; }
-                    request-recycle => {
-                        root.recycle-scope-active-group = false;
-                        root.recycle-override-confirmed = false;
-                        root.recycle-skip-non-recyclable = true;
-                        root.prepare-recycle-dialog(false);
-                        root.show-confirm-dialog = true;
-                    }
                     minimize-window => { root.minimize-window(); }
                     toggle-maximize => { root.toggle-maximize(); }
                     close-window => { root.close-window(); }
                     drag-window => { root.drag-window(); }
                 }
 
-                if root.is-scanning : Rectangle {
-                    height: 2px;
-                    vertical-stretch: 0;
-                    background: Theme.hairline;
-
-                    Rectangle {
-                        height: 100%;
-                        width: parent.width * Math.clamp(root.scan-progress, 0.0, 1.0);
-                        background: Theme.accent;
-                    }
+                if root.screen-stage == 2 : ScanningStage {
+                    is-scanning: root.is-scanning;
+                    scan-progress: root.scan-progress;
+                    progress-pct-label: root.scan-pct-label;
+                    elapsed-label: root.elapsed-label;
+                    current-folder: root.current-scan-folder;
+                    found-images: root.found-image-count;
+                    found-size-label: root.found-bytes-label;
+                    preview-items: root.scan-preview-items;
+                    cancel-scan => { root.cancel-scan(); }
+                    go-back => { root.screen-stage = 1; root.set-screen-stage(1); }
                 }
 
-                // Docked Glass Sidebar + Main Comparison Stage
-                HorizontalLayout {
-                    spacing: 0px;
-                    vertical-stretch: 1;
-
-                    GroupBrowserPane {
-                        is-scanning: root.is-scanning;
-                        has-completed-scan: root.has-completed-scan;
-                        total-unfiltered-groups: root.exact-group-count + root.similar-group-count;
-                        warning-group-count: root.warning-group-count;
-                        group-items: root.group-items;
-                        active-group-index <=> root.active-group-index;
-                        active-filter-tab <=> root.active-filter-tab;
-                        search-text <=> root.search-text;
-                        filter-changed(tab) => { root.filter-changed(tab); }
-                        sort-changed(s) => { root.sort-changed(s); }
-                        search-changed(q) => { root.search-changed(q); }
-                        clear-filters => { root.clear-filters(); }
-                        select-group(gid) => { workspace-focus.focus(); root.select-group(gid); }
+                if root.screen-stage == 3 : ResultsStage {
+                    is-scanning: root.is-scanning;
+                    has-completed-scan: root.has-completed-scan;
+                    exact-group-count: root.exact-group-count;
+                    similar-group-count: root.similar-group-count;
+                    warning-group-count: root.warning-group-count;
+                    selected-file-count: root.selected-file-count;
+                    reclaimable-label: root.reclaimable-label;
+                    total-images-count: root.total-images-count;
+                    total-images-size: root.total-images-size;
+                    similarity-threshold: root.scan-settings.similarity_threshold;
+                    all-visible-batch-selected: root.all-visible-batch-selected;
+                    batch-summary: root.batch-summary;
+                    group-items: root.group-items;
+                    active-group-members: root.active-group-members;
+                    active-group-index <=> root.active-group-index;
+                    active-group-id: root.active-group-id;
+                    active-group-selected-count: root.active-group-selected-count;
+                    active-group-reclaimable-label: root.active-group-reclaimable-label;
+                    active-group-title: root.active-group-title;
+                    focused-entry-id <=> root.focused-entry-id;
+                    keep-preview: root.keep-preview;
+                    candidate-preview: root.candidate-preview;
+                    comparison-meta: root.comparison-meta;
+                    active-filter-tab <=> root.active-filter-tab;
+                    search-text <=> root.search-text;
+                    results-view-mode <=> root.results-view-mode;
+                    filter-changed(t) => { root.filter-changed(t); }
+                    sort-changed(s) => { root.sort-changed(s); }
+                    search-changed(q) => { root.search-changed(q); }
+                    clear-filters => { root.clear-filters(); }
+                    apply-auto-select(r) => { root.apply-auto-select(r); }
+                    select-group(gid) => { workspace-focus.focus(); root.select-group(gid); }
+                    toggle-group-batch(gid) => { root.toggle-group-batch(gid); }
+                    toggle-visible-batch(sel) => { root.toggle-visible-batch(sel); }
+                    toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+                    select-candidate(eid) => { workspace-focus.focus(); root.select-candidate(eid); }
+                    delete-single-member(gid, eid, fn) => {
+                        root.single-recycle-group-id = gid;
+                        root.single-recycle-entry-id = eid;
+                        root.single-recycle-name = fn;
+                        root.show-single-confirm-dialog = true;
                     }
-
-                    StudioStagePane {
-                        horizontal-stretch: 1;
-                        has-selection: root.active-group-index >= 0 && root.active-group-members.length > 0;
-                        is-scanning: root.is-scanning;
-                        status-message: root.status-message;
-                        has-completed-scan: root.has-completed-scan;
-                        total-unfiltered-groups: root.exact-group-count + root.similar-group-count;
-                        similarity-threshold: root.scan-settings.similarity_threshold;
-                        has-active-filter: root.active-filter-tab != 0 || root.search-text != "";
-                        active-group-index: root.active-group-index;
-                        total-group-count: root.group-items.length;
-                        active-group-id: root.active-group-id;
-                        active-group-selected-count: root.active-group-selected-count;
-                        active-group-reclaimable-label: root.active-group-reclaimable-label;
-                        group-title: root.active-group-title;
-                        keep-preview: root.keep-preview;
-                        candidate-preview: root.candidate-preview;
-                        meta: root.comparison-meta;
-                        active-group-members: root.active-group-members;
-                        focused-entry-id <=> root.focused-entry-id;
-                        navigate-group(delta) => { workspace-focus.focus(); root.navigate-step(delta, 0); }
-                        select-candidate(eid) => { workspace-focus.focus(); root.select-candidate(eid); }
-                        toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
-                        delete-single-member(gid, eid, fname) => {
-                            root.single-recycle-group-id = gid;
-                            root.single-recycle-entry-id = eid;
-                            root.single-recycle-name = fname;
-                            root.show-single-confirm-dialog = true;
-                        }
-                        group-deselect(gid) => { root.group-select-action(gid, false); }
-                        apply-auto-select(rule) => { root.apply-auto-select(rule); }
-                        keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
-                        reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
-                        dismiss-group(gid) => { root.dismiss-group(gid); }
-                        add-folder => { root.add-folder(); }
-                        start-scan => { root.start-scan(); }
-                        open-settings => { root.show-settings-dialog = true; }
-                        clear-filters => {
-                            root.active-filter-tab = 0;
-                            root.search-text = "";
-                            root.clear-filters();
-                        }
-                        request-group-recycle => {
-                            root.recycle-scope-active-group = true;
-                            root.recycle-override-confirmed = false;
-                            root.recycle-skip-non-recyclable = true;
-                            root.prepare-recycle-dialog(true);
-                            root.show-confirm-dialog = true;
-                        }
-                        open-large-view(is_compare) => {
-                            workspace-focus.focus();
-                            root.large-viewer-compare = is_compare;
-                            root.large-viewer-fit = true;
-                            root.large-viewer-zoom = 100;
-                            root.large-viewer-pan-x = 0px;
-                            root.large-viewer-pan-y = 0px;
-                            root.request-large-preview(
-                                root.active-group-id,
-                                is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
-                            );
-                            root.show-large-viewer = true;
-                        }
+                    keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
+                    group-deselect(gid) => { root.group-select-action(gid, false); }
+                    dismiss-group(gid) => { root.dismiss-group(gid); }
+                    reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                    navigate-step(gd, md) => { root.navigate-step(gd, md); }
+                    request-batch-recycle(scope) => {
+                        root.recycle-scope-code = scope;
+                        root.recycle-override-confirmed = false;
+                        root.recycle-skip-non-recyclable = true;
+                        root.prepare-recycle-dialog(scope);
+                        root.show-confirm-dialog = true;
                     }
+                    open-large-view(is_compare) => {
+                        workspace-focus.focus();
+                        root.large-viewer-compare = is_compare;
+                        root.large-viewer-fit = true;
+                        root.large-viewer-zoom = 100;
+                        root.large-viewer-pan-x = 0px;
+                        root.large-viewer-pan-y = 0px;
+                        root.request-large-preview(
+                            root.active-group-id,
+                            is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
+                        );
+                        root.show-large-viewer = true;
+                    }
+                    open-settings => { root.show-settings-dialog = true; }
+                    add-folder => { root.add-folder(); }
+                    start-scan => { root.start-scan(); }
+                    go-back => { root.screen-stage = 1; root.set-screen-stage(1); }
                 }
             }
         }
     }
 
-    DragDropOverlay {
-        visible-overlay: root.is-drag-over;
-    }
-
-    LargeImageViewer {
-        visible-viewer: root.show-large-viewer && root.active-group-index >= 0;
+    StudioOverlays {
+        width: 100%;
+        height: 100%;
+        app-version: root.app-version;
+        is-drag-over: root.is-drag-over;
+        is-scanning: root.is-scanning;
+        folder-items: root.folder-items;
+        active-group-index: root.active-group-index;
         active-group-id: root.active-group-id;
-        meta: root.comparison-meta;
-        preview: root.large-preview;
-        viewing-compare <=> root.large-viewer-compare;
-        fit-mode <=> root.large-viewer-fit;
-        zoom-pct <=> root.large-viewer-zoom;
-        pan-x <=> root.large-viewer-pan-x;
-        pan-y <=> root.large-viewer-pan-y;
-        close => { root.show-large-viewer = false; }
-        switch-target(is_compare) => {
-            root.large-viewer-compare = is_compare;
-            root.request-large-preview(
-                root.active-group-id,
-                is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
-            );
-        }
-        open-external(gid, eid) => { root.open-image-file(gid, eid); }
-        open-with(gid, eid) => { root.open-with-app(gid, eid); }
-        reveal-in-folder(gid, eid) => { root.reveal-in-explorer(gid, eid); }
-        request-single-recycle(gid, eid, fname) => {
-            root.single-recycle-group-id = gid;
-            root.single-recycle-entry-id = eid;
-            root.single-recycle-name = fname;
-            root.show-single-confirm-dialog = true;
-        }
-    }
-
-    RecycleConfirmDialog {
-        visible-dialog: root.show-confirm-dialog;
-        selected-count: root.confirm-recycle-count;
-        reclaimable-label: root.confirm-recycle-label;
+        comparison-meta: root.comparison-meta;
+        large-preview: root.large-preview;
+        scan-settings <=> root.scan-settings;
+        show-large-viewer <=> root.show-large-viewer;
+        large-viewer-compare <=> root.large-viewer-compare;
+        large-viewer-fit <=> root.large-viewer-fit;
+        large-viewer-zoom <=> root.large-viewer-zoom;
+        large-viewer-pan-x <=> root.large-viewer-pan-x;
+        large-viewer-pan-y <=> root.large-viewer-pan-y;
+        show-folders-dialog <=> root.show-folders-dialog;
+        show-settings-dialog <=> root.show-settings-dialog;
+        show-confirm-dialog <=> root.show-confirm-dialog;
+        recycle-scope-code: root.recycle-scope-code;
+        confirm-recycle-scope-label: root.confirm-recycle-scope-label;
+        confirm-recycle-count: root.confirm-recycle-count;
+        confirm-recycle-label: root.confirm-recycle-label;
         has-last-copy-warning: root.has-last-copy-warning;
         non-recyclable-count: root.non-recyclable-count;
-        override-confirmed <=> root.recycle-override-confirmed;
-        skip-non-recyclable <=> root.recycle-skip-non-recyclable;
-        cancel => { root.show-confirm-dialog = false; }
-        confirm(override_last, skip_unc) => {
-            root.show-confirm-dialog = false;
-            root.confirm-recycle(override_last, skip_unc, root.recycle-scope-active-group);
-        }
-    }
-
-    SingleFileRecycleDialog {
-        visible-dialog: root.show-single-confirm-dialog;
-        file-name: root.single-recycle-name;
-        cancel => { root.show-single-confirm-dialog = false; }
-        confirm => {
-            root.show-single-confirm-dialog = false;
-            root.show-large-viewer = false;
-            root.confirm-single-recycle(root.single-recycle-group-id, root.single-recycle-entry-id);
-        }
-    }
-
-    SettingsModal {
-        visible-dialog: root.show-settings-dialog;
-        app-version: root.app-version;
-        settings <=> root.scan-settings;
+        recycle-override-confirmed <=> root.recycle-override-confirmed;
+        recycle-skip-non-recyclable <=> root.recycle-skip-non-recyclable;
+        show-single-confirm-dialog <=> root.show-single-confirm-dialog;
+        single-recycle-group-id <=> root.single-recycle-group-id;
+        single-recycle-entry-id <=> root.single-recycle-entry-id;
+        single-recycle-name <=> root.single-recycle-name;
+        toast-visible <=> root.toast-visible;
+        toast-title: root.toast-title;
+        toast-detail: root.toast-detail;
+        toast-is-error: root.toast-is-error;
+        request-large-preview(gid, eid) => { root.request-large-preview(gid, eid); }
+        open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
+        open-with-app(gid, eid) => { root.open-with-app(gid, eid); }
+        reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+        confirm-recycle(ov, sk, sc) => { root.confirm-recycle(ov, sk, sc); }
+        confirm-single-recycle(gid, eid) => { root.confirm-single-recycle(gid, eid); }
         settings-changed(s) => { root.settings-changed(s); }
-        close => { root.show-settings-dialog = false; }
-    }
-
-    FolderModal {
-        visible-dialog: root.show-folders-dialog;
-        folders: root.folder-items;
-        is-scanning: root.is-scanning;
         add-folder => { root.add-folder(); }
         toggle-folder(fid) => { root.toggle-folder(fid); }
         remove-folder(fid) => { root.remove-folder(fid); }
         start-scan => { root.start-scan(); }
-        close => { root.show-folders-dialog = false; }
-    }
-
-    ToastBanner {
-        x: (parent.width - self.width) / 2;
-        y: Theme.titlebar-h + 12px;
-        width: Math.min(480px, parent.width - 48px);
-        visible-toast: root.toast-visible;
-        title: root.toast-title;
-        detail: root.toast-detail;
-        is-error: root.toast-is-error;
-        dismiss => { root.toast-visible = false; }
     }
 }
