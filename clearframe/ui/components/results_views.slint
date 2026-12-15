@@ -60,48 +60,55 @@ export component ResultsGridCard inherits Rectangle {
     }
 
     // Top-right quick hover actions (Inspect Large View + Single Recycle)
-    if card-touch.has-hover || zoom-touch.has-hover || del-touch.has-hover : HorizontalLayout {
+    Rectangle {
         x: parent.width - self.width - 8px;
         y: 8px;
         width: 60px;
         height: 28px;
-        spacing: 4px;
+        background: transparent;
+        visible: card-touch.has-hover || zoom-touch.has-hover || del-touch.has-hover;
 
-        Rectangle {
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
-            background: zoom-touch.has-hover ? Theme.accent : Theme.preview-scrim;
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            spacing: 4px;
 
-            MaximizeViewIcon {
-                x: 7px;
-                y: 7px;
-                icon-color: #FFFFFF;
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                background: zoom-touch.has-hover ? Theme.accent : Theme.preview-scrim;
+
+                MaximizeViewIcon {
+                    x: 7px;
+                    y: 7px;
+                    icon-color: #FFFFFF;
+                }
+
+                zoom-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.inspect(); }
+                }
             }
 
-            zoom-touch := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.inspect(); }
-            }
-        }
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                background: del-touch.has-hover ? Theme.danger : Theme.preview-scrim;
 
-        Rectangle {
-            width: 28px;
-            height: 28px;
-            border-radius: 6px;
-            background: del-touch.has-hover ? Theme.danger : Theme.preview-scrim;
+                TrashIcon {
+                    x: 7px;
+                    y: 7px;
+                    width: 14px;
+                    height: 14px;
+                    icon-color: #FFFFFF;
+                }
 
-            TrashIcon {
-                x: 7px;
-                y: 7px;
-                width: 14px;
-                height: 14px;
-                icon-color: #FFFFFF;
-            }
-
-            del-touch := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { root.delete-single(); }
+                del-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.delete-single(); }
+                }
             }
         }
     }
@@ -257,23 +264,30 @@ export component ResultsDetailRow inherits Rectangle {
                         }
                     }
 
-                    HorizontalLayout {
-                        spacing: 4px;
-                        VerticalLayout {
-                            alignment: center;
-                            ExternalOpenIcon {
-                                width: 12px;
-                                height: 12px;
-                                icon-color: Theme.text-muted;
+                    Rectangle {
+                        width: folder-row.preferred-width;
+                        height: 20px;
+                        background: transparent;
+
+                        folder-row := HorizontalLayout {
+                            spacing: 4px;
+                            VerticalLayout {
+                                alignment: center;
+                                ExternalOpenIcon {
+                                    width: 12px;
+                                    height: 12px;
+                                    icon-color: Theme.text-muted;
+                                }
+                            }
+                            Text {
+                                text: "Folder";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-label;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
                             }
                         }
-                        Text {
-                            text: "Folder";
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-label;
-                            color: Theme.text-muted;
-                            vertical-alignment: center;
-                        }
+
                         TouchArea {
                             mouse-cursor: pointer;
                             clicked => { root.reveal-folder(); }

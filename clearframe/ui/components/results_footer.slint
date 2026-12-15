@@ -69,33 +69,38 @@ export component ResultsFooterBar inherits HorizontalLayout {
             }
         }
 
-        HorizontalLayout {
-            alignment: end;
-            spacing: 4px;
+        Rectangle {
+            height: 20px;
+            background: transparent;
 
-            Text {
-                text: root.remove-scope-code == 1
-                    ? "Duplicates Only -> Trash"
-                    : (root.remove-scope-code == 2
-                        ? "Similar Only -> Trash"
-                        : (root.remove-scope-code == 3
-                            ? "Checked Groups -> Trash"
-                            : (root.remove-scope-code == 4 ? "Current Group -> Trash" : "Remove to Trash")));
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-label;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 4px;
 
-            Rectangle {
-                width: 16px;
-                height: 16px;
-                border-radius: 3px;
-                background: Theme.accent;
-                ChevronDownIcon {
-                    x: 3px;
-                    y: 3px;
-                    icon-color: #FFFFFF;
+                Text {
+                    text: root.remove-scope-code == 1
+                        ? "Duplicates Only -> Trash"
+                        : (root.remove-scope-code == 2
+                            ? "Similar Only -> Trash"
+                            : (root.remove-scope-code == 3
+                                ? "Checked Groups -> Trash"
+                                : (root.remove-scope-code == 4 ? "Current Group -> Trash" : "Remove to Trash")));
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-label;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                    ChevronDownIcon {
+                        x: 3px;
+                        y: 3px;
+                        icon-color: #FFFFFF;
+                    }
                 }
             }
 
