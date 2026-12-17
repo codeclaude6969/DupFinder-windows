@@ -1,8 +1,9 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AppButton, ButtonVariant } from "./button.slint";
+import { AppButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppCard, AppPopoverSurface, HairlineDivider } from "./common.slint";
 import { GroupSummaryItem } from "./group_row.slint";
-import { CheckIcon, ChevronDownIcon } from "./icons.slint";
+import { CheckIcon } from "./icons.slint";
 
 component SidebarSortTab inherits Rectangle {
     in property <string> label;
@@ -10,7 +11,7 @@ component SidebarSortTab inherits Rectangle {
     callback clicked();
 
     horizontal-stretch: 1;
-    height: 38px;
+    height: 34px;
     background: transparent;
 
     accessible-role: button;
@@ -19,43 +20,19 @@ component SidebarSortTab inherits Rectangle {
     Text {
         text: root.label;
         font-family: Theme.font-ui;
-        font-size: Theme.fs-ui;
+        font-size: Theme.fs-small;
         font-weight: root.active ? 600 : 500;
-        color: root.active ? Theme.accent : Theme.text;
+        color: root.active ? Theme.accent : Theme.text-muted;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
 
     if root.active : Rectangle {
-        x: 12px;
+        x: Theme.pad-md;
         y: parent.height - 2px;
-        width: parent.width - 24px;
+        width: parent.width - Theme.pad-md * 2;
         height: 2px;
         background: Theme.accent;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component AutoSelectOption inherits Rectangle {
-    in property <string> label;
-    callback clicked();
-
-    height: 32px;
-    border-radius: 6px;
-    background: touch.has-hover ? Theme.row-selected : transparent;
-
-    Text {
-        x: 10px;
-        width: parent.width - 20px;
-        text: root.label;
-        font-family: Theme.font-ui;
-        font-size: Theme.fs-small;
-        color: Theme.text;
-        vertical-alignment: center;
     }
 
     touch := TouchArea {
@@ -88,21 +65,15 @@ export component ResultsSidebar inherits Rectangle {
     clip: false;
 
     VerticalLayout {
-        spacing: 12px;
+        spacing: Theme.gap;
 
-        // White Sidebar Card
-        Rectangle {
+        AppCard {
             vertical-stretch: 1;
-            border-radius: Theme.radius-card;
-            border-width: 1px;
-            border-color: Theme.hairline;
-            background: Theme.surface-card;
-            clip: true;
 
             VerticalLayout {
                 // Size | Quantity Underlined Tabs
                 HorizontalLayout {
-                    height: 38px;
+                    height: 34px;
                     vertical-stretch: 0;
 
                     SidebarSortTab {
@@ -124,56 +95,30 @@ export component ResultsSidebar inherits Rectangle {
                     }
                 }
 
-                Rectangle {
-                    height: 1px;
-                    vertical-stretch: 0;
-                    background: Theme.hairline;
-                }
+                HairlineDivider {}
 
                 // Auto select dropdown + compact Select all batch toggle
                 VerticalLayout {
-                    padding: 10px;
-                    spacing: 6px;
+                    padding: Theme.pad-sm + 2px;
+                    spacing: Theme.gap-sm;
                     vertical-stretch: 0;
 
-                    Rectangle {
-                        height: 32px;
-                        border-radius: 6px;
-                        border-width: 1px;
-                        border-color: root.auto-menu-open ? Theme.accent : Theme.border;
-                        background: auto-touch.has-hover ? Theme.row-hover : Theme.surface-card;
-
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            alignment: space-between;
-
-                            Text {
-                                text: "Auto select";
-                                font-family: Theme.font-ui;
-                                font-size: Theme.fs-small;
-                                color: Theme.text-muted;
-                                vertical-alignment: center;
-                            }
-
-                            VerticalLayout {
-                                alignment: center;
-                                ChevronDownIcon { icon-color: Theme.text-muted; }
-                            }
-                        }
-
-                        auto-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.auto-menu-open = !root.auto-menu-open; }
-                        }
+                    AppButton {
+                        label: "Auto select";
+                        size: ButtonSize.Sm;
+                        variant: ButtonVariant.Secondary;
+                        full-width: true;
+                        trailing-chevron: true;
+                        active: root.auto-menu-open;
+                        clicked => { root.auto-menu-open = !root.auto-menu-open; }
                     }
 
                     if root.group-items.length > 0 : Rectangle {
-                        height: 24px;
+                        height: 22px;
                         background: transparent;
 
                         HorizontalLayout {
-                            spacing: 6px;
+                            spacing: Theme.gap-sm;
                             alignment: start;
 
                             VerticalLayout {
@@ -221,7 +166,7 @@ export component ResultsSidebar inherits Rectangle {
                 ListView {
                     vertical-stretch: 1;
                     for item[idx] in root.group-items : Rectangle {
-                        height: 70px;
+                        height: 64px;
                         background: idx == root.active-group-index
                             ? Theme.row-selected
                             : (row-touch.has-hover ? Theme.row-hover : transparent);
@@ -236,18 +181,17 @@ export component ResultsSidebar inherits Rectangle {
                         }
 
                         HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 10px;
+                            padding-left: Theme.pad-sm + 2px;
+                            padding-right: Theme.pad-sm + 2px;
+                            spacing: Theme.gap;
 
-                            // Thumbnail + top-left batch checkbox
                             VerticalLayout {
                                 horizontal-stretch: 0;
                                 alignment: center;
                                 Rectangle {
-                                    width: 48px;
-                                    height: 48px;
-                                    border-radius: 6px;
+                                    width: Theme.list-thumb-w;
+                                    height: Theme.list-thumb-h;
+                                    border-radius: Theme.radius-thumb;
                                     background: Theme.surface-tile;
                                     clip: true;
 
@@ -258,7 +202,6 @@ export component ResultsSidebar inherits Rectangle {
                                         image-fit: cover;
                                     }
 
-                                    // Corner Batch Checkbox
                                     Rectangle {
                                         visible: item.batch_selected || row-touch.has-hover || chk-touch.has-hover;
                                         x: 2px;
@@ -268,7 +211,7 @@ export component ResultsSidebar inherits Rectangle {
                                         border-radius: 4px;
                                         border-width: item.batch_selected ? 0px : 1.5px;
                                         border-color: Theme.on-accent;
-                                        background: item.batch_selected ? Theme.danger : #0F172A88;
+                                        background: item.batch_selected ? Theme.danger : Theme.preview-scrim;
 
                                         if item.batch_selected : CheckIcon {
                                             x: 2px;
@@ -286,14 +229,13 @@ export component ResultsSidebar inherits Rectangle {
                                 }
                             }
 
-                            // Group N + "selected | total" + total size
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 alignment: center;
-                                spacing: 2px;
+                                spacing: 1px;
 
                                 HorizontalLayout {
-                                    spacing: 4px;
+                                    spacing: Theme.gap-xs;
                                     Text {
                                         text: "Group " + (idx + 1);
                                         font-family: Theme.font-ui;
@@ -313,7 +255,7 @@ export component ResultsSidebar inherits Rectangle {
                                 }
 
                                 Text {
-                                    text: item.selected_count + " | " + item.member_count + "  · " + item.kind_label;
+                                    text: item.selected_count + " | " + item.member_count + " · " + item.kind_label;
                                     font-family: Theme.font-ui;
                                     font-size: Theme.fs-label;
                                     color: item.selected_count > 0 ? Theme.accent : Theme.text-muted;
@@ -332,33 +274,29 @@ export component ResultsSidebar inherits Rectangle {
                     }
                 }
 
-                Rectangle {
-                    height: 1px;
-                    vertical-stretch: 0;
-                    background: Theme.hairline;
-                }
+                HairlineDivider {}
 
-                // Bottom Sidebar Totals Footer ("38 Group(s) in total." / "78 images/90.30 MB")
+                // Compact totals footer
                 VerticalLayout {
-                    padding: 10px;
+                    padding: Theme.pad-sm + 2px;
                     spacing: 2px;
                     vertical-stretch: 0;
 
                     HorizontalLayout {
                         alignment: start;
-                        spacing: 4px;
+                        spacing: Theme.gap-xs;
                         Text {
                             text: root.group-items.length;
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
+                            font-size: Theme.fs-label;
                             font-weight: 600;
                             color: Theme.accent;
                         }
                         Text {
-                            text: "Group(s) in total.";
+                            text: "Group(s) in total";
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            color: Theme.text;
+                            font-size: Theme.fs-label;
+                            color: Theme.text-muted;
                         }
                     }
 
@@ -368,73 +306,70 @@ export component ResultsSidebar inherits Rectangle {
                         Text {
                             text: root.total-images-count;
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
+                            font-size: Theme.fs-label;
                             font-weight: 600;
                             color: Theme.accent;
                         }
                         Text {
-                            text: "images /";
+                            text: "images ·";
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            color: Theme.text;
+                            font-size: Theme.fs-label;
+                            color: Theme.text-muted;
                         }
                         Text {
                             text: root.total-images-size;
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
+                            font-size: Theme.fs-label;
                             font-weight: 600;
-                            color: Theme.accent;
+                            color: Theme.text-strong;
                         }
                     }
                 }
             }
         }
 
-        // Bottom-left Back Button
-        AppButton {
-            width: 96px;
-            label: "Back";
-            variant: ButtonVariant.Secondary;
-            clicked => { root.go-back(); }
+        // Compact Bottom-left Back Button
+        HorizontalLayout {
+            alignment: start;
+            AppButton {
+                label: "Back";
+                size: ButtonSize.Sm;
+                variant: ButtonVariant.Secondary;
+                clicked => { root.go-back(); }
+            }
         }
     }
 
     // Popover Auto-Select Menu
-    if root.auto-menu-open : Rectangle {
-        x: 10px;
-        y: 84px;
-        width: parent.width - 20px;
-        height: 180px;
-        border-radius: 8px;
-        border-width: 1px;
-        border-color: Theme.hairline;
-        background: Theme.glass-modal;
-        drop-shadow-blur: 18px;
-        drop-shadow-offset-y: 6px;
-        drop-shadow-color: Theme.shadow-card;
+    if root.auto-menu-open : AppPopoverSurface {
+        x: Theme.pad-sm + 2px;
+        y: 74px;
+        width: parent.width - (Theme.pad-sm + 2px) * 2;
+        height: Theme.menu-row-h * 5 + 18px;
 
         VerticalLayout {
-            padding: 5px;
+            padding: Theme.pad-xs + 1px;
             spacing: 2px;
 
-            AutoSelectOption {
+            AppMenuRow {
                 label: "Keep Best Quality";
                 clicked => { root.auto-menu-open = false; root.apply-auto-select(0); }
             }
-            AutoSelectOption {
+            AppMenuRow {
                 label: "Keep Oldest";
                 clicked => { root.auto-menu-open = false; root.apply-auto-select(1); }
             }
-            AutoSelectOption {
+            AppMenuRow {
                 label: "Keep Newest";
                 clicked => { root.auto-menu-open = false; root.apply-auto-select(2); }
             }
-            AutoSelectOption {
+            AppMenuRow {
                 label: "Keep Largest File";
                 clicked => { root.auto-menu-open = false; root.apply-auto-select(3); }
             }
-            AutoSelectOption {
+            AppMenuRow {
                 label: "Deselect All";
+                danger: true;
                 clicked => { root.auto-menu-open = false; root.apply-auto-select(4); }
             }
         }

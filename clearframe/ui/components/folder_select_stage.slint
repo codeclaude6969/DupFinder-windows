@@ -1,9 +1,10 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
+import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
+import { AppCard, HairlineDivider } from "./common.slint";
 import { FolderItem } from "./folder_panel.slint";
-import { CloseIcon, PlusCircleIcon, SettingsIcon, SolidFolderIcon } from "./icons.slint";
+import { CloseIcon, FolderIcon, PlusCircleIcon, SettingsIcon } from "./icons.slint";
 
 export component FolderSelectStage inherits Rectangle {
     in property <int> scan-mode: 0;
@@ -24,65 +25,69 @@ export component FolderSelectStage inherits Rectangle {
     background: Theme.surface-card;
 
     VerticalLayout {
-        padding-left: 44px;
-        padding-right: 44px;
+        padding-left: 48px;
+        padding-right: 48px;
         padding-top: 18px;
-        padding-bottom: 24px;
-        spacing: 16px;
+        padding-bottom: 22px;
+        spacing: Theme.gap-lg;
         alignment: center;
 
-        Text {
-            text: root.scan-mode == 1
-                ? "Select folders to scan for similar photos"
-                : "Select folders to scan for duplicates";
-            font-family: Theme.font-title;
-            font-size: 20px;
-            font-weight: 700;
-            color: Theme.text-strong;
-            horizontal-alignment: center;
+        VerticalLayout {
+            spacing: Theme.gap-xs;
+            Text {
+                text: root.scan-mode == 1
+                    ? "Select folders for similar photos"
+                    : "Select folders to scan";
+                font-family: Theme.font-title;
+                font-size: Theme.fs-hero;
+                font-weight: 700;
+                color: Theme.text-strong;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "Choose drives or drop any folder into this window to include it.";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+            }
         }
 
-        // Main Drive & Folder Card Container
-        Rectangle {
+        // Clean single-elevation folder list card
+        AppCard {
             vertical-stretch: 1;
-            min-height: 280px;
-            max-height: 440px;
-            border-radius: 10px;
-            border-width: 1px;
-            border-color: Theme.hairline;
-            background: Theme.surface-card;
-            clip: true;
+            min-height: 250px;
+            max-height: 410px;
 
             VerticalLayout {
-                // Soft sky-tinted header row with Select All
+                // Quiet neutral header row
                 Rectangle {
-                    height: 42px;
+                    height: Theme.toolbar-h;
                     vertical-stretch: 0;
-                    background: Theme.accent-tint;
+                    background: Theme.glass-sidebar;
 
                     HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
+                        padding-left: Theme.pad-md;
+                        padding-right: Theme.pad-md;
 
                         AppCheckBox {
-                            label: "Select All";
+                            label: "Select all";
                             checked: root.all-selected;
                             toggled(val) => { root.toggle-all(val); }
                         }
                     }
 
                     Rectangle {
-                        y: parent.height - 1px;
-                        height: 1px;
+                        y: parent.height - Theme.border-w;
+                        height: Theme.border-w;
                         background: Theme.hairline;
                     }
                 }
 
-                // Scrollable drives & folders list
                 ListView {
                     vertical-stretch: 1;
                     for folder in root.folders : Rectangle {
-                        height: 40px;
+                        height: 38px;
                         background: row-touch.has-hover ? Theme.row-hover : transparent;
 
                         row-touch := TouchArea {
@@ -91,9 +96,9 @@ export component FolderSelectStage inherits Rectangle {
                         }
 
                         HorizontalLayout {
-                            padding-left: 14px;
-                            padding-right: 10px;
-                            spacing: 8px;
+                            padding-left: Theme.pad-md;
+                            padding-right: Theme.pad-sm;
+                            spacing: Theme.gap;
 
                             VerticalLayout {
                                 horizontal-stretch: 0;
@@ -108,7 +113,11 @@ export component FolderSelectStage inherits Rectangle {
                             VerticalLayout {
                                 horizontal-stretch: 0;
                                 alignment: center;
-                                SolidFolderIcon {}
+                                FolderIcon {
+                                    width: 14px;
+                                    height: 14px;
+                                    icon-color: folder.enabled ? Theme.accent : Theme.text-muted;
+                                }
                             }
 
                             Text {
@@ -117,7 +126,7 @@ export component FolderSelectStage inherits Rectangle {
                                 font-family: Theme.font-ui;
                                 font-size: Theme.fs-ui;
                                 font-weight: 500;
-                                color: Theme.text;
+                                color: Theme.text-strong;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
@@ -136,30 +145,35 @@ export component FolderSelectStage inherits Rectangle {
                                 horizontal-stretch: 0;
                                 alignment: center;
                                 rm-btn := AppIconButton {
+                                    size: ButtonSize.Xs;
                                     accessible-text: "Remove " + folder.path;
                                     subtle: true;
                                     clicked => { root.remove-folder(folder.id); }
 
                                     CloseIcon {
-                                        width: 11px;
-                                        height: 11px;
+                                        width: 10px;
+                                        height: 10px;
                                         icon-color: rm-btn.hovered ? Theme.danger : Theme.text-muted;
                                     }
                                 }
                             }
                         }
+
+                        Rectangle {
+                            y: parent.height - Theme.border-w;
+                            x: Theme.pad-md;
+                            width: parent.width - Theme.pad-md * 2;
+                            height: Theme.border-w;
+                            background: Theme.glass-bar;
+                        }
                     }
                 }
 
-                Rectangle {
-                    height: 1px;
-                    vertical-stretch: 0;
-                    background: Theme.hairline;
-                }
+                HairlineDivider {}
 
-                // Bottom "+ Select Folder" action strip
+                // Bottom "+ Add Folder" strip
                 Rectangle {
-                    height: 44px;
+                    height: Theme.toolbar-h;
                     vertical-stretch: 0;
                     background: add-touch.has-hover ? Theme.row-hover : Theme.surface-card;
 
@@ -169,8 +183,9 @@ export component FolderSelectStage inherits Rectangle {
                     }
 
                     HorizontalLayout {
-                        padding-left: 16px;
-                        spacing: 8px;
+                        padding-left: Theme.pad-md;
+                        padding-right: Theme.pad-md;
+                        spacing: Theme.gap-sm;
                         alignment: start;
 
                         VerticalLayout {
@@ -180,18 +195,20 @@ export component FolderSelectStage inherits Rectangle {
                         }
 
                         Text {
-                            text: "Select Folder";
+                            text: "Add Folder";
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-ui;
+                            font-size: Theme.fs-small;
                             font-weight: 600;
                             color: Theme.accent;
                             vertical-alignment: center;
                         }
 
+                        Rectangle { horizontal-stretch: 1; }
+
                         Text {
-                            text: "· or drag & drop folders anywhere";
+                            text: "Drag & drop supported";
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
+                            font-size: Theme.fs-label;
                             color: Theme.text-muted;
                             vertical-alignment: center;
                         }
@@ -200,12 +217,14 @@ export component FolderSelectStage inherits Rectangle {
             }
         }
 
-        // Settings trigger bar right below folder card
+        // Quiet neutral settings strip
         Rectangle {
-            height: 42px;
+            height: 36px;
             vertical-stretch: 0;
             border-radius: Theme.radius-btn;
-            background: set-touch.has-hover ? Theme.accent-soft : Theme.accent-tint;
+            border-width: Theme.border-w;
+            border-color: Theme.hairline;
+            background: set-touch.has-hover ? Theme.row-hover : Theme.glass-sidebar;
 
             set-touch := TouchArea {
                 mouse-cursor: pointer;
@@ -213,15 +232,15 @@ export component FolderSelectStage inherits Rectangle {
             }
 
             HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
+                padding-left: Theme.pad-md;
+                padding-right: Theme.pad-md;
                 alignment: space-between;
 
                 Text {
-                    text: "Settings";
+                    text: "Detection & safety settings";
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 600;
+                    font-size: Theme.fs-small;
+                    font-weight: 500;
                     color: Theme.text;
                     vertical-alignment: center;
                 }
@@ -236,47 +255,24 @@ export component FolderSelectStage inherits Rectangle {
             }
         }
 
-        // Centered Back & Scan CTAs
+        // Compact Centered Back & Start Scan CTAs
         HorizontalLayout {
             alignment: center;
-            spacing: 14px;
-            padding-top: 4px;
+            spacing: Theme.gap;
 
             AppButton {
-                width: 122px;
                 label: "Back";
+                size: ButtonSize.Md;
                 variant: ButtonVariant.Secondary;
                 clicked => { root.go-back(); }
             }
 
-            scan-cta := Rectangle {
-                width: 122px;
-                height: Theme.btn-h-lg;
-                border-radius: Theme.radius-btn;
-                background: !root.any-selected
-                    ? Theme.accent-disabled
-                    : (scan-touch.pressed ? Theme.accent-pressed : (scan-touch.has-hover ? Theme.accent-hover : Theme.accent));
-
-                animate background { duration: 100ms; easing: ease-out; }
-
-                accessible-role: button;
-                accessible-label: "Start scanning selected folders";
-
-                Text {
-                    text: "Scan";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 600;
-                    color: Theme.on-accent;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-
-                scan-touch := TouchArea {
-                    enabled: root.any-selected;
-                    mouse-cursor: root.any-selected ? pointer : default;
-                    clicked => { root.start-scan(); }
-                }
+            AppButton {
+                label: "Start Scan";
+                size: ButtonSize.Md;
+                variant: ButtonVariant.Primary;
+                enabled: root.any-selected;
+                clicked => { root.start-scan(); }
             }
         }
     }

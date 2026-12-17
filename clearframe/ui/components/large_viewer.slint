@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { GlassBarSurface, HairlineDivider } from "./common.slint";
+import { AppButton, AppIconButton, AppSegmentTab, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppSegmentedShell, HairlineDivider } from "./common.slint";
 import { ComparisonMetadata } from "./group_row.slint";
 import {
     CloseIcon,
@@ -10,65 +10,36 @@ import {
     ZoomInIcon,
     ZoomOutIcon,
 } from "./icons.slint";
-
-component ViewerSwitchTab inherits Rectangle {
-    in property <string> label;
-    in property <bool> active: false;
-    in property <color> role-color: Theme.text;
-    callback clicked();
-
-    horizontal-stretch: 1;
-    height: Theme.btn-h;
-    border-radius: Theme.radius-seg;
-    background: root.active
-        ? Theme.segment-active
-        : (touch.has-hover ? Theme.row-hover : transparent);
-    drop-shadow-blur: root.active ? 8px : 0px;
-    drop-shadow-offset-y: root.active ? 2px : 0px;
-    drop-shadow-color: root.active ? Theme.shadow-bar : transparent;
-
-    animate background { duration: 100ms; easing: ease-out; }
-
-    Text {
-        text: root.label;
-        font-family: Theme.font-ui;
-        font-size: Theme.fs-small;
-        font-weight: root.active ? 600 : 500;
-        color: root.active ? root.role-color : Theme.text-muted;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    accessible-role: button;
-    accessible-label: "Inspect " + root.label + " image";
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+import { ZoomableComparePane } from "./large_viewer_canvas.slint";
+import { LargeViewerHudBar } from "./large_viewer_hud.slint";
+import { ZoomableWipeStage } from "./large_viewer_wipe.slint";
 
 export component LargeImageViewer inherits Rectangle {
     in property <bool> visible-viewer: false;
     in property <int> active-group-id: -1;
     in property <ComparisonMetadata> meta;
-    in property <image> preview;
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in-out property <int> compare-mode: 0; // 0: Side by Side, 1: Drag Wipe, 2: Keep, 3: Remove
+    in-out property <int> wipe-percent: 50;
     in-out property <bool> viewing-compare: true;
-    in-out property <bool> fit-mode: true;
-    in-out property <int> zoom-pct: 100;
+    in-out property <float> zoom-scale: 1.0;
+    in-out property <bool> crisp-pixels: false;
     in-out property <length> pan-x: 0px;
     in-out property <length> pan-y: 0px;
 
-    property <int> current-entry-id: root.viewing-compare ? root.meta.cand_entry_id : root.meta.keep_entry_id;
-    property <string> current-name: root.viewing-compare ? root.meta.cand_name : root.meta.keep_name;
-    property <string> current-dir: root.viewing-compare ? root.meta.cand_dir : root.meta.keep_dir;
-    property <string> current-res: root.viewing-compare ? root.meta.cand_resolution : root.meta.keep_resolution;
-    property <string> current-size: root.viewing-compare ? root.meta.cand_size : root.meta.keep_size;
-    property <string> current-modified: root.viewing-compare ? root.meta.cand_modified : root.meta.keep_modified;
-    property <string> current-hash: root.viewing-compare ? root.meta.cand_hash : root.meta.keep_hash;
+    property <bool> is-fit: root.zoom-scale <= 1.02;
+    property <int> display-zoom-pct: Math.round(root.zoom-scale * 100.0);
+    property <bool> target-is-cand: root.compare-mode == 2
+        ? false
+        : (root.compare-mode == 3 ? true : root.viewing-compare);
+    property <int> current-entry-id: root.target-is-cand ? root.meta.cand_entry_id : root.meta.keep_entry_id;
+    property <string> current-name: root.target-is-cand ? root.meta.cand_name : root.meta.keep_name;
+    property <string> current-dir: root.target-is-cand ? root.meta.cand_dir : root.meta.keep_dir;
+    property <string> current-modified: root.target-is-cand ? root.meta.cand_modified : root.meta.keep_modified;
+    property <string> current-hash: root.target-is-cand ? root.meta.cand_hash : root.meta.keep_hash;
 
     callback close();
-    callback switch-target(bool);
     callback open-external(int, int);
     callback open-with(int, int);
     callback reveal-in-folder(int, int);
@@ -82,9 +53,9 @@ export component LargeImageViewer inherits Rectangle {
         TouchArea {}
 
         VerticalLayout {
-            // Top Toolbar
+            // Compact Top Toolbar
             Rectangle {
-                height: 54px;
+                height: 46px;
                 vertical-stretch: 0;
                 background: Theme.glass-header;
 
@@ -95,6 +66,7 @@ export component LargeImageViewer inherits Rectangle {
                         padding-right: Theme.pad-main-h;
                         spacing: Theme.gap;
 
+                        // Left: Reusable Compare Mode Segmented Control + Match Readout
                         HorizontalLayout {
                             horizontal-stretch: 1;
                             spacing: Theme.gap;
@@ -103,125 +75,109 @@ export component LargeImageViewer inherits Rectangle {
                                 horizontal-stretch: 0;
                                 alignment: center;
 
-                                Rectangle {
-                                    width: 172px;
-                                    height: Theme.seg-bar-h;
-                                    border-radius: Theme.radius-btn;
-                                    border-width: 1px;
-                                    border-color: Theme.border-soft;
-                                    background: Theme.glass-bar;
+                                AppSegmentedShell {
+                                    width: 288px;
 
-                                    HorizontalLayout {
-                                        padding: 3px;
-                                        spacing: 3px;
+                                    AppSegmentTab {
+                                        label: "Side by Side";
+                                        active: root.compare-mode == 0;
+                                        active-color: Theme.accent;
+                                        clicked => { root.compare-mode = 0; }
+                                    }
 
-                                        ViewerSwitchTab {
-                                            label: "Keep";
-                                            active: !root.viewing-compare;
-                                            role-color: Theme.accent;
-                                            clicked => {
-                                                root.fit-mode = true;
-                                                root.zoom-pct = 100;
-                                                root.pan-x = 0px;
-                                                root.pan-y = 0px;
-                                                root.switch-target(false);
-                                            }
+                                    AppSegmentTab {
+                                        label: "Drag Wipe";
+                                        active: root.compare-mode == 1;
+                                        active-color: Theme.accent;
+                                        clicked => { root.compare-mode = 1; }
+                                    }
+
+                                    AppSegmentTab {
+                                        label: "Keep";
+                                        active: root.compare-mode == 2;
+                                        active-color: Theme.accent;
+                                        clicked => {
+                                            root.compare-mode = 2;
+                                            root.viewing-compare = false;
                                         }
-                                        ViewerSwitchTab {
-                                            label: "Remove";
-                                            active: root.viewing-compare;
-                                            role-color: Theme.danger;
-                                            clicked => {
-                                                root.fit-mode = true;
-                                                root.zoom-pct = 100;
-                                                root.pan-x = 0px;
-                                                root.pan-y = 0px;
-                                                root.switch-target(true);
-                                            }
+                                    }
+
+                                    AppSegmentTab {
+                                        label: "Remove";
+                                        active: root.compare-mode == 3;
+                                        active-color: Theme.danger;
+                                        clicked => {
+                                            root.compare-mode = 3;
+                                            root.viewing-compare = true;
                                         }
                                     }
                                 }
                             }
 
                             Text {
-                                text: root.current-name;
-                                font-family: Theme.font-title;
-                                font-size: Theme.fs-title;
-                                font-weight: 600;
-                                color: Theme.text;
-                                overflow: elide;
-                                horizontal-stretch: 1;
-                                vertical-alignment: center;
-                            }
-
-                            Text {
-                                text: root.current-res + " · " + root.current-size;
+                                text: root.meta.cand_similarity;
                                 font-family: Theme.font-ui;
                                 font-size: Theme.fs-small;
-                                font-weight: 500;
-                                color: Theme.text-muted;
+                                font-weight: 600;
+                                color: Theme.accent;
                                 horizontal-stretch: 0;
                                 vertical-alignment: center;
                             }
+
+                            Rectangle { horizontal-stretch: 1; }
                         }
 
-                        // Zoom Controls
+                        // Center: Synced Pro Zoom Controls
                         VerticalLayout {
                             horizontal-stretch: 0;
                             alignment: center;
                             HorizontalLayout {
-                                spacing: 6px;
+                                spacing: Theme.gap-xs;
 
                                 AppIconButton {
+                                    size: ButtonSize.Sm;
                                     accessible-text: "Zoom out";
                                     clicked => {
-                                        if (root.fit-mode) {
-                                            root.fit-mode = false;
-                                            root.zoom-pct = 75;
-                                        } else if (root.zoom-pct <= 75) {
-                                            root.fit-mode = true;
-                                            root.zoom-pct = 100;
+                                        if (root.zoom-scale <= 1.15) {
+                                            root.zoom-scale = 1.0;
                                             root.pan-x = 0px;
                                             root.pan-y = 0px;
                                         } else {
-                                            root.zoom-pct = Math.max(50, root.zoom-pct - 25);
+                                            root.pan-x = root.pan-x * 0.8;
+                                            root.pan-y = root.pan-y * 0.8;
+                                            root.zoom-scale = Math.max(1.0, root.zoom-scale / 1.25);
                                         }
                                     }
                                     ZoomOutIcon { icon-color: Theme.text; }
                                 }
 
                                 Text {
-                                    text: root.fit-mode ? "Fit" : (root.zoom-pct + "%");
+                                    text: root.is-fit ? "Fit" : (root.display-zoom-pct + "%");
                                     font-family: Theme.font-ui;
                                     font-size: Theme.fs-small;
                                     font-weight: 600;
-                                    color: root.fit-mode ? Theme.text-muted : Theme.accent;
-                                    width: 44px;
+                                    color: root.is-fit ? Theme.text-muted : Theme.accent;
+                                    width: 40px;
                                     horizontal-stretch: 0;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
 
                                 AppIconButton {
+                                    size: ButtonSize.Sm;
                                     accessible-text: "Zoom in";
                                     clicked => {
-                                        if (root.fit-mode) {
-                                            root.fit-mode = false;
-                                            root.zoom-pct = 150;
-                                        } else {
-                                            root.zoom-pct = Math.min(500, root.zoom-pct + 25);
-                                        }
+                                        root.zoom-scale = Math.min(8.0, Math.max(1.0, root.zoom-scale) * 1.25);
                                     }
                                     ZoomInIcon { icon-color: Theme.text; }
                                 }
 
                                 AppButton {
                                     label: "Fit";
-                                    titlebar: true;
-                                    variant: root.fit-mode ? ButtonVariant.Primary : ButtonVariant.Secondary;
+                                    size: ButtonSize.Sm;
+                                    variant: root.is-fit ? ButtonVariant.Primary : ButtonVariant.Secondary;
                                     clicked => {
-                                        root.fit-mode = true;
-                                        root.zoom-pct = 100;
+                                        root.zoom-scale = 1.0;
                                         root.pan-x = 0px;
                                         root.pan-y = 0px;
                                     }
@@ -229,28 +185,51 @@ export component LargeImageViewer inherits Rectangle {
 
                                 AppButton {
                                     label: "200%";
-                                    titlebar: true;
-                                    variant: (!root.fit-mode && root.zoom-pct == 200) ? ButtonVariant.Primary : ButtonVariant.Secondary;
+                                    size: ButtonSize.Sm;
+                                    variant: (!root.is-fit && root.display-zoom-pct == 200)
+                                        ? ButtonVariant.Primary
+                                        : ButtonVariant.Secondary;
                                     clicked => {
-                                        root.fit-mode = false;
-                                        root.zoom-pct = 200;
+                                        root.zoom-scale = 2.0;
                                         root.pan-x = 0px;
                                         root.pan-y = 0px;
+                                    }
+                                }
+
+                                AppButton {
+                                    label: "400%";
+                                    size: ButtonSize.Sm;
+                                    variant: (!root.is-fit && root.display-zoom-pct == 400)
+                                        ? ButtonVariant.Primary
+                                        : ButtonVariant.Secondary;
+                                    clicked => {
+                                        root.zoom-scale = 4.0;
+                                        root.pan-x = 0px;
+                                        root.pan-y = 0px;
+                                    }
+                                }
+
+                                AppButton {
+                                    label: "Crisp";
+                                    size: ButtonSize.Sm;
+                                    variant: root.crisp-pixels ? ButtonVariant.Primary : ButtonVariant.Secondary;
+                                    clicked => {
+                                        root.crisp-pixels = !root.crisp-pixels;
                                     }
                                 }
                             }
                         }
 
-                        // External App, Open With, Open Folder, Delete & Close
+                        // Right: Compact File Actions & Close
                         VerticalLayout {
                             horizontal-stretch: 0;
                             alignment: center;
                             HorizontalLayout {
-                                spacing: 6px;
+                                spacing: Theme.gap-xs;
 
                                 AppButton {
                                     label: "Open";
-                                    titlebar: true;
+                                    size: ButtonSize.Sm;
                                     has-icon: true;
                                     variant: ButtonVariant.Secondary;
                                     enabled: root.current-entry-id >= 0;
@@ -258,15 +237,15 @@ export component LargeImageViewer inherits Rectangle {
                                         root.open-external(root.active-group-id, root.current-entry-id);
                                     }
                                     ExternalOpenIcon {
-                                        width: 13px;
-                                        height: 13px;
+                                        width: 12px;
+                                        height: 12px;
                                         icon-color: Theme.accent;
                                     }
                                 }
 
                                 AppButton {
                                     label: "Open With";
-                                    titlebar: true;
+                                    size: ButtonSize.Sm;
                                     variant: ButtonVariant.Secondary;
                                     enabled: root.current-entry-id >= 0;
                                     clicked => {
@@ -276,7 +255,7 @@ export component LargeImageViewer inherits Rectangle {
 
                                 AppButton {
                                     label: "Folder";
-                                    titlebar: true;
+                                    size: ButtonSize.Sm;
                                     has-icon: true;
                                     variant: ButtonVariant.Secondary;
                                     enabled: root.current-entry-id >= 0;
@@ -284,15 +263,15 @@ export component LargeImageViewer inherits Rectangle {
                                         root.reveal-in-folder(root.active-group-id, root.current-entry-id);
                                     }
                                     FolderIcon {
-                                        width: 13px;
-                                        height: 13px;
+                                        width: 12px;
+                                        height: 12px;
                                         icon-color: Theme.text-muted;
                                     }
                                 }
 
                                 AppButton {
                                     label: "Delete";
-                                    titlebar: true;
+                                    size: ButtonSize.Sm;
                                     has-icon: true;
                                     variant: ButtonVariant.Danger;
                                     enabled: root.current-entry-id >= 0;
@@ -304,18 +283,17 @@ export component LargeImageViewer inherits Rectangle {
                                         );
                                     }
                                     TrashIcon {
-                                        width: 13px;
-                                        height: 13px;
+                                        width: 12px;
+                                        height: 12px;
                                         icon-color: Theme.on-accent;
                                     }
                                 }
 
                                 AppIconButton {
-                                    accessible-text: "Close large image viewer";
+                                    size: ButtonSize.Sm;
+                                    accessible-text: "Close compare viewer";
                                     clicked => { root.close(); }
-                                    CloseIcon {
-                                        icon-color: Theme.text;
-                                    }
+                                    CloseIcon { icon-color: Theme.text; }
                                 }
                             }
                         }
@@ -325,7 +303,7 @@ export component LargeImageViewer inherits Rectangle {
                 }
             }
 
-            // Zoom & Pan Canvas
+            // Main Comparison Canvas
             VerticalLayout {
                 vertical-stretch: 1;
                 padding-left: Theme.pad-main-h;
@@ -334,135 +312,102 @@ export component LargeImageViewer inherits Rectangle {
                 padding-bottom: Theme.pad-main-bottom;
                 spacing: Theme.gap;
 
-                viewport := Rectangle {
+                // Mode 0: Side-by-Side Synced Zoom & Pan
+                if root.compare-mode == 0 : HorizontalLayout {
                     vertical-stretch: 1;
-                    border-radius: Theme.radius-card;
-                    border-width: Theme.preview-border;
-                    border-color: root.viewing-compare ? Theme.danger : Theme.accent;
-                    background: Theme.preview-bg;
-                    clip: true;
-                    drop-shadow-blur: 24px;
-                    drop-shadow-offset-y: 8px;
-                    drop-shadow-color: Theme.shadow-card;
+                    spacing: Theme.gap-preview;
 
-                    if root.fit-mode : Image {
-                        source: root.preview;
-                        width: 100%;
-                        height: 100%;
-                        image-fit: contain;
+                    ZoomableComparePane {
+                        role-label: "KEEP";
+                        role-color: Theme.accent;
+                        file-name: root.meta.keep_name;
+                        res-label: root.meta.keep_resolution;
+                        res-tone: root.meta.keep_res_tone;
+                        size-label: root.meta.keep_size;
+                        size-tone: root.meta.keep_size_tone;
+                        preview: root.keep-preview;
+                        is-target: !root.target-is-cand;
+                        zoom-scale <=> root.zoom-scale;
+                        crisp-pixels <=> root.crisp-pixels;
+                        pan-x <=> root.pan-x;
+                        pan-y <=> root.pan-y;
+                        activate-target => { root.viewing-compare = false; }
                     }
 
-                    if !root.fit-mode : Image {
-                        source: root.preview;
-                        x: (viewport.width - self.width) / 2 + root.pan-x;
-                        y: (viewport.height - self.height) / 2 + root.pan-y;
-                        width: viewport.width * (root.zoom-pct * 1.0 / 100.0);
-                        height: viewport.height * (root.zoom-pct * 1.0 / 100.0);
-                        image-fit: contain;
-                    }
-
-                    if root.preview.width == 0 : Text {
-                        text: "Loading high-resolution preview...";
-                        font-family: Theme.font-ui;
-                        font-size: Theme.fs-ui;
-                        color: Theme.glass-input;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-
-                    canvas-touch := TouchArea {
-                        property <length> drag-start-x;
-                        property <length> drag-start-y;
-                        property <length> pan-start-x;
-                        property <length> pan-start-y;
-
-                        mouse-cursor: root.fit-mode ? pointer : (self.pressed ? grabbing : grab);
-
-                        pointer-event(ev) => {
-                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
-                                self.drag-start-x = self.mouse-x;
-                                self.drag-start-y = self.mouse-y;
-                                self.pan-start-x = root.pan-x;
-                                self.pan-start-y = root.pan-y;
-                            }
-                        }
-
-                        moved => {
-                            if (self.pressed && !root.fit-mode) {
-                                root.pan-x = self.pan-start-x + (self.mouse-x - self.drag-start-x);
-                                root.pan-y = self.pan-start-y + (self.mouse-y - self.drag-start-y);
-                            }
-                        }
-
-                        double-clicked => {
-                            if (root.fit-mode) {
-                                root.fit-mode = false;
-                                root.zoom-pct = 200;
-                            } else {
-                                root.fit-mode = true;
-                                root.zoom-pct = 100;
-                            }
-                            root.pan-x = 0px;
-                            root.pan-y = 0px;
-                        }
-
-                        scroll-event(ev) => {
-                            if (ev.delta-y > 0px) {
-                                if (root.fit-mode) {
-                                    root.fit-mode = false;
-                                    root.zoom-pct = 125;
-                                } else {
-                                    root.zoom-pct = Math.min(500, root.zoom-pct + 25);
-                                }
-                                return accept;
-                            }
-                            if (ev.delta-y < 0px) {
-                                if (!root.fit-mode) {
-                                    if (root.zoom-pct <= 75) {
-                                        root.fit-mode = true;
-                                        root.zoom-pct = 100;
-                                        root.pan-x = 0px;
-                                        root.pan-y = 0px;
-                                    } else {
-                                        root.zoom-pct = Math.max(50, root.zoom-pct - 25);
-                                    }
-                                }
-                                return accept;
-                            }
-                            reject
-                        }
+                    ZoomableComparePane {
+                        role-label: "REMOVE";
+                        role-color: Theme.danger;
+                        file-name: root.meta.cand_name;
+                        res-label: root.meta.cand_resolution;
+                        res-tone: root.meta.cand_res_tone;
+                        size-label: root.meta.cand_size;
+                        size-tone: root.meta.cand_size_tone;
+                        preview: root.candidate-preview;
+                        is-target: root.target-is-cand;
+                        zoom-scale <=> root.zoom-scale;
+                        crisp-pixels <=> root.crisp-pixels;
+                        pan-x <=> root.pan-x;
+                        pan-y <=> root.pan-y;
+                        activate-target => { root.viewing-compare = true; }
                     }
                 }
 
-                // Bottom Glass HUD Bar
-                GlassBarSurface {
-                    height: 44px;
-                    vertical-stretch: 0;
+                // Mode 1: Same-Position Interactive Drag Wipe
+                if root.compare-mode == 1 : ZoomableWipeStage {
+                    keep-preview: root.keep-preview;
+                    candidate-preview: root.candidate-preview;
+                    meta: root.meta;
+                    wipe-percent <=> root.wipe-percent;
+                    zoom-scale <=> root.zoom-scale;
+                    crisp-pixels <=> root.crisp-pixels;
+                    pan-x <=> root.pan-x;
+                    pan-y <=> root.pan-y;
+                }
 
-                    HorizontalLayout {
-                        padding-left: 18px;
-                        padding-right: 18px;
-                        spacing: Theme.gap;
+                // Mode 2: Single KEEP Full View
+                if root.compare-mode == 2 : ZoomableComparePane {
+                    role-label: "KEEP";
+                    role-color: Theme.accent;
+                    file-name: root.meta.keep_name;
+                    res-label: root.meta.keep_resolution;
+                    res-tone: root.meta.keep_res_tone;
+                    size-label: root.meta.keep_size;
+                    size-tone: root.meta.keep_size_tone;
+                    preview: root.keep-preview;
+                    is-target: true;
+                    zoom-scale <=> root.zoom-scale;
+                    crisp-pixels <=> root.crisp-pixels;
+                    pan-x <=> root.pan-x;
+                    pan-y <=> root.pan-y;
+                }
 
-                        Text {
-                            text: root.current-dir + " · " + root.current-modified + " · BLAKE3 " + root.current-hash;
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            color: Theme.text-muted;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                            vertical-alignment: center;
-                        }
+                // Mode 3: Single REMOVE Full View
+                if root.compare-mode == 3 : ZoomableComparePane {
+                    role-label: "REMOVE";
+                    role-color: Theme.danger;
+                    file-name: root.meta.cand_name;
+                    res-label: root.meta.cand_resolution;
+                    res-tone: root.meta.cand_res_tone;
+                    size-label: root.meta.cand_size;
+                    size-tone: root.meta.cand_size_tone;
+                    preview: root.candidate-preview;
+                    is-target: true;
+                    zoom-scale <=> root.zoom-scale;
+                    crisp-pixels <=> root.crisp-pixels;
+                    pan-x <=> root.pan-x;
+                    pan-y <=> root.pan-y;
+                }
 
-                        Text {
-                            text: "Scroll to zoom · Drag to pan · Esc to close";
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            color: Theme.text-muted;
-                            horizontal-stretch: 0;
-                            vertical-alignment: center;
-                        }
-                    }
+                LargeViewerHudBar {
+                    compare-mode: root.compare-mode;
+                    target-is-cand: root.target-is-cand;
+                    current-dir: root.current-dir;
+                    current-modified: root.current-modified;
+                    current-hash: root.current-hash;
+                    wipe-percent <=> root.wipe-percent;
+                    zoom-scale <=> root.zoom-scale;
+                    pan-x <=> root.pan-x;
+                    pan-y <=> root.pan-y;
                 }
             }
         }

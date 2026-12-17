@@ -1,6 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AppButton, ButtonVariant } from "./button.slint";
+import { AppButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppCard, HairlineDivider } from "./common.slint";
 import { GroupMemberItem } from "./group_row.slint";
 import { CircularGaugeRing, ScanningEmptyBoxGraphic } from "./wizard_illustrations.slint";
 
@@ -22,37 +23,32 @@ export component ScanningStage inherits Rectangle {
     background: transparent;
 
     VerticalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        padding-top: 6px;
-        padding-bottom: 14px;
-        spacing: 12px;
+        padding-left: Theme.pad-lg;
+        padding-right: Theme.pad-lg;
+        padding-top: Theme.gap-sm;
+        padding-bottom: Theme.pad-main-bottom;
+        spacing: Theme.gap;
 
-        // Top 2-Card Split (Left Progress Card + Right Live Cards Grid)
         HorizontalLayout {
             vertical-stretch: 1;
-            spacing: 12px;
+            spacing: Theme.gap;
 
             // Left Progress Summary Card
-            Rectangle {
-                width: 204px;
+            AppCard {
+                width: 212px;
                 horizontal-stretch: 0;
-                border-radius: Theme.radius-card;
-                border-width: 1px;
-                border-color: Theme.hairline;
-                background: Theme.surface-card;
 
                 VerticalLayout {
-                    padding: 18px;
-                    spacing: 14px;
+                    padding: Theme.pad-lg;
+                    spacing: Theme.gap-lg;
                     alignment: start;
 
                     Text {
                         text: root.is-scanning ? "Scanning" : "Scan Stopped";
                         font-family: Theme.font-title;
-                        font-size: 14px;
+                        font-size: Theme.fs-sub;
                         font-weight: 600;
-                        color: Theme.text;
+                        color: Theme.text-strong;
                         horizontal-alignment: center;
                     }
 
@@ -65,10 +61,10 @@ export component ScanningStage inherits Rectangle {
                     }
 
                     VerticalLayout {
-                        spacing: 4px;
+                        spacing: Theme.gap-xs;
 
                         Text {
-                            text: "Elapsed time " + root.elapsed-label;
+                            text: "Elapsed " + root.elapsed-label;
                             font-family: Theme.font-ui;
                             font-size: Theme.fs-small;
                             color: Theme.text-muted;
@@ -76,7 +72,7 @@ export component ScanningStage inherits Rectangle {
                         }
 
                         Text {
-                            text: root.current-folder != "" ? root.current-folder : "Preparing...";
+                            text: root.current-folder != "" ? root.current-folder : "Preparing folders...";
                             font-family: Theme.font-ui;
                             font-size: Theme.fs-label;
                             color: Theme.text;
@@ -85,51 +81,43 @@ export component ScanningStage inherits Rectangle {
                         }
                     }
 
-                    // Inner "Found" Stats Card
-                    Rectangle {
-                        height: 92px;
-                        border-radius: 10px;
-                        border-width: 1px;
-                        border-color: Theme.hairline;
-                        background: Theme.surface-card;
+                    HairlineDivider {}
 
-                        VerticalLayout {
-                            padding: 12px;
-                            spacing: 6px;
-                            alignment: center;
+                    VerticalLayout {
+                        spacing: Theme.gap-xs;
 
+                        Text {
+                            text: "Analyzed";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-label;
+                            font-weight: 500;
+                            color: Theme.text-muted;
+                        }
+
+                        HorizontalLayout {
+                            spacing: Theme.gap-xs;
                             Text {
-                                text: "Found";
+                                text: root.found-images;
                                 font-family: Theme.font-ui;
-                                font-size: Theme.fs-small;
-                                color: Theme.text-muted;
-                            }
-
-                            HorizontalLayout {
-                                spacing: 6px;
-                                Text {
-                                    text: root.found-images;
-                                    font-family: Theme.font-ui;
-                                    font-size: 14px;
-                                    font-weight: 700;
-                                    color: Theme.text-strong;
-                                }
-                                Text {
-                                    text: "images";
-                                    font-family: Theme.font-ui;
-                                    font-size: Theme.fs-small;
-                                    color: Theme.text-muted;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            Text {
-                                text: root.found-size-label;
-                                font-family: Theme.font-ui;
-                                font-size: 13px;
+                                font-size: Theme.fs-sub;
                                 font-weight: 700;
                                 color: Theme.text-strong;
                             }
+                            Text {
+                                text: "images";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-small;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Text {
+                            text: root.found-size-label;
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-ui;
+                            font-weight: 600;
+                            color: Theme.text;
                         }
                     }
 
@@ -137,21 +125,24 @@ export component ScanningStage inherits Rectangle {
                 }
             }
 
-            // Right Empty Box -> Live Card Grid Stage
-            stage-card := Rectangle {
+            // Right Live Preview Stage
+            stage-card := AppCard {
                 horizontal-stretch: 1;
                 min-width: 0px;
-                border-radius: Theme.radius-card;
-                border-width: 1px;
-                border-color: Theme.hairline;
-                background: Theme.surface-card;
-                clip: true;
 
                 if root.preview-items.length == 0 : VerticalLayout {
                     alignment: center;
+                    spacing: Theme.gap-sm;
                     HorizontalLayout {
                         alignment: center;
                         ScanningEmptyBoxGraphic {}
+                    }
+                    Text {
+                        text: "Indexing image headers...";
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-small;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
                     }
                 }
 
@@ -172,7 +163,9 @@ export component ScanningStage inherits Rectangle {
                             y: 16px + Math.floor(idx / grid-canvas.cols) * (grid-canvas.cell-h + 12px);
                             width: grid-canvas.cell-w;
                             height: grid-canvas.cell-h;
-                            border-radius: Theme.radius-thumb;
+                            border-radius: Theme.radius-thumb-lg;
+                            border-width: Theme.border-w;
+                            border-color: Theme.hairline;
                             background: Theme.surface-tile;
                             clip: true;
 
@@ -182,71 +175,35 @@ export component ScanningStage inherits Rectangle {
                                 height: 100%;
                                 image-fit: contain;
                             }
-
-                            // Subtle bottom-left circular indicator dot
-                            Rectangle {
-                                x: 10px;
-                                y: parent.height - self.height - 10px;
-                                width: 14px;
-                                height: 14px;
-                                border-radius: 7px;
-                                background: #FFFFFF;
-
-                                Rectangle {
-                                    x: 2px;
-                                    y: 2px;
-                                    width: 10px;
-                                    height: 10px;
-                                    border-radius: 5px;
-                                    background: #94A3B8;
-                                }
-                            }
                         }
                     }
                 }
             }
         }
 
-        // Bottom Bar: Back (left) + Stop scanning (right)
+        // Compact Bottom Bar
         HorizontalLayout {
-            height: Theme.btn-h-lg;
+            height: Theme.btn-h-sm;
             vertical-stretch: 0;
             alignment: space-between;
 
             AppButton {
-                width: 96px;
                 label: "Back";
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Secondary;
                 enabled: !root.is-scanning;
                 clicked => { root.go-back(); }
             }
 
-            stop-btn := Rectangle {
-                width: 128px;
-                height: Theme.btn-h-lg;
-                border-radius: Theme.radius-btn;
-                border-width: 1px;
-                border-color: Theme.accent;
-                background: stop-touch.has-hover ? Theme.accent-soft : Theme.surface-card;
-
-                Text {
-                    text: root.is-scanning ? "Stop scanning" : "Scan Again";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
-                    font-weight: 500;
-                    color: Theme.accent;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-
-                stop-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        if (root.is-scanning) {
-                            root.cancel-scan();
-                        } else {
-                            root.go-back();
-                        }
+            AppButton {
+                label: root.is-scanning ? "Stop Scanning" : "Scan Again";
+                size: ButtonSize.Sm;
+                variant: ButtonVariant.Secondary;
+                clicked => {
+                    if (root.is-scanning) {
+                        root.cancel-scan();
+                    } else {
+                        root.go-back();
                     }
                 }
             }

@@ -1,27 +1,37 @@
 export const LIGHT_TOKENS = {
-  bgCanvas: '#F4F5F7',
-  bgSurface: '#FFFFFF',
-  bgSubtle: '#F8F9FB',
-  bgTrack: '#EEF0F4',
-  bgHover: '#F2F4F7',
-  bgSelected: '#EFF6FF',
-  borderHairline: '#E6E8EE',
-  borderStrong: '#D1D5DF',
-  textPrimary: '#0B0F19',
-  textSecondary: '#475467',
-  textMuted: '#667085',
-  accentPrimary: '#2563EB',
-  accentHover: '#1D4ED8',
-  statusSafe: '#15803D',
-  statusSafeBg: '#F0FDF4',
+  bgCanvas: 'var(--cf-canvas)',
+  bgRail: 'var(--cf-rail)',
+  bgSurface: 'var(--cf-surface)',
+  bgSubtle: 'var(--cf-hover)',
+  bgTrack: 'var(--cf-tile)',
+  bgHover: 'var(--cf-hover)',
+  bgSelected: 'var(--cf-selected)',
+  borderHairline: 'var(--cf-hairline)',
+  borderStrong: 'var(--cf-border)',
+  textPrimary: 'var(--cf-text-strong)',
+  textSecondary: 'var(--cf-text)',
+  textMuted: 'var(--cf-text-muted)',
+  accentPrimary: 'var(--cf-accent)',
+  accentHover: 'var(--cf-accent-hover)',
+  accentSoft: 'var(--cf-accent-soft)',
+  accentBorder: 'var(--cf-accent-border)',
+  statusSafe: '#10B981',
+  statusSafeBg: '#ECFDF5',
   statusWarn: '#B45309',
   statusWarnBg: '#FFFBEB',
-  statusDanger: '#DC2626',
-  statusDangerBg: '#FEF2F2',
+  statusDanger: 'var(--cf-danger)',
+  statusDangerBg: 'var(--cf-danger-soft)',
+  statusDangerBorder: 'var(--cf-danger-border)',
 } as const;
 
 export const SURFACE_CARD =
-  'bg-white border border-[#E6E8EE] rounded-[14px] shadow-[0_1px_3px_rgba(11,15,25,0.04)]';
+  'bg-[var(--cf-surface)] border border-[var(--cf-hairline)] rounded-[var(--cf-radius-card)]';
 
 export const SUBTLE_PANEL =
-  'bg-[#F8F9FB] rounded-[10px]';
+  'bg-[var(--cf-rail)] border border-[var(--cf-hairline)] rounded-[var(--cf-radius-btn)]';
+
+export const POPOVER_SURFACE =
+  'bg-[var(--cf-surface)] border border-[var(--cf-hairline)] rounded-[var(--cf-radius-card)] shadow-[0_8px_24px_rgba(15,23,42,0.12)]';
+
+export const INPUT_FIELD =
+  'h-[var(--cf-btn-h-sm)] rounded-[var(--cf-radius-btn)] border border-[var(--cf-hairline)] bg-[var(--cf-rail)] text-[12px] text-[var(--cf-text-strong)] placeholder:text-[var(--cf-text-muted)] focus:outline-none focus:bg-[var(--cf-surface)] focus:border-[var(--cf-accent)] transition-colors';

@@ -6,12 +6,47 @@
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  /* Palette tokens (synced with clearframe/ui/theme.slint) */
+  --cf-canvas: #f5f6f8;
+  --cf-rail: #fafafb;
+  --cf-surface: #ffffff;
+  --cf-tile: #f3f4f6;
+  --cf-hover: #f7f8fa;
+  --cf-selected: #f0f5ff;
+  --cf-hairline: #e8eaef;
+  --cf-border: #d5dae3;
+  --cf-text-strong: #0b0f19;
+  --cf-text: #1f2937;
+  --cf-text-muted: #6b7280;
+  --cf-accent: #2563eb;
+  --cf-accent-hover: #1d4ed8;
+  --cf-accent-soft: #eff4ff;
+  --cf-accent-border: #dce7fb;
+  --cf-danger: #dc2626;
+  --cf-danger-hover: #b91c1c;
+  --cf-danger-soft: #fef2f2;
+  --cf-danger-border: #fecaca;
+  --cf-preview-bg: #111317;
+  --cf-preview-frame: #262a33;
+
+  /* Compact desktop sizing & radius tokens */
+  --cf-btn-h-xs: 24px;
+  --cf-btn-h-sm: 28px;
+  --cf-btn-h-md: 32px;
+  --cf-seg-bar-h: 30px;
+  --cf-seg-item-h: 24px;
+  --cf-radius-xs: 5px;
+  --cf-radius-btn: 7px;
+  --cf-radius-card: 10px;
+}
+
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #f4f5f7;
-    color: #0b0f19;
+    background-color: var(--cf-canvas);
+    color: var(--cf-text-strong);
   }
 
   h1,
@@ -30,9 +65,9 @@
 input[type='range'].cf-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 5px;
   border-radius: 9999px;
-  background: #eef0f4;
+  background: var(--cf-hairline);
   outline: none;
   cursor: pointer;
 }
@@ -40,30 +75,30 @@ input[type='range'].cf-slider {
 input[type='range'].cf-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
-  background: #ffffff;
-  border: 2.5px solid #2563eb;
+  background: var(--cf-surface);
+  border: 2px solid var(--cf-accent);
   box-shadow: 0 1px 3px rgba(11, 15, 25, 0.14);
   transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 120ms ease-out;
 }
 
 input[type='range'].cf-slider::-webkit-slider-thumb:hover {
   transform: scale(1.08);
-  border-color: #1d4ed8;
+  border-color: var(--cf-accent-hover);
 }
 
 input[type='range'].cf-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
-  background: #ffffff;
-  border: 2.5px solid #2563eb;
+  background: var(--cf-surface);
+  border: 2px solid var(--cf-accent);
   box-shadow: 0 1px 3px rgba(11, 15, 25, 0.14);
 }
 
-/* Subtle 2026 Precision Light scrollbars */
+/* Subtle Studio Minimal scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -74,10 +109,10 @@ input[type='range'].cf-slider::-moz-range-thumb {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d1d5df;
+  background: var(--cf-border);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #98a2b3;
+  background: #9ca3af;
 }

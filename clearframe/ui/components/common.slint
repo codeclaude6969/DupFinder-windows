@@ -1,27 +1,61 @@
 import { Theme } from "../theme.slint";
 
-export component GlassBarSurface inherits Rectangle {
-    background: Theme.glass-bar;
+export component AppCard inherits Rectangle {
+    background: Theme.surface-card;
     border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.border-soft;
-    drop-shadow-blur: 32px;
-    drop-shadow-offset-y: 12px;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    clip: true;
+}
+
+export component AppPopoverSurface inherits Rectangle {
+    background: Theme.glass-modal;
+    border-radius: Theme.radius-card;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: Theme.shadow-card;
+}
+
+export component AppSegmentedShell inherits Rectangle {
+    height: Theme.seg-bar-h;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-btn;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    background: Theme.glass-bar;
+
+    HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        @children
+    }
+}
+
+export component GlassBarSurface inherits Rectangle {
+    background: Theme.surface-card;
+    border-radius: Theme.radius-card;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    drop-shadow-blur: 10px;
+    drop-shadow-offset-y: 2px;
     drop-shadow-color: Theme.shadow-bar;
 }
 
 export component GlassModalSurface inherits Rectangle {
     background: Theme.glass-modal;
     border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.border-soft;
-    drop-shadow-blur: 32px;
-    drop-shadow-offset-y: 12px;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
     drop-shadow-color: Theme.shadow-card;
 }
 
 export component HairlineDivider inherits Rectangle {
-    height: 1px;
+    height: Theme.border-w;
+    vertical-stretch: 0;
     background: Theme.hairline;
 }
 
@@ -29,21 +63,20 @@ export component SectionHeading inherits Text {
     font-family: Theme.font-ui;
     font-size: Theme.fs-ui;
     font-weight: 600;
-    color: Theme.text;
+    color: Theme.text-strong;
 }
 
 export component EmptyStateBox inherits Rectangle {
     in property <string> title: "";
     in property <string> message;
 
-    background: Theme.glass-bar;
+    background: Theme.surface-card;
     border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: Theme.border-soft;
+    border-width: 0px;
 
     VerticalLayout {
         alignment: center;
-        spacing: Theme.gap;
+        spacing: Theme.gap-sm;
         padding: Theme.pad-main-h;
 
         if root.title != "" : Text {
@@ -51,7 +84,7 @@ export component EmptyStateBox inherits Rectangle {
             font-family: Theme.font-title;
             font-size: Theme.fs-title;
             font-weight: 600;
-            color: Theme.text;
+            color: Theme.text-strong;
             wrap: word-wrap;
             horizontal-alignment: center;
         }
@@ -80,7 +113,7 @@ export component AlertBanner inherits Rectangle {
 
     background: root.tone == AlertTone.Danger ? Theme.danger-soft : Theme.accent-soft;
     border-radius: Theme.radius-btn;
-    border-width: 1px;
+    border-width: Theme.border-w;
     border-color: root.tone == AlertTone.Danger ? Theme.danger-border : Theme.hairline;
 
     VerticalLayout {
@@ -108,7 +141,7 @@ export component LabeledRangeSlider inherits Rectangle {
     in-out property <int> value: 88;
     callback value-changed(int);
 
-    height: 60px;
+    height: 54px;
     background: transparent;
 
     accessible-role: slider;
@@ -141,7 +174,7 @@ export component LabeledRangeSlider inherits Rectangle {
         track-area := TouchArea {
             property <float> ratio: Math.clamp((root.value - root.minimum) / Math.max(1, root.maximum - root.minimum), 0.0, 1.0);
 
-            height: Theme.btn-h;
+            height: Theme.btn-h-sm;
             enabled: root.enabled;
             mouse-cursor: root.enabled ? pointer : default;
 
@@ -160,31 +193,31 @@ export component LabeledRangeSlider inherits Rectangle {
             }
 
             Rectangle {
-                height: 6px;
+                height: 5px;
                 y: (parent.height - self.height) / 2;
-                border-radius: 3px;
-                background: Theme.border-soft;
+                border-radius: 2.5px;
+                background: Theme.hairline;
 
                 Rectangle {
                     x: 0px;
                     height: 100%;
                     width: parent.width * track-area.ratio;
-                    border-radius: 3px;
+                    border-radius: 2.5px;
                     background: root.enabled ? Theme.accent : Theme.border;
                 }
             }
 
             Rectangle {
-                width: 16px;
-                height: 16px;
-                border-radius: 8px;
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
                 x: Math.clamp(parent.width * track-area.ratio - self.width / 2, 0px, parent.width - self.width);
                 y: (parent.height - self.height) / 2;
                 background: Theme.segment-active;
                 border-width: 2px;
                 border-color: root.enabled ? Theme.accent : Theme.border;
-                drop-shadow-blur: 6px;
-                drop-shadow-offset-y: 2px;
+                drop-shadow-blur: 5px;
+                drop-shadow-offset-y: 1px;
                 drop-shadow-color: Theme.shadow-bar;
             }
         }
@@ -200,11 +233,11 @@ export component DragDropOverlay inherits Rectangle {
         background: Theme.backdrop-scrim;
 
         GlassModalSurface {
-            width: 380px;
-            height: 164px;
+            width: 360px;
+            height: 144px;
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            border-width: 2px;
+            border-width: 1.5px;
             border-color: Theme.accent;
 
             VerticalLayout {
@@ -213,16 +246,16 @@ export component DragDropOverlay inherits Rectangle {
                 padding: Theme.pad-main-h;
 
                 Text {
-                    text: "Drop to Add Folders";
+                    text: "Drop to add folders";
                     font-family: Theme.font-title;
                     font-size: Theme.fs-title;
                     font-weight: 600;
-                    color: Theme.accent;
+                    color: Theme.text-strong;
                     horizontal-alignment: center;
                 }
 
                 Text {
-                    text: "Folders or image files will be added to your scan list";
+                    text: "Folders or image files will be added to your scan list.";
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-ui;
                     color: Theme.text-muted;

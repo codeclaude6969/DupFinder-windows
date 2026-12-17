@@ -24,7 +24,7 @@ export function TopBar({
   ];
 
   return (
-    <header className="h-14 bg-white border-b border-[#E6E8EE] px-6 flex items-center justify-between gap-8 shrink-0">
+    <header className="h-14 bg-white border-b border-[#E8EAEF] px-6 flex items-center justify-between gap-8 shrink-0">
       {/* Zone 1: Geometric Brand Mark + Single-Line Wordmark */}
       <div className="flex items-center gap-2.5 shrink-0">
         <svg
@@ -41,7 +41,7 @@ export function TopBar({
             width="13"
             height="13"
             rx="3.2"
-            stroke="#94A3B8"
+            stroke="#9CA3AF"
             strokeWidth="1.75"
           />
           <rect
@@ -50,7 +50,7 @@ export function TopBar({
             width="13"
             height="13"
             rx="3.2"
-            fill="#EFF6FF"
+            fill="#EFF4FF"
             stroke="#2563EB"
             strokeWidth="1.85"
           />
@@ -62,8 +62,8 @@ export function TopBar({
             strokeLinejoin="round"
           />
         </svg>
-        <span className="text-[15px] font-bold tracking-tight text-[#0B0F19] whitespace-nowrap font-[var(--font-display)] tabular-nums">
-          ClearFrame 0.3.8
+        <span className="text-[15px] font-bold tracking-tight text-[var(--cf-text-strong)] whitespace-nowrap font-[var(--font-display)] tabular-nums">
+          ClearFrame 0.3.12
         </span>
       </div>
 
@@ -76,10 +76,10 @@ export function TopBar({
               key={item.id}
               type="button"
               onClick={() => onChangeView(item.id)}
-              className={`h-full px-1 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+              className={`h-full px-1 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cf-accent)] ${
                 isActive
-                  ? 'text-[#2563EB] border-[#2563EB] font-semibold'
-                  : 'text-[#475467] font-medium border-transparent hover:text-[#0B0F19]'
+                  ? 'text-[var(--cf-accent)] border-[var(--cf-accent)] font-semibold'
+                  : 'text-[var(--cf-text-muted)] font-medium border-transparent hover:text-[var(--cf-text-strong)]'
               }`}
             >
               {item.label}
@@ -93,18 +93,18 @@ export function TopBar({
         {isScanning ? (
           <Button
             variant="secondary"
-            size="md"
+            size="sm"
             onClick={onCancelScan}
-            icon={<Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
+            icon={<Square className="w-3 h-3 fill-current" aria-hidden="true" />}
           >
             Stop
           </Button>
         ) : (
           <Button
             variant="primary"
-            size="md"
+            size="sm"
             onClick={onStartScan}
-            icon={<Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
+            icon={<Play className="w-3 h-3 fill-current" aria-hidden="true" />}
           >
             Scan
           </Button>

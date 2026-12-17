@@ -1,71 +1,120 @@
 import { Theme } from "../theme.slint";
+import { ChevronDownIcon } from "./icons.slint";
 
 export enum ButtonVariant {
     Primary,
     Secondary,
     Subtle,
+    SoftDanger,
     Danger,
+}
+
+export enum ButtonSize {
+    Xs,
+    Sm,
+    Md,
 }
 
 export component AppButton inherits Rectangle {
     in property <string> label;
     in property <ButtonVariant> variant: ButtonVariant.Secondary;
+    in property <ButtonSize> size: ButtonSize.Sm;
     in property <bool> enabled: true;
+    in property <bool> active: false;
     in property <bool> titlebar: false;
     in property <bool> has-icon: false;
+    in property <bool> trailing-chevron: false;
+    in property <bool> full-width: false;
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
-    horizontal-stretch: 0;
+    property <ButtonSize> eff-size: root.titlebar ? ButtonSize.Sm : root.size;
+    property <length> pad-x: root.eff-size == ButtonSize.Xs
+        ? Theme.btn-pad-xs
+        : (root.eff-size == ButtonSize.Md ? Theme.btn-pad-md : Theme.btn-pad-sm);
+
+    horizontal-stretch: root.full-width ? 1 : 0;
     vertical-stretch: 0;
-    height: root.titlebar ? Theme.btn-h : Theme.btn-h-lg;
-    min-width: 68px;
-    border-radius: Theme.radius-btn;
-    border-width: root.variant == ButtonVariant.Secondary ? 1px : 0px;
+    height: root.eff-size == ButtonSize.Xs
+        ? Theme.btn-h-xs
+        : (root.eff-size == ButtonSize.Md ? Theme.btn-h-md : Theme.btn-h-sm);
+    min-width: root.full-width
+        ? 0px
+        : (root.eff-size == ButtonSize.Xs
+            ? Theme.btn-min-w-xs
+            : (root.eff-size == ButtonSize.Md ? Theme.btn-min-w-md : Theme.btn-min-w-sm));
+    border-radius: root.eff-size == ButtonSize.Xs ? Theme.radius-seg : Theme.radius-btn;
+    border-width: (root.variant == ButtonVariant.Secondary || root.variant == ButtonVariant.SoftDanger)
+        ? Theme.border-w
+        : 0px;
     border-color: !root.enabled
-        ? Theme.border-soft
-        : (touch.has-hover ? Theme.text-muted : Theme.border);
+        ? Theme.hairline
+        : root.variant == ButtonVariant.SoftDanger
+            ? (touch.has-hover ? Theme.danger : Theme.danger-border)
+        : root.active
+            ? Theme.accent
+        : (touch.has-hover ? Theme.border : Theme.hairline);
 
     background: !root.enabled
-        ? Theme.glass-bar
+        ? (root.variant == ButtonVariant.SoftDanger ? Theme.glass-sidebar : Theme.glass-bar)
         : root.variant == ButtonVariant.Primary
             ? (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent))
         : root.variant == ButtonVariant.Danger
             ? (touch.pressed ? Theme.danger-pressed : (touch.has-hover ? Theme.danger-hover : Theme.danger))
+        : root.variant == ButtonVariant.SoftDanger
+            ? (touch.pressed ? Theme.danger-pressed : (touch.has-hover ? Theme.danger : Theme.danger-soft))
         : root.variant == ButtonVariant.Subtle
-            ? (touch.pressed ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : transparent))
-        : (touch.pressed ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : Theme.glass-input));
+            ? (touch.pressed ? Theme.glass-bar : (touch.has-hover ? Theme.row-hover : transparent))
+        : (touch.pressed ? Theme.glass-bar : (touch.has-hover ? Theme.row-hover : Theme.surface-card));
 
-    animate background, border-color { duration: 110ms; easing: ease-out; }
+    animate background, border-color { duration: 100ms; easing: ease-out; }
 
     accessible-role: button;
     accessible-label: root.label;
 
     HorizontalLayout {
-        padding-left: root.titlebar ? 14px : 16px;
-        padding-right: root.titlebar ? 14px : 16px;
-        spacing: root.has-icon ? 6px : 0px;
-        alignment: center;
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        spacing: Theme.gap-sm;
+        alignment: root.full-width ? space-between : center;
 
-        VerticalLayout {
+        HorizontalLayout {
+            spacing: root.has-icon ? Theme.gap-sm : 0px;
             alignment: center;
             horizontal-stretch: 0;
-            @children
+
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                @children
+            }
+
+            Text {
+                text: root.label;
+                font-family: Theme.font-ui;
+                font-size: root.eff-size == ButtonSize.Xs
+                    ? Theme.fs-label
+                    : (root.eff-size == ButtonSize.Md ? Theme.fs-ui : Theme.fs-small);
+                font-weight: (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger || root.variant == ButtonVariant.SoftDanger) ? 600 : 500;
+                horizontal-stretch: 0;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                color: !root.enabled
+                    ? Theme.text-muted
+                    : (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger)
+                        ? Theme.on-accent
+                    : root.variant == ButtonVariant.SoftDanger
+                        ? (touch.has-hover ? Theme.on-accent : Theme.danger)
+                    : Theme.text;
+            }
         }
 
-        Text {
-            text: root.label;
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-ui;
-            font-weight: (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger) ? 600 : 500;
+        if root.trailing-chevron : VerticalLayout {
+            alignment: center;
             horizontal-stretch: 0;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            color: !root.enabled
-                ? Theme.text-muted
-                : (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger)
-                    ? Theme.on-accent
-                    : Theme.text;
+            ChevronDownIcon {
+                icon-color: !root.enabled ? Theme.text-muted : Theme.text-muted;
+            }
         }
     }
 
@@ -78,6 +127,7 @@ export component AppButton inherits Rectangle {
 
 export component AppIconButton inherits Rectangle {
     in property <string> accessible-text;
+    in property <ButtonSize> size: ButtonSize.Sm;
     in property <bool> enabled: true;
     in property <bool> subtle: false;
     in property <bool> active: false;
@@ -86,22 +136,26 @@ export component AppIconButton inherits Rectangle {
     out property <bool> hovered: touch.has-hover;
     callback clicked();
 
+    property <length> dim: root.size == ButtonSize.Xs
+        ? Theme.icon-btn-xs
+        : (root.size == ButtonSize.Md ? Theme.icon-btn-md : Theme.icon-btn-sm);
+
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    width: Theme.btn-h;
-    height: Theme.btn-h;
-    border-radius: root.circular ? Theme.btn-h / 2 : Theme.radius-btn;
-    border-width: root.subtle ? 0px : 1px;
+    width: root.dim;
+    height: root.dim;
+    border-radius: root.circular ? root.dim / 2 : Theme.radius-btn;
+    border-width: root.subtle && !root.active ? 0px : Theme.border-w;
     border-color: root.active
-        ? Theme.accent
-        : (!root.enabled ? Theme.border-soft : (touch.has-hover ? Theme.text-muted : Theme.border));
+        ? Theme.accent-border
+        : (!root.enabled ? Theme.hairline : (touch.has-hover ? Theme.border : Theme.hairline));
     background: !root.enabled
         ? Theme.glass-bar
         : root.active
             ? Theme.accent-soft
-        : (touch.pressed ? Theme.row-selected : (touch.has-hover ? Theme.row-hover : (root.subtle ? transparent : Theme.glass-input)));
+        : (touch.pressed ? Theme.glass-bar : (touch.has-hover ? Theme.row-hover : (root.subtle ? transparent : Theme.surface-card)));
 
-    animate background, border-color { duration: 110ms; easing: ease-out; }
+    animate background, border-color { duration: 100ms; easing: ease-out; }
 
     accessible-role: button;
     accessible-label: root.accessible-text;
@@ -115,10 +169,10 @@ export component AppIconButton inherits Rectangle {
     }
 
     if root.badge-count > 0 : Rectangle {
-        x: parent.width - self.width + 6px;
-        y: -6px;
+        x: parent.width - self.width + 5px;
+        y: -5px;
         min-width: Theme.badge-size;
-        width: Math.max(Theme.badge-size, badge-txt.preferred-width + 8px);
+        width: Math.max(Theme.badge-size, badge-txt.preferred-width + 6px);
         height: Theme.badge-size;
         border-radius: Theme.badge-size / 2;
         background: Theme.danger;
@@ -126,7 +180,7 @@ export component AppIconButton inherits Rectangle {
         badge-txt := Text {
             text: root.badge-count > 999 ? "999+" : root.badge-count;
             font-family: Theme.font-ui;
-            font-size: Theme.fs-label;
+            font-size: Theme.fs-micro;
             font-weight: 600;
             color: Theme.on-accent;
             horizontal-alignment: center;
@@ -137,6 +191,78 @@ export component AppIconButton inherits Rectangle {
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AppSegmentTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <color> active-color: Theme.text-strong;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    height: Theme.seg-item-h;
+    border-radius: Theme.radius-seg;
+    background: root.active
+        ? Theme.segment-active
+        : (touch.has-hover ? Theme.row-hover : transparent);
+    drop-shadow-blur: root.active ? 4px : 0px;
+    drop-shadow-offset-y: root.active ? 1px : 0px;
+    drop-shadow-color: root.active ? Theme.shadow-bar : transparent;
+
+    animate background { duration: 90ms; easing: ease-out; }
+
+    Text {
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-small;
+        font-weight: root.active ? 600 : 500;
+        color: root.active ? root.active-color : Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AppMenuRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> danger: false;
+    callback clicked();
+
+    height: Theme.menu-row-h;
+    border-radius: Theme.radius-xs;
+    background: root.active
+        ? Theme.row-selected
+        : (touch.has-hover ? Theme.row-hover : transparent);
+
+    Text {
+        x: Theme.pad-sm + 2px;
+        width: parent.width - (Theme.pad-sm + 2px) * 2;
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-small;
+        font-weight: root.active ? 600 : 500;
+        color: root.danger
+            ? Theme.danger
+            : (root.active ? Theme.accent : Theme.text);
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }

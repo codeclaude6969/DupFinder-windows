@@ -1,0 +1,295 @@
+import { Theme } from "../theme.slint";
+
+export component ZoomableComparePane inherits VerticalLayout {
+    in property <string> role-label;
+    in property <color> role-color;
+    in property <string> file-name;
+    in property <string> res-label;
+    in property <int> res-tone: 0;
+    in property <string> size-label;
+    in property <int> size-tone: 0;
+    in property <image> preview;
+    in property <bool> is-target: false;
+    in property <bool> show-header: true;
+    in-out property <float> zoom-scale: 1.0;
+    in-out property <bool> crisp-pixels: false;
+    in-out property <length> pan-x: 0px;
+    in-out property <length> pan-y: 0px;
+    callback activate-target();
+
+    property <bool> is-zoomed: root.zoom-scale > 1.02;
+    property <float> native-pixel-ratio: root.preview.width > 0 && root.preview.height > 0
+        ? Math.min(
+            (viewport.width * root.zoom-scale / 1px) / Math.max(1.0, root.preview.width * 1.0),
+            (viewport.height * root.zoom-scale / 1px) / Math.max(1.0, root.preview.height * 1.0)
+        )
+        : 1.0;
+    property <bool> use-pixelated: root.crisp-pixels
+        || (root.is-zoomed && root.native-pixel-ratio >= 1.5);
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    min-width: 0px;
+    spacing: 6px;
+
+    if root.show-header : Rectangle {
+        height: 30px;
+        vertical-stretch: 0;
+        border-radius: Theme.radius-thumb;
+        border-width: 1px;
+        border-color: root.is-target ? root.role-color : Theme.hairline;
+        background: root.is-target ? Theme.surface-card : Theme.glass-bar;
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+
+            Text {
+                text: root.role-label;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 700;
+                letter-spacing: Theme.ls-label;
+                color: root.role-color;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.file-name;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.res-label;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: root.res-tone != 0 ? 600 : 500;
+                color: root.res-tone == 1
+                    ? Theme.accent
+                    : (root.res-tone == -1 ? Theme.danger : Theme.text-muted);
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: "·";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                color: Theme.text-muted;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.size-label;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: root.size-tone != 0 ? 600 : 500;
+                color: root.size-tone == 1
+                    ? Theme.accent
+                    : (root.size-tone == -1 ? Theme.danger : Theme.text-muted);
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.activate-target(); }
+        }
+    }
+
+    viewport := Rectangle {
+        vertical-stretch: 1;
+        border-radius: Theme.radius-card;
+        border-width: 1px;
+        border-color: root.is-target ? root.role-color : #262A33;
+        background: Theme.preview-bg;
+        clip: true;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: Theme.shadow-card;
+
+        Image {
+            source: root.preview;
+            width: viewport.width * root.zoom-scale;
+            height: viewport.height * root.zoom-scale;
+            x: viewport.width * (1.0 - root.zoom-scale) / 2 + root.pan-x;
+            y: viewport.height * (1.0 - root.zoom-scale) / 2 + root.pan-y;
+            image-fit: contain;
+            image-rendering: root.use-pixelated ? pixelated : smooth;
+
+            animate x, y, width, height { duration: 75ms; easing: ease-out; }
+        }
+
+        if root.preview.width == 0 : Text {
+            text: "Loading native-resolution preview...";
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-ui;
+            color: Theme.glass-input;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        pane-touch := TouchArea {
+            property <length> drag-start-x: 0px;
+            property <length> drag-start-y: 0px;
+            property <length> pan-start-x: 0px;
+            property <length> pan-start-y: 0px;
+            property <float> prev-scale: 1.0;
+            property <float> next-scale: 1.0;
+            property <float> scale-ratio: 1.0;
+            property <length> cursor-dx: 0px;
+            property <length> cursor-dy: 0px;
+            property <length> max-pan-x: 0px;
+            property <length> max-pan-y: 0px;
+
+            mouse-cursor: !root.is-zoomed ? pointer : (self.pressed ? grabbing : grab);
+
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    root.activate-target();
+                    self.drag-start-x = self.mouse-x;
+                    self.drag-start-y = self.mouse-y;
+                    self.pan-start-x = root.pan-x;
+                    self.pan-start-y = root.pan-y;
+                }
+            }
+
+            moved => {
+                if (self.pressed && root.is-zoomed) {
+                    self.max-pan-x = Math.max(
+                        0px,
+                        (viewport.width * root.zoom-scale - viewport.width) / 2
+                    );
+                    self.max-pan-y = Math.max(
+                        0px,
+                        (viewport.height * root.zoom-scale - viewport.height) / 2
+                    );
+                    root.pan-x = Math.clamp(
+                        self.pan-start-x + (self.mouse-x - self.drag-start-x),
+                        0px - self.max-pan-x,
+                        self.max-pan-x
+                    );
+                    root.pan-y = Math.clamp(
+                        self.pan-start-y + (self.mouse-y - self.drag-start-y),
+                        0px - self.max-pan-y,
+                        self.max-pan-y
+                    );
+                }
+            }
+
+            double-clicked => {
+                if (!root.is-zoomed) {
+                    self.next-scale = 2.5;
+                    self.cursor-dx = self.mouse-x - viewport.width / 2;
+                    self.cursor-dy = self.mouse-y - viewport.height / 2;
+                    self.max-pan-x = Math.max(
+                        0px,
+                        (viewport.width * self.next-scale - viewport.width) / 2
+                    );
+                    self.max-pan-y = Math.max(
+                        0px,
+                        (viewport.height * self.next-scale - viewport.height) / 2
+                    );
+                    root.zoom-scale = self.next-scale;
+                    root.pan-x = Math.clamp(
+                        self.cursor-dx - self.cursor-dx * self.next-scale,
+                        0px - self.max-pan-x,
+                        self.max-pan-x
+                    );
+                    root.pan-y = Math.clamp(
+                        self.cursor-dy - self.cursor-dy * self.next-scale,
+                        0px - self.max-pan-y,
+                        self.max-pan-y
+                    );
+                } else {
+                    root.zoom-scale = 1.0;
+                    root.pan-x = 0px;
+                    root.pan-y = 0px;
+                }
+            }
+
+            scroll-event(ev) => {
+                if (ev.delta-y == 0px) {
+                    return reject;
+                }
+                self.prev-scale = Math.max(1.0, root.zoom-scale);
+                if (ev.delta-y > 0px) {
+                    self.next-scale = Math.clamp(
+                        self.prev-scale * (1.0 + Math.clamp(ev.delta-y / 120px, 0.05, 1.0) * 0.22),
+                        1.0,
+                        8.0
+                    );
+                } else {
+                    self.next-scale = Math.clamp(
+                        self.prev-scale / (1.0 + Math.clamp((0px - ev.delta-y) / 120px, 0.05, 1.0) * 0.22),
+                        1.0,
+                        8.0
+                    );
+                }
+                if (self.next-scale <= 1.02) {
+                    root.zoom-scale = 1.0;
+                    root.pan-x = 0px;
+                    root.pan-y = 0px;
+                    return accept;
+                }
+                self.scale-ratio = self.next-scale / self.prev-scale;
+                self.cursor-dx = self.mouse-x - viewport.width / 2;
+                self.cursor-dy = self.mouse-y - viewport.height / 2;
+                self.max-pan-x = Math.max(
+                    0px,
+                    (viewport.width * self.next-scale - viewport.width) / 2
+                );
+                self.max-pan-y = Math.max(
+                    0px,
+                    (viewport.height * self.next-scale - viewport.height) / 2
+                );
+                root.zoom-scale = self.next-scale;
+                root.pan-x = Math.clamp(
+                    self.cursor-dx - (self.cursor-dx - root.pan-x) * self.scale-ratio,
+                    0px - self.max-pan-x,
+                    self.max-pan-x
+                );
+                root.pan-y = Math.clamp(
+                    self.cursor-dy - (self.cursor-dy - root.pan-y) * self.scale-ratio,
+                    0px - self.max-pan-y,
+                    self.max-pan-y
+                );
+                accept
+            }
+        }
+
+        if root.is-zoomed : Rectangle {
+            x: viewport.width - self.width - 10px;
+            y: viewport.height - self.height - 10px;
+            width: root.use-pixelated ? 104px : 58px;
+            height: 22px;
+            border-radius: Theme.radius-xs;
+            background: #0F172ACC;
+            border-width: 1px;
+            border-color: #FFFFFF22;
+
+            Text {
+                text: root.use-pixelated
+                    ? (Math.round(root.zoom-scale * 100.0) + "% · Crisp")
+                    : (Math.round(root.zoom-scale * 100.0) + "%");
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 600;
+                color: #F8FAFC;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

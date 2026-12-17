@@ -8,20 +8,22 @@ export component ResultsGridCard inherits Rectangle {
     callback inspect();
     callback delete-single();
 
-    border-radius: 8px;
-    background: root.member.selected_for_removal ? Theme.surface-tile-dark : Theme.surface-tile;
-    border-width: root.member.selected_for_removal ? 1.5px : 1px;
-    border-color: root.member.selected_for_removal ? Theme.text-muted : Theme.hairline;
+    border-radius: 10px;
+    background: Theme.surface-tile;
+    border-width: 1px;
+    border-color: root.member.selected_for_removal
+        ? Theme.danger-border
+        : (card-touch.has-hover ? Theme.border : Theme.hairline);
     clip: true;
 
-    animate background { duration: 100ms; easing: ease-out; }
+    animate border-color { duration: 100ms; easing: ease-out; }
 
     Image {
         source: root.member.thumbnail;
         width: 100%;
         height: 100%;
         image-fit: contain;
-        opacity: root.member.selected_for_removal ? 0.72 : 1.0;
+        opacity: root.member.selected_for_removal ? 0.68 : 1.0;
     }
 
     card-touch := TouchArea {
@@ -30,59 +32,72 @@ export component ResultsGridCard inherits Rectangle {
         double-clicked => { root.inspect(); }
     }
 
-    // Bottom-left selection circle (empty gray dot = Keep, solid check = Marked for Remove)
+    // Bottom-left selection indicator (clean white ring = Keep, crisp crimson check = Remove)
     Rectangle {
         x: 10px;
         y: parent.height - self.height - 10px;
-        width: 18px;
-        height: 18px;
-        border-radius: 9px;
-        background: #FFFFFF;
-        drop-shadow-blur: 4px;
-        drop-shadow-color: Theme.shadow-bar;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        border-width: root.member.selected_for_removal ? 0px : 1.5px;
+        border-color: Theme.border;
+        background: root.member.selected_for_removal ? Theme.danger : #FFFFFFEE;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: Theme.shadow-card;
 
-        Rectangle {
-            x: 2px;
-            y: 2px;
-            width: 14px;
-            height: 14px;
-            border-radius: 7px;
-            background: root.member.selected_for_removal ? #334155 : #94A3B8;
-
-            if root.member.selected_for_removal : CheckIcon {
-                x: 2px;
-                y: 2px;
-                width: 10px;
-                height: 10px;
-                icon-color: #FFFFFF;
-            }
+        if root.member.selected_for_removal : CheckIcon {
+            x: 5px;
+            y: 5px;
+            width: 10px;
+            height: 10px;
+            icon-color: #FFFFFF;
         }
     }
 
-    // Top-right quick hover actions (Inspect Large View + Single Recycle)
+    // Subtle bottom-right size label
     Rectangle {
-        x: parent.width - self.width - 8px;
-        y: 8px;
-        width: 60px;
-        height: 28px;
+        x: parent.width - self.width - Theme.pad-sm;
+        y: parent.height - self.height - Theme.pad-sm;
+        width: sz-txt.preferred-width + 10px;
+        height: 18px;
+        border-radius: Theme.radius-xs;
+        background: Theme.preview-scrim;
+
+        sz-txt := Text {
+            text: root.member.size_label;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-micro;
+            font-weight: 500;
+            color: Theme.on-accent;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Top-right compact hover actions (Inspect Compare View + Single Recycle)
+    Rectangle {
+        x: parent.width - self.width - Theme.pad-sm;
+        y: Theme.pad-sm;
+        width: Theme.icon-btn-xs * 2 + Theme.gap-xs;
+        height: Theme.icon-btn-xs;
         background: transparent;
         visible: card-touch.has-hover || zoom-touch.has-hover || del-touch.has-hover;
 
         HorizontalLayout {
             width: 100%;
             height: 100%;
-            spacing: 4px;
+            spacing: Theme.gap-xs;
 
             Rectangle {
-                width: 28px;
-                height: 28px;
-                border-radius: 6px;
+                width: Theme.icon-btn-xs;
+                height: Theme.icon-btn-xs;
+                border-radius: Theme.radius-xs;
                 background: zoom-touch.has-hover ? Theme.accent : Theme.preview-scrim;
 
                 MaximizeViewIcon {
-                    x: 7px;
-                    y: 7px;
-                    icon-color: #FFFFFF;
+                    x: 5px;
+                    y: 5px;
+                    icon-color: Theme.on-accent;
                 }
 
                 zoom-touch := TouchArea {
@@ -92,17 +107,17 @@ export component ResultsGridCard inherits Rectangle {
             }
 
             Rectangle {
-                width: 28px;
-                height: 28px;
-                border-radius: 6px;
+                width: Theme.icon-btn-xs;
+                height: Theme.icon-btn-xs;
+                border-radius: Theme.radius-xs;
                 background: del-touch.has-hover ? Theme.danger : Theme.preview-scrim;
 
                 TrashIcon {
-                    x: 7px;
-                    y: 7px;
+                    x: 5px;
+                    y: 5px;
                     width: 14px;
                     height: 14px;
-                    icon-color: #FFFFFF;
+                    icon-color: Theme.on-accent;
                 }
 
                 del-touch := TouchArea {
@@ -167,13 +182,15 @@ export component ResultsDetailRow inherits Rectangle {
         padding-bottom: 10px;
         spacing: 16px;
 
-        // Left Thumbnail Box with bottom-left circle toggle
+        // Left Thumbnail Box with crisp bottom-left selection check
         Rectangle {
             width: 156px;
             height: 100px;
             horizontal-stretch: 0;
-            border-radius: 6px;
-            background: root.member.selected_for_removal ? Theme.surface-tile-dark : Theme.surface-tile;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: root.member.selected_for_removal ? Theme.danger-border : Theme.hairline;
+            background: Theme.surface-tile;
             clip: true;
 
             Image {
@@ -181,7 +198,7 @@ export component ResultsDetailRow inherits Rectangle {
                 width: 100%;
                 height: 100%;
                 image-fit: contain;
-                opacity: root.member.selected_for_removal ? 0.72 : 1.0;
+                opacity: root.member.selected_for_removal ? 0.68 : 1.0;
             }
 
             thumb-touch := TouchArea {
@@ -196,23 +213,16 @@ export component ResultsDetailRow inherits Rectangle {
                 width: 18px;
                 height: 18px;
                 border-radius: 9px;
-                background: #FFFFFF;
+                border-width: root.member.selected_for_removal ? 0px : 1.5px;
+                border-color: Theme.border;
+                background: root.member.selected_for_removal ? Theme.danger : #FFFFFFEE;
 
-                Rectangle {
-                    x: 2px;
-                    y: 2px;
-                    width: 14px;
-                    height: 14px;
-                    border-radius: 7px;
-                    background: root.member.selected_for_removal ? #334155 : #94A3B8;
-
-                    if root.member.selected_for_removal : CheckIcon {
-                        x: 2px;
-                        y: 2px;
-                        width: 10px;
-                        height: 10px;
-                        icon-color: #FFFFFF;
-                    }
+                if root.member.selected_for_removal : CheckIcon {
+                    x: 4px;
+                    y: 4px;
+                    width: 10px;
+                    height: 10px;
+                    icon-color: #FFFFFF;
                 }
             }
         }
@@ -232,13 +242,12 @@ export component ResultsDetailRow inherits Rectangle {
                     text: root.member.file_name;
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-ui;
-                    font-weight: 700;
-                    color: Theme.text-table-title;
+                    font-weight: 600;
+                    color: Theme.text-strong;
                     overflow: elide;
                     vertical-alignment: center;
                 }
 
-                // Quick actions on row
                 HorizontalLayout {
                     horizontal-stretch: 0;
                     spacing: 10px;
@@ -297,20 +306,20 @@ export component ResultsDetailRow inherits Rectangle {
             }
 
             DetailMetaLine {
-                label: "Document size";
+                label: "File size";
                 value: root.member.size_label;
                 tone: root.member.size_tone;
             }
             DetailMetaLine {
-                label: "Last modified time";
+                label: "Modified";
                 value: root.member.modified_label;
             }
             DetailMetaLine {
-                label: "File path";
+                label: "Location";
                 value: root.member.full_path;
             }
             DetailMetaLine {
-                label: "Pixel dimensions";
+                label: "Dimensions";
                 value: root.member.resolution_label;
                 tone: root.member.res_tone;
             }

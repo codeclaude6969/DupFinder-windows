@@ -384,7 +384,7 @@ export default function App() {
         setIsDragOver(false);
       }}
       onDrop={handleDropImport}
-      className="relative min-h-screen h-screen bg-[#EDF3FF] text-[#0F172A] flex flex-col overflow-hidden"
+      className="relative min-h-screen h-screen bg-[#F5F6F8] text-[#0B0F19] flex flex-col overflow-hidden"
     >
       <TopBar
         activeView={activeView}

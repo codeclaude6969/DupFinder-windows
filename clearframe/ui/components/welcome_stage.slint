@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { AppButton, ButtonSize, ButtonVariant } from "./button.slint";
 import { WelcomeHeroGraphic } from "./wizard_illustrations.slint";
 
 export component WelcomeStage inherits Rectangle {
@@ -11,8 +12,8 @@ export component WelcomeStage inherits Rectangle {
 
     VerticalLayout {
         alignment: center;
-        spacing: 14px;
-        padding: 32px;
+        spacing: Theme.gap;
+        padding: 36px;
 
         HorizontalLayout {
             alignment: center;
@@ -22,7 +23,7 @@ export component WelcomeStage inherits Rectangle {
         }
 
         Text {
-            text: root.scan-mode == 1 ? "Similar Photos" : "Duplicates";
+            text: root.scan-mode == 1 ? "Find Similar Photos" : "Find Duplicate Photos";
             font-family: Theme.font-title;
             font-size: Theme.fs-hero;
             font-weight: 700;
@@ -32,8 +33,8 @@ export component WelcomeStage inherits Rectangle {
 
         Text {
             text: root.scan-mode == 1
-                ? "Find visually similar photos and keep the best shot automatically."
-                : "Remove useless duplicates to free up valuable disk space.";
+                ? "Group visually similar shots and keep your sharpest photo automatically."
+                : "Detect byte-identical photos locally and reclaim disk space safely.";
             font-family: Theme.font-ui;
             font-size: Theme.fs-ui;
             color: Theme.text-muted;
@@ -43,38 +44,13 @@ export component WelcomeStage inherits Rectangle {
 
         HorizontalLayout {
             alignment: center;
-            padding-top: 8px;
+            padding-top: Theme.pad-sm;
 
-            cta-btn := Rectangle {
-                width: 152px;
-                height: 40px;
-                border-radius: Theme.radius-btn;
-                background: cta-touch.pressed
-                    ? Theme.accent-pressed
-                    : (cta-touch.has-hover ? Theme.accent-hover : Theme.accent);
-                drop-shadow-blur: 14px;
-                drop-shadow-offset-y: 4px;
-                drop-shadow-color: #3B76F640;
-
-                animate background { duration: 110ms; easing: ease-out; }
-
-                accessible-role: button;
-                accessible-label: "Get Started";
-
-                Text {
-                    text: "Get Started";
-                    font-family: Theme.font-ui;
-                    font-size: 14px;
-                    font-weight: 600;
-                    color: Theme.on-accent;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-
-                cta-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.get-started(); }
-                }
+            AppButton {
+                label: "Get Started";
+                variant: ButtonVariant.Primary;
+                size: ButtonSize.Md;
+                clicked => { root.get-started(); }
             }
         }
     }

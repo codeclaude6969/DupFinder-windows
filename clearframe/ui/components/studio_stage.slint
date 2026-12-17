@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { BottomActionBar } from "./action_bar.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { EmptyStateBox } from "./common.slint";
+import { AppButton, AppIconButton, AppSegmentTab, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppSegmentedShell, EmptyStateBox } from "./common.slint";
 import { CopiesStrip } from "./copies_strip.slint";
 import { ComparisonMetadata, GroupMemberItem } from "./group_row.slint";
 import {
@@ -11,42 +11,6 @@ import {
 } from "./icons.slint";
 import { OverlayWipeView } from "./overlay_wipe.slint";
 
-component StageModeTab inherits Rectangle {
-    in property <string> label;
-    in property <bool> active: false;
-    callback clicked();
-
-    horizontal-stretch: 1;
-    height: Theme.btn-h;
-    border-radius: Theme.radius-seg;
-    background: root.active
-        ? Theme.segment-active
-        : (touch.has-hover ? Theme.row-hover : transparent);
-    drop-shadow-blur: root.active ? 8px : 0px;
-    drop-shadow-offset-y: root.active ? 2px : 0px;
-    drop-shadow-color: root.active ? Theme.shadow-bar : transparent;
-
-    animate background { duration: 100ms; easing: ease-out; }
-
-    Text {
-        text: root.label;
-        font-family: Theme.font-ui;
-        font-size: Theme.fs-ui;
-        font-weight: root.active ? 600 : 500;
-        color: root.active ? Theme.text : Theme.text-muted;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    accessible-role: button;
-    accessible-label: root.label + " view";
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
 component MetaDiffChip inherits Rectangle {
     in property <string> text;
     in property <int> tone: 0; // 0: neutral, 1: better (blue), -1: smaller (red), 2: folder diff
@@ -54,20 +18,20 @@ component MetaDiffChip inherits Rectangle {
 
     horizontal-stretch: root.elide-text ? 1 : 0;
     min-width: 0px;
-    height: 20px;
-    border-radius: 6px;
+    height: 18px;
+    border-radius: Theme.radius-xs;
     background: root.tone == 1 || root.tone == 2
         ? Theme.accent-soft
         : (root.tone == -1 ? Theme.danger-soft : transparent);
 
     HorizontalLayout {
-        padding-left: root.tone != 0 ? 6px : 0px;
-        padding-right: root.tone != 0 ? 6px : 0px;
+        padding-left: root.tone != 0 ? 5px : 0px;
+        padding-right: root.tone != 0 ? 5px : 0px;
 
         Text {
             text: root.text;
             font-family: Theme.font-ui;
-            font-size: Theme.fs-small;
+            font-size: Theme.fs-label;
             font-weight: root.tone != 0 ? 600 : 400;
             color: root.tone == 1 || root.tone == 2
                 ? Theme.accent
@@ -99,18 +63,17 @@ component ComparePreviewColumn inherits VerticalLayout {
     horizontal-stretch: 1;
     vertical-stretch: 1;
     min-width: 0px;
-    spacing: 10px;
+    spacing: Theme.gap-sm;
 
-    // 16:9 / Studio Preview Card on preview-bg
     preview-card := Rectangle {
         vertical-stretch: 1;
         border-radius: Theme.radius-card;
         border-width: Theme.preview-border;
-        border-color: root.role-color;
+        border-color: Theme.preview-frame;
         background: Theme.preview-bg;
         clip: true;
-        drop-shadow-blur: 24px;
-        drop-shadow-offset-y: 8px;
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 3px;
         drop-shadow-color: Theme.shadow-card;
 
         Image {
@@ -136,8 +99,9 @@ component ComparePreviewColumn inherits VerticalLayout {
 
         expand-btn := AppIconButton {
             visible: card-touch.has-hover || expand-btn.hovered;
-            x: parent.width - self.width - 10px;
-            y: 10px;
+            size: ButtonSize.Xs;
+            x: parent.width - self.width - Theme.pad-sm;
+            y: Theme.pad-sm;
             accessible-text: "Open large view with zoom";
             clicked => { root.open-large(); }
 
@@ -147,9 +111,9 @@ component ComparePreviewColumn inherits VerticalLayout {
         }
     }
 
-    // Metadata + Single Crisp Outlined Action below Card
+    // Metadata + Compact Outlined Action below Card
     HorizontalLayout {
-        height: 40px;
+        height: 36px;
         vertical-stretch: 0;
         spacing: Theme.gap;
 
@@ -175,9 +139,9 @@ component ComparePreviewColumn inherits VerticalLayout {
                 Text {
                     text: root.file-name;
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-ui;
+                    font-size: Theme.fs-small;
                     font-weight: 600;
-                    color: Theme.text;
+                    color: Theme.text-strong;
                     overflow: elide;
                     horizontal-stretch: 1;
                     vertical-alignment: center;
@@ -185,8 +149,8 @@ component ComparePreviewColumn inherits VerticalLayout {
             }
 
             HorizontalLayout {
-                spacing: 5px;
-                height: 20px;
+                spacing: Theme.gap-xs;
+                height: 18px;
 
                 MetaDiffChip {
                     text: root.res-label;
@@ -196,7 +160,7 @@ component ComparePreviewColumn inherits VerticalLayout {
                 Text {
                     text: "·";
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
+                    font-size: Theme.fs-label;
                     color: Theme.text-muted;
                     horizontal-stretch: 0;
                     vertical-alignment: center;
@@ -210,7 +174,7 @@ component ComparePreviewColumn inherits VerticalLayout {
                 Text {
                     text: "·";
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
+                    font-size: Theme.fs-label;
                     color: Theme.text-muted;
                     horizontal-stretch: 0;
                     vertical-alignment: center;
@@ -229,6 +193,7 @@ component ComparePreviewColumn inherits VerticalLayout {
             alignment: center;
             AppButton {
                 label: root.action-label;
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Secondary;
                 enabled: root.action-enabled;
                 clicked => { root.card-action(); }
@@ -307,12 +272,14 @@ export component StudioStagePane inherits VerticalLayout {
 
             AppButton {
                 label: "+ Add Folder";
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Secondary;
                 clicked => { root.add-folder(); }
             }
 
             AppButton {
                 label: "Scan Pictures";
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Primary;
                 clicked => { root.start-scan(); }
             }
@@ -323,13 +290,15 @@ export component StudioStagePane inherits VerticalLayout {
             spacing: Theme.gap;
 
             AppButton {
-                label: "Lower Threshold in Settings";
+                label: "Lower Threshold";
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Secondary;
                 clicked => { root.open-settings(); }
             }
 
             AppButton {
                 label: "+ Add Folder";
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Secondary;
                 clicked => { root.add-folder(); }
             }
@@ -339,7 +308,8 @@ export component StudioStagePane inherits VerticalLayout {
             alignment: center;
 
             AppButton {
-                label: "Clear search & filter";
+                label: "Clear filter";
+                size: ButtonSize.Sm;
                 variant: ButtonVariant.Primary;
                 clicked => { root.clear-filters(); }
             }
@@ -350,7 +320,7 @@ export component StudioStagePane inherits VerticalLayout {
         vertical-stretch: 1;
         spacing: Theme.gap;
 
-        // Top Stage Header: < 1 of 74 > + Title + Match Chip | Split/Overlay
+        // Compact Stage Header: < 1 of 74 > + Title + Match | Split/Overlay
         HorizontalLayout {
             height: Theme.seg-bar-h;
             vertical-stretch: 0;
@@ -358,12 +328,13 @@ export component StudioStagePane inherits VerticalLayout {
 
             HorizontalLayout {
                 horizontal-stretch: 1;
-                spacing: 10px;
+                spacing: Theme.gap-sm;
 
                 VerticalLayout {
                     horizontal-stretch: 0;
                     alignment: center;
                     AppIconButton {
+                        size: ButtonSize.Xs;
                         accessible-text: "Previous group";
                         circular: true;
                         enabled: root.active-group-index > 0;
@@ -377,7 +348,7 @@ export component StudioStagePane inherits VerticalLayout {
                 Text {
                     text: (root.active-group-index + 1) + " of " + root.total-group-count;
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
+                    font-size: Theme.fs-label;
                     font-weight: 500;
                     color: Theme.text-muted;
                     horizontal-stretch: 0;
@@ -388,6 +359,7 @@ export component StudioStagePane inherits VerticalLayout {
                     horizontal-stretch: 0;
                     alignment: center;
                     AppIconButton {
+                        size: ButtonSize.Xs;
                         accessible-text: "Next group";
                         circular: true;
                         enabled: root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count;
@@ -403,67 +375,45 @@ export component StudioStagePane inherits VerticalLayout {
                 Text {
                     text: root.group-title;
                     font-family: Theme.font-title;
-                    font-size: Theme.fs-title;
+                    font-size: Theme.fs-sub;
                     font-weight: 600;
-                    color: Theme.text;
+                    color: Theme.text-strong;
                     overflow: elide;
                     horizontal-stretch: 0;
-                    max-width: 340px;
+                    max-width: 320px;
                     vertical-alignment: center;
                 }
 
-                // Match % Chip
-                VerticalLayout {
+                Text {
+                    text: "· " + root.meta.cand_similarity;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    font-weight: 600;
+                    color: Theme.accent;
                     horizontal-stretch: 0;
-                    alignment: center;
-                    Rectangle {
-                        height: 26px;
-                        width: chip-txt.preferred-width + 20px;
-                        border-radius: Theme.radius-chip;
-                        background: Theme.accent-soft;
-
-                        chip-txt := Text {
-                            text: root.meta.cand_similarity;
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            font-weight: 600;
-                            color: Theme.accent;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                    }
+                    vertical-alignment: center;
                 }
 
                 Rectangle { horizontal-stretch: 1; }
             }
 
-            // Right: Split | Overlay Segmented Control
+            // Right: Compact Split | Overlay Segmented Control
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
 
-                Rectangle {
-                    width: 146px;
-                    height: Theme.seg-bar-h;
-                    border-radius: Theme.radius-btn;
-                    border-width: 1px;
-                    border-color: Theme.border-soft;
-                    background: Theme.glass-bar;
+                AppSegmentedShell {
+                    width: 132px;
 
-                    HorizontalLayout {
-                        padding: 3px;
-                        spacing: 3px;
-
-                        StageModeTab {
-                            label: "Split";
-                            active: !root.overlay-mode;
-                            clicked => { root.overlay-mode = false; }
-                        }
-                        StageModeTab {
-                            label: "Overlay";
-                            active: root.overlay-mode;
-                            clicked => { root.overlay-mode = true; }
-                        }
+                    AppSegmentTab {
+                        label: "Split";
+                        active: !root.overlay-mode;
+                        clicked => { root.overlay-mode = false; }
+                    }
+                    AppSegmentTab {
+                        label: "Overlay";
+                        active: root.overlay-mode;
+                        clicked => { root.overlay-mode = true; }
                     }
                 }
             }
@@ -501,7 +451,7 @@ export component StudioStagePane inherits VerticalLayout {
                 size-tone: root.meta.cand_size_tone;
                 dir-label: root.meta.cand_dir;
                 dir-differs: root.meta.dir_differs;
-                action-label: "Keep this instead";
+                action-label: "Keep instead";
                 action-enabled: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
                 preview: root.candidate-preview;
                 card-action => { root.keep-only-member(root.active-group-id, root.meta.cand_entry_id); }
@@ -527,7 +477,7 @@ export component StudioStagePane inherits VerticalLayout {
             delete-single-member(gid, eid, fname) => { root.delete-single-member(gid, eid, fname); }
         }
 
-        // Bottom Floating Glass Action Bar
+        // Compact Bottom Action Bar
         BottomActionBar {
             active-group-id: root.active-group-id;
             selected-count: root.active-group-selected-count;

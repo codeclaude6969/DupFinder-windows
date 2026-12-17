@@ -1,6 +1,6 @@
 [package]
 name = "clearframe"
-version = "0.3.8"
+version = "0.3.12"
 edition = "2021"
 description = "Light-theme Windows desktop duplicate and similar image finder"
 license = "Apache-2.0"

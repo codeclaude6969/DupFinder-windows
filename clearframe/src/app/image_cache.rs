@@ -1,16 +1,10 @@
 use crate::app::controller::AppState;
+use crate::app::image_decode::decode_rgba_buffer_for_slot;
 use crate::app::presenter::apply_decoded_image_to_window;
-use crate::hashing::exif_orient::{
-    apply_exif_orientation, parse_jpeg_fast_info, read_jpeg_exif_orientation,
-};
 use crate::AppWindow;
-use image::imageops::FilterType;
-use image::{DynamicImage, ImageFormat, ImageReader, Limits, RgbImage, RgbaImage};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer, Weak};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::fs::File;
-use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
@@ -18,13 +12,7 @@ use std::thread;
 
 const MAX_THUMBS_CACHED: usize = 1_500;
 const MAX_PREVIEWS_CACHED: usize = 48;
-const MAX_LARGE_CACHED: usize = 8;
-const MAX_DECODE_DIM: u32 = 16_384;
-const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
-const MAX_SINGLE_READ_BYTES: u64 = 32 * 1024 * 1024;
-const THUMB_MAX_DIM: u32 = 220;
-const PREVIEW_MAX_DIM: u32 = 1100;
-const LARGE_MAX_DIM: u32 = 2400;
+const MAX_LARGE_CACHED: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ImageSlotKind {
@@ -337,12 +325,7 @@ fn run_thumb_worker(rx: Arc<Mutex<mpsc::Receiver<DecodeRequest>>>, epoch_ref: Ar
 }
 
 fn process_decode_request(req: DecodeRequest) {
-    let max_dim = match req.kind {
-        ImageSlotKind::Thumbnail => THUMB_MAX_DIM,
-        ImageSlotKind::Preview => PREVIEW_MAX_DIM,
-        ImageSlotKind::Large => LARGE_MAX_DIM,
-    };
-    let decoded = decode_scaled_rgba_buffer(&req.path, max_dim);
+    let decoded = decode_rgba_buffer_for_slot(&req.path, req.kind);
     let weak = req.weak.clone();
     let state = Arc::clone(&req.state);
     let path = req.path;
@@ -358,172 +341,14 @@ fn process_decode_request(req: DecodeRequest) {
     });
 }
 
-fn decode_scaled_rgba_buffer(path: &Path, max_dim: u32) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        decode_scaled_rgba_buffer_inner(path, max_dim)
-    }))
-    .ok()
-    .flatten()
-}
-
-fn decode_scaled_rgba_buffer_inner(
-    path: &Path,
-    max_dim: u32,
-) -> Option<SharedPixelBuffer<Rgba8Pixel>> {
-    let mut file = File::open(path).ok()?;
-    let file_len = file.metadata().ok()?.len();
-    let (decoded, orientation) = if file_len > 0 && file_len <= MAX_SINGLE_READ_BYTES {
-        let mut raw = Vec::with_capacity(file_len as usize);
-        file.read_to_end(&mut raw).ok()?;
-        let dims_reader = ImageReader::new(Cursor::new(&raw))
-            .with_guessed_format()
-            .ok()?;
-        let format = dims_reader.format();
-        let (hdr_w, hdr_h) = dims_reader.into_dimensions().ok()?;
-        if !dims_within_budget(hdr_w, hdr_h) {
-            return None;
-        }
-        let orient = if format == Some(ImageFormat::Jpeg) {
-            parse_jpeg_fast_info(&raw).map_or(1, |i| i.orientation)
-        } else {
-            1
-        };
-        let mut reader = ImageReader::new(Cursor::new(&raw))
-            .with_guessed_format()
-            .ok()?;
-        reader.limits(decode_limits());
-        (reader.decode().ok()?, orient)
-    } else {
-        drop(file);
-        let dims_reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
-        let (hdr_w, hdr_h) = dims_reader.into_dimensions().ok()?;
-        if !dims_within_budget(hdr_w, hdr_h) {
-            return None;
-        }
-        let mut reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
-        let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
-        reader.limits(decode_limits());
-        let decoded = reader.decode().ok()?;
-        let orient = if is_jpeg {
-            read_jpeg_exif_orientation(path)
-        } else {
-            1
-        };
-        (decoded, orient)
-    };
-
-    if decoded.width() == 0 || decoded.height() == 0 {
-        return None;
-    }
-    let resized = fast_downscale_image(decoded, max_dim);
-    let normalized = apply_exif_orientation(resized, orientation);
-    let rgba = normalized.to_rgba8();
-    let (w, h) = (rgba.width(), rgba.height());
-    let expected_len = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
-    if w == 0 || h == 0 || rgba.as_raw().len() != expected_len {
-        return None;
-    }
-    Some(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-        rgba.as_raw(),
-        w,
-        h,
-    ))
-}
-
-fn dims_within_budget(w: u32, h: u32) -> bool {
-    let Some(rgba_bytes) = (w as u64)
-        .checked_mul(h as u64)
-        .and_then(|p| p.checked_mul(4))
-    else {
-        return false;
-    };
-    w > 0
-        && h > 0
-        && w <= MAX_DECODE_DIM
-        && h <= MAX_DECODE_DIM
-        && rgba_bytes <= MAX_DECODE_ALLOC_BYTES * 2
-}
-
-fn decode_limits() -> Limits {
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(MAX_DECODE_DIM);
-    limits.max_image_height = Some(MAX_DECODE_DIM);
-    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
-    limits
-}
-
-/// Rapidly pre-decimates oversized RGB8/RGBA8 images (>2.5x target) before a final `Triangle`
-/// resize, avoiding slow full-resolution multi-tap filtering on 12MP–48MP photos.
-fn fast_downscale_image(img: DynamicImage, max_dim: u32) -> DynamicImage {
-    let (w, h) = (img.width(), img.height());
-    let pre_max = max_dim.saturating_mul(2);
-    if w <= pre_max && h <= pre_max {
-        return img.thumbnail(max_dim, max_dim);
-    }
-
-    let scale = (pre_max as f64 / w as f64).min(pre_max as f64 / h as f64);
-    let tw = ((w as f64 * scale).round() as u32).max(1);
-    let th = ((h as f64 * scale).round() as u32).max(1);
-    let (uw, uh, utw, uth) = (w as usize, h as usize, tw as usize, th as usize);
-
-    match &img {
-        DynamicImage::ImageRgb8(rgb) if rgb.as_raw().len() >= uw * uh * 3 => {
-            let src = rgb.as_raw();
-            let mut out = vec![0u8; utw * uth * 3];
-            let x_src: Vec<usize> = (0..utw).map(|x| ((x * uw) / utw) * 3).collect();
-            for y in 0..uth {
-                let sy = (y * uh) / uth;
-                let row_off = sy * uw * 3;
-                let dst_row = y * utw * 3;
-                for (x, &sx_off) in x_src.iter().enumerate() {
-                    let s = row_off + sx_off;
-                    let d = dst_row + x * 3;
-                    out[d..d + 3].copy_from_slice(&src[s..s + 3]);
-                }
-            }
-            if let Some(small) = RgbImage::from_raw(tw, th, out) {
-                return DynamicImage::ImageRgb8(small).resize(
-                    max_dim,
-                    max_dim,
-                    FilterType::Triangle,
-                );
-            }
-        }
-        DynamicImage::ImageRgba8(rgba) if rgba.as_raw().len() >= uw * uh * 4 => {
-            let src = rgba.as_raw();
-            let mut out = vec![0u8; utw * uth * 4];
-            let x_src: Vec<usize> = (0..utw).map(|x| ((x * uw) / utw) * 4).collect();
-            for y in 0..uth {
-                let sy = (y * uh) / uth;
-                let row_off = sy * uw * 4;
-                let dst_row = y * utw * 4;
-                for (x, &sx_off) in x_src.iter().enumerate() {
-                    let s = row_off + sx_off;
-                    let d = dst_row + x * 4;
-                    out[d..d + 4].copy_from_slice(&src[s..s + 4]);
-                }
-            }
-            if let Some(small) = RgbaImage::from_raw(tw, th, out) {
-                return DynamicImage::ImageRgba8(small).resize(
-                    max_dim,
-                    max_dim,
-                    FilterType::Triangle,
-                );
-            }
-        }
-        _ => {}
-    }
-
-    img.thumbnail(max_dim, max_dim)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::image_decode::THUMB_MAX_DIM;
     use image::{Rgb, RgbImage};
 
     #[test]
-    fn decode_scaled_rgba_buffer_downscales_and_sync_epoch_resets_cache() {
+    fn decode_preserves_large_native_pixels_and_downscales_thumbnails() {
         let tmp = std::env::temp_dir().join("clearframe_async_img_cache_test");
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
@@ -532,8 +357,11 @@ mod tests {
         let img = RgbImage::from_fn(900, 450, |x, y| Rgb([(x % 255) as u8, (y % 255) as u8, 80]));
         img.save(&img_path).unwrap();
 
-        let thumb = decode_scaled_rgba_buffer(&img_path, THUMB_MAX_DIM).unwrap();
-        assert_eq!((thumb.width(), thumb.height()), (220, 110));
+        let thumb = decode_rgba_buffer_for_slot(&img_path, ImageSlotKind::Thumbnail).unwrap();
+        assert_eq!((thumb.width(), thumb.height()), (THUMB_MAX_DIM, 120));
+
+        let large = decode_rgba_buffer_for_slot(&img_path, ImageSlotKind::Large).unwrap();
+        assert_eq!((large.width(), large.height()), (900, 450));
 
         let mut cache = ImageCache::new();
         cache.sync_epoch(3);

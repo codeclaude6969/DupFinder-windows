@@ -9,6 +9,15 @@ use slint::{Image, Model, SharedString};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+struct ImageMatchTargets {
+    keep_match: bool,
+    cand_match: bool,
+    large_keep_match: bool,
+    large_cand_match: bool,
+    matching_entry_ids: Vec<i32>,
+    matching_group_ids: Vec<i32>,
+}
+
 pub fn apply_decoded_image_to_window(
     window: &AppWindow,
     state: &Arc<Mutex<AppState>>,
@@ -16,7 +25,7 @@ pub fn apply_decoded_image_to_window(
     path: &Path,
     img: Image,
 ) {
-    let (keep_match, cand_match, large_match, matching_entry_ids, matching_group_ids) = {
+    let targets = {
         let Ok(guard) = state.lock() else {
             return;
         };
@@ -36,7 +45,13 @@ pub fn apply_decoded_image_to_window(
             let (keep, cand) = resolve_keep_and_candidate(active, guard.focused_entry_id);
             let keep_match = keep.is_some_and(|k| k.entry.path == path);
             let cand_match = cand.is_some_and(|c| c.entry.path == path);
-            let large_match = guard.large_entry_id.is_some_and(|lid| {
+            let large_keep_match = guard.large_keep_entry_id.is_some_and(|lid| {
+                active
+                    .members
+                    .iter()
+                    .any(|m| m.entry.id == lid && m.entry.path == path)
+            });
+            let large_cand_match = guard.large_cand_entry_id.is_some_and(|lid| {
                 active
                     .members
                     .iter()
@@ -48,24 +63,41 @@ pub fn apply_decoded_image_to_window(
                 .filter(|m| m.entry.path == path)
                 .map(|m| m.entry.id as i32)
                 .collect();
-            (keep_match, cand_match, large_match, ids, group_ids)
+            ImageMatchTargets {
+                keep_match,
+                cand_match,
+                large_keep_match,
+                large_cand_match,
+                matching_entry_ids: ids,
+                matching_group_ids: group_ids,
+            }
         } else {
-            (false, false, false, Vec::new(), group_ids)
+            ImageMatchTargets {
+                keep_match: false,
+                cand_match: false,
+                large_keep_match: false,
+                large_cand_match: false,
+                matching_entry_ids: Vec::new(),
+                matching_group_ids: group_ids,
+            }
         }
     };
 
     match kind {
         ImageSlotKind::Preview => {
-            if keep_match {
+            if targets.keep_match {
                 window.set_keep_preview(img.clone());
             }
-            if cand_match {
+            if targets.cand_match {
                 window.set_candidate_preview(img);
             }
         }
         ImageSlotKind::Large => {
-            if large_match {
-                window.set_large_preview(img);
+            if targets.large_keep_match {
+                window.set_large_keep_preview(img.clone());
+            }
+            if targets.large_cand_match {
+                window.set_large_candidate_preview(img);
             }
         }
         ImageSlotKind::Thumbnail => {
@@ -80,25 +112,25 @@ pub fn apply_decoded_image_to_window(
                     scan_model.set_row_data(row_idx, row);
                 }
             }
-            if !matching_entry_ids.is_empty() {
+            if !targets.matching_entry_ids.is_empty() {
                 let model = window.get_active_group_members();
                 for row_idx in 0..model.row_count() {
                     let Some(mut row) = model.row_data(row_idx) else {
                         continue;
                     };
-                    if matching_entry_ids.contains(&row.entry_id) {
+                    if targets.matching_entry_ids.contains(&row.entry_id) {
                         row.thumbnail = img.clone();
                         model.set_row_data(row_idx, row);
                     }
                 }
             }
-            if !matching_group_ids.is_empty() {
+            if !targets.matching_group_ids.is_empty() {
                 let gmodel = window.get_group_items();
                 for row_idx in 0..gmodel.row_count() {
                     let Some(mut row) = gmodel.row_data(row_idx) else {
                         continue;
                     };
-                    if matching_group_ids.contains(&row.group_id) {
+                    if targets.matching_group_ids.contains(&row.group_id) {
                         row.thumbnail = img.clone();
                         gmodel.set_row_data(row_idx, row);
                     }
@@ -117,12 +149,11 @@ pub fn resolve_keep_and_candidate(
         .iter()
         .find(|m| !m.selected_for_removal)
         .or_else(|| group.members.first());
+    let keep_id = keep.map(|k| k.entry.id);
     let cand = focused_entry_id
+        .filter(|&eid| Some(eid) != keep_id)
         .and_then(|eid| group.members.iter().find(|m| m.entry.id == eid))
-        .or_else(|| {
-            let keep_id = keep.map(|k| k.entry.id);
-            group.members.iter().find(|m| Some(m.entry.id) != keep_id)
-        })
+        .or_else(|| group.members.iter().find(|m| Some(m.entry.id) != keep_id))
         .or(keep);
     (keep, cand)
 }

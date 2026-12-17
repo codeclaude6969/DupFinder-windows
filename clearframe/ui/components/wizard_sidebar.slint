@@ -11,13 +11,15 @@ component RailModeItem inherits Rectangle {
     in property <bool> active: false;
     callback clicked();
 
-    height: 44px;
-    border-radius: 10px;
+    height: 38px;
+    border-radius: Theme.radius-btn;
+    border-width: root.active ? 1px : 0px;
+    border-color: Theme.hairline;
     background: root.active
         ? Theme.surface-card
-        : (touch.has-hover ? #FFFFFF7A : transparent);
-    drop-shadow-blur: root.active ? 12px : 0px;
-    drop-shadow-offset-y: root.active ? 3px : 0px;
+        : (touch.has-hover ? Theme.row-hover : transparent);
+    drop-shadow-blur: root.active ? 6px : 0px;
+    drop-shadow-offset-y: root.active ? 1px : 0px;
     drop-shadow-color: root.active ? Theme.shadow-bar : transparent;
 
     animate background { duration: 100ms; easing: ease-out; }
@@ -26,8 +28,8 @@ component RailModeItem inherits Rectangle {
     accessible-label: root.label;
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 11px;
+        padding-right: 11px;
         spacing: 10px;
 
         VerticalLayout {
@@ -41,7 +43,7 @@ component RailModeItem inherits Rectangle {
             font-family: Theme.font-ui;
             font-size: Theme.fs-ui;
             font-weight: root.active ? 600 : 500;
-            color: Theme.text;
+            color: root.active ? Theme.text-strong : Theme.text-muted;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -67,34 +69,43 @@ export component WizardSidebar inherits Rectangle {
     horizontal-stretch: 0;
     background: Theme.sidebar-rail-bg;
 
+    // Subtle right hairline divider separating rail from workspace
+    Rectangle {
+        x: parent.width - 1px;
+        y: 0px;
+        width: 1px;
+        height: 100%;
+        background: Theme.hairline;
+    }
+
     VerticalLayout {
         padding-left: 14px;
-        padding-right: 14px;
+        padding-right: 15px;
         padding-top: 18px;
-        padding-bottom: 18px;
-        spacing: 22px;
+        padding-bottom: 16px;
+        spacing: 24px;
 
-        // Top Brand Lockup
+        // Clean Brand Lockup
         HorizontalLayout {
             spacing: 10px;
+            padding-left: 2px;
 
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
                 Rectangle {
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 9px;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.hairline;
                     background: Theme.surface-card;
-                    drop-shadow-blur: 10px;
-                    drop-shadow-offset-y: 2px;
-                    drop-shadow-color: Theme.shadow-bar;
 
                     Image {
                         x: 5px;
                         y: 5px;
-                        width: 24px;
-                        height: 24px;
+                        width: 22px;
+                        height: 22px;
                         source: @image-url("../../assets/clearframe_icon.png");
                         image-fit: contain;
                     }
@@ -116,7 +127,7 @@ export component WizardSidebar inherits Rectangle {
                 }
 
                 Text {
-                    text: "Photo Finder " + root.app-version;
+                    text: root.app-version != "" ? root.app-version : "Photo Finder";
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-label;
                     font-weight: 500;
@@ -126,38 +137,41 @@ export component WizardSidebar inherits Rectangle {
             }
         }
 
-        // Mode Navigation Stack
+        // Mode & Utility Navigation Stack
         VerticalLayout {
-            spacing: 6px;
+            spacing: 4px;
 
             RailModeItem {
                 label: "Duplicates";
                 active: root.scan-mode == 0;
                 clicked => { root.select-mode(0); }
-                DuplicatesNavIcon {}
+                DuplicatesNavIcon {
+                    icon-color: root.scan-mode == 0 ? Theme.accent : Theme.text-muted;
+                }
             }
 
             RailModeItem {
                 label: "Similar Photos";
                 active: root.scan-mode == 1;
                 clicked => { root.select-mode(1); }
-                SimilarNavIcon {}
+                SimilarNavIcon {
+                    icon-color: root.scan-mode == 1 ? Theme.accent : Theme.text-muted;
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.hairline;
             }
 
             RailModeItem {
                 label: "Select Folders";
                 active: false;
                 clicked => { root.open-folders(); }
-                Rectangle {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: 6px;
-                    background: #EFF6FF;
-                    FolderIcon {
-                        x: 4px;
-                        y: 4px;
-                        icon-color: Theme.accent;
-                    }
+                FolderIcon {
+                    width: 16px;
+                    height: 16px;
+                    icon-color: Theme.text-muted;
                 }
             }
 
@@ -165,16 +179,10 @@ export component WizardSidebar inherits Rectangle {
                 label: "Scan Settings";
                 active: false;
                 clicked => { root.open-settings(); }
-                Rectangle {
-                    width: 24px;
-                    height: 24px;
-                    border-radius: 6px;
-                    background: #FFF7ED;
-                    SettingsIcon {
-                        x: 4px;
-                        y: 4px;
-                        icon-color: Theme.folder-gold-dark;
-                    }
+                SettingsIcon {
+                    width: 16px;
+                    height: 16px;
+                    icon-color: Theme.text-muted;
                 }
             }
         }
@@ -185,15 +193,15 @@ export component WizardSidebar inherits Rectangle {
             height: 36px;
             border-radius: Theme.radius-btn;
             border-width: 1px;
-            border-color: Theme.border-soft;
-            background: res-touch.has-hover ? Theme.surface-card : #FFFFFFB8;
+            border-color: Theme.hairline;
+            background: res-touch.has-hover ? Theme.row-hover : Theme.surface-card;
 
             Text {
                 text: "View Last Results ->";
                 font-family: Theme.font-ui;
                 font-size: Theme.fs-small;
                 font-weight: 600;
-                color: Theme.accent;
+                color: Theme.text-strong;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

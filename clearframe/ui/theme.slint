@@ -1,111 +1,145 @@
 export global Theme {
-    // Window backdrop & wizard sky wash
-    out property <color> bg-top: #E6EEFF;
-    out property <color> bg-mid: #EFF4FF;
-    out property <color> bg-bottom: #F6F9FF;
-    out property <brush> window-bg: @linear-gradient(135deg, #DCE7FC 0%, #EFF4FF 48%, #F6F9FF 100%);
-    out property <brush> sidebar-rail-bg: @linear-gradient(180deg, #D8E5FF 0%, #E7F0FF 65%, #EDF3FF 100%);
-    out property <color> glow-a: #96C8FF45;
-    out property <color> glow-b: #BFD8FF40;
+    // Window backdrop & studio minimal surfaces (60% crisp neutral canvas)
+    out property <color> bg-top: #F5F6F8;
+    out property <color> bg-mid: #F5F6F8;
+    out property <color> bg-bottom: #F5F6F8;
+    out property <brush> window-bg: #F5F6F8;
+    out property <brush> sidebar-rail-bg: #FAFAFB;
+    out property <color> glow-a: #2563EB12;
+    out property <color> glow-b: #0F172A08;
 
-    // Text
-    out property <color> text: #1E293B;
-    out property <color> text-strong: #0F172A;
-    out property <color> text-muted: #64748B;
-    out property <color> text-table-title: #2C446E;
+    // Text hierarchy
+    out property <color> text: #1F2937;
+    out property <color> text-strong: #0B0F19;
+    out property <color> text-muted: #6B7280;
+    out property <color> text-table-title: #111827;
     out property <color> on-accent: #FFFFFF;
 
-    // Brand & semantic accents
-    out property <color> accent: #3B76F6;
-    out property <color> accent-hover: #2563EB;
-    out property <color> accent-pressed: #1D4ED8;
-    out property <color> accent-disabled: #BDD2FD;
-    out property <color> accent-soft: #EBF2FF;
-    out property <color> accent-tint: #F1F6FF;
+    // Refined semantic accents (10% accent budget)
+    out property <color> accent: #2563EB;
+    out property <color> accent-hover: #1D4ED8;
+    out property <color> accent-pressed: #1E40AF;
+    out property <color> accent-disabled: #CBD5E1;
+    out property <color> accent-soft: #EFF4FF;
+    out property <color> accent-border: #DCE7FB;
+    out property <color> accent-tint: #F8F9FB;
 
-    out property <color> emerald: #22C55E;
-    out property <color> emerald-soft: #E6F9EE;
-    out property <color> folder-gold: #F5B731;
-    out property <color> folder-gold-dark: #D99B16;
+    out property <color> emerald: #10B981;
+    out property <color> emerald-soft: #ECFDF5;
+    out property <color> folder-gold: #EAB308;
+    out property <color> folder-gold-dark: #CA8A04;
 
-    out property <color> danger: #C2352B;
-    out property <color> danger-hover: #AD2D24;
-    out property <color> danger-pressed: #94251D;
-    out property <color> danger-soft: #C2352B14;
-    out property <color> danger-border: #C2352B4D;
+    out property <color> danger: #DC2626;
+    out property <color> danger-hover: #B91C1C;
+    out property <color> danger-pressed: #991B1B;
+    out property <color> danger-soft: #FEF2F2;
+    out property <color> danger-border: #FECACA;
 
-    // Cards & glass surfaces
+    // Elevated cards & quiet neutral surfaces (30% structural)
     out property <color> surface-card: #FFFFFF;
-    out property <color> surface-tile: #EEF2F7;
-    out property <color> surface-tile-dark: #84878D;
-    out property <color> glass-header: #FFFFFF00;
-    out property <color> glass-sidebar: #FFFFFFEA;
-    out property <color> glass-bar: #FFFFFFF2;
+    out property <color> surface-tile: #F3F4F6;
+    out property <color> surface-tile-dark: #EAECEF;
+    out property <color> glass-header: #FFFFFF;
+    out property <color> glass-sidebar: #FAFAFB;
+    out property <color> glass-bar: #F3F4F6;
     out property <color> glass-input: #FFFFFF;
-    out property <color> glass-modal: #FFFFFFFA;
-    out property <color> row-selected: #EDF3FF;
-    out property <color> row-hover: #F8FAFC;
+    out property <color> glass-modal: #FFFFFF;
+    out property <color> row-selected: #F0F5FF;
+    out property <color> row-hover: #F7F8FA;
     out property <color> segment-active: #FFFFFF;
-    out property <color> backdrop-scrim: #0F172A44;
-    out property <color> badge-track: #CBD5E1;
+    out property <color> backdrop-scrim: #0B0F1952;
+    out property <color> badge-track: #D1D5DB;
 
-    // Lines
-    out property <color> hairline: #E2E8F0;
-    out property <color> border: #CBD5E1;
-    out property <color> border-soft: #E2E8F0;
+    // Whisper-thin hairlines & borders
+    out property <color> hairline: #E8EAEF;
+    out property <color> border: #D5DAE3;
+    out property <color> border-soft: #E8EAEF;
+    out property <color> preview-frame: #262A33;
+    out property <length> border-w: 1px;
 
-    // Media & shadows
-    out property <color> preview-bg: #05070A;
-    out property <color> preview-scrim: #0F172ACC;
-    out property <color> shadow-card: #1E293B1A;
-    out property <color> shadow-bar: #1E293B12;
+    // Studio media stage & soft ambient shadows
+    out property <color> preview-bg: #111317;
+    out property <color> preview-scrim: #111317CC;
+    out property <color> shadow-card: #0F172A12;
+    out property <color> shadow-bar: #0F172A0A;
 
     // Window controls
-    out property <color> win-hover: #1E293B14;
-    out property <color> win-pressed: #1E293B24;
-    out property <color> win-close-hover: #C42B1C;
-    out property <color> win-close-pressed: #A82315;
+    out property <color> win-hover: #0F172A0D;
+    out property <color> win-pressed: #0F172A1A;
+    out property <color> win-close-hover: #DC2626;
+    out property <color> win-close-pressed: #B91C1C;
 
-    // Typography
+    // Typography scale
     out property <string> font-ui: "Inter";
     out property <string> font-title: "Space Grotesk";
-    out property <length> fs-hero: 22px;
-    out property <length> fs-title: 18px;
-    out property <length> fs-sub: 15px;
-    out property <length> fs-ui: 13px;
+    out property <length> fs-hero: 21px;
+    out property <length> fs-title: 16px;
+    out property <length> fs-sub: 14px;
+    out property <length> fs-ui: 12.5px;
     out property <length> fs-small: 12px;
     out property <length> fs-label: 11px;
-    out property <length> ls-label: 0.8px;
+    out property <length> fs-micro: 10px;
+    out property <length> ls-label: 0.4px;
 
-    // Layout & component dimensions
-    out property <length> titlebar-h: 44px;
+    // Compact desktop button & control sizing tokens
+    out property <length> btn-h-xs: 24px;
+    out property <length> btn-h-sm: 28px;
+    out property <length> btn-h-md: 32px;
+    out property <length> btn-h: 28px;
+    out property <length> btn-h-lg: 32px;
+    out property <length> btn-pad-xs: 9px;
+    out property <length> btn-pad-sm: 11px;
+    out property <length> btn-pad-md: 14px;
+    out property <length> btn-min-w-xs: 52px;
+    out property <length> btn-min-w-sm: 60px;
+    out property <length> btn-min-w-md: 76px;
+    out property <length> icon-btn-xs: 24px;
+    out property <length> icon-btn-sm: 28px;
+    out property <length> icon-btn-md: 32px;
+
+    // Control & container heights
+    out property <length> titlebar-h: 40px;
+    out property <length> toolbar-h: 40px;
+    out property <length> input-h: 28px;
     out property <length> batch-strip-h: 48px;
+    out property <length> seg-bar-h: 30px;
+    out property <length> seg-item-h: 24px;
+    out property <length> menu-row-h: 28px;
+    out property <length> action-bar-h: 44px;
+    out property <length> modal-footer-h: 50px;
     out property <length> window-btn-w: 44px;
-    out property <length> wizard-rail-w: 208px;
-    out property <length> sidebar-w: 216px;
-    out property <length> btn-h: 32px;
-    out property <length> btn-h-lg: 38px;
-    out property <length> radius-btn: 8px;
-    out property <length> radius-seg: 8px;
-    out property <length> radius-card: 12px;
+    out property <length> wizard-rail-w: 216px;
+    out property <length> sidebar-w: 224px;
+
+    // Radii scale
+    out property <length> radius-xs: 5px;
+    out property <length> radius-seg: 5px;
+    out property <length> radius-btn: 7px;
+    out property <length> radius-card: 10px;
     out property <length> radius-thumb: 6px;
     out property <length> radius-thumb-lg: 8px;
-    out property <length> radius-chip: 20px;
+    out property <length> radius-chip: 12px;
+
+    // Spacing & padding scale
+    out property <length> pad-xs: 4px;
+    out property <length> pad-sm: 8px;
+    out property <length> pad-md: 12px;
+    out property <length> pad-lg: 16px;
     out property <length> pad-sidebar: 12px;
-    out property <length> pad-main-h: 20px;
-    out property <length> pad-main-top: 12px;
-    out property <length> pad-main-bottom: 14px;
-    out property <length> gap: 12px;
-    out property <length> gap-sm: 8px;
+    out property <length> pad-main-h: 16px;
+    out property <length> pad-main-top: 10px;
+    out property <length> pad-main-bottom: 12px;
     out property <length> gap-xs: 4px;
-    out property <length> gap-preview: 16px;
-    out property <length> list-thumb-w: 48px;
-    out property <length> list-thumb-h: 48px;
-    out property <length> copy-thumb-w: 128px;
-    out property <length> copy-thumb-h: 72px;
-    out property <length> preview-border: 2px;
-    out property <length> badge-size: 20px;
-    out property <length> seg-bar-h: 36px;
-    out property <length> action-bar-h: 54px;
-    out property <length> modal-footer-h: 60px;
+    out property <length> gap-sm: 6px;
+    out property <length> gap: 10px;
+    out property <length> gap-lg: 14px;
+    out property <length> gap-preview: 12px;
+
+    // Media dimensions
+    out property <length> list-thumb-w: 44px;
+    out property <length> list-thumb-h: 44px;
+    out property <length> copy-thumb-w: 124px;
+    out property <length> copy-thumb-h: 70px;
+    out property <length> preview-border: 1px;
+    out property <length> badge-size: 18px;
 }

@@ -100,7 +100,8 @@ export component AppWindow inherits Window {
     in property <string> active-group-title: "";
     in property <image> keep-preview;
     in property <image> candidate-preview;
-    in property <image> large-preview;
+    in property <image> large-keep-preview;
+    in property <image> large-candidate-preview;
     in property <ComparisonMetadata> comparison-meta;
     in-out property <ScanSettingsState> scan-settings: {
         detect_exact: true,
@@ -115,9 +116,11 @@ export component AppWindow inherits Window {
 
     // Dialog & Overlay State
     in-out property <bool> show-large-viewer: false;
+    in-out property <int> large-viewer-mode: 0; // 0: Side by Side, 1: Drag Wipe, 2: Keep, 3: Remove
+    in-out property <int> large-viewer-wipe: 50;
     in-out property <bool> large-viewer-compare: true;
-    in-out property <bool> large-viewer-fit: true;
-    in-out property <int> large-viewer-zoom: 100;
+    in-out property <float> large-viewer-zoom: 1.0;
+    in-out property <bool> large-viewer-crisp: false;
     in-out property <length> large-viewer-pan-x: 0px;
     in-out property <length> large-viewer-pan-y: 0px;
     in-out property <bool> show-folders-dialog: false;
@@ -178,7 +181,7 @@ export component AppWindow inherits Window {
     callback reveal-in-explorer(int, int);
     callback open-image-file(int, int);
     callback open-with-app(int, int);
-    callback request-large-preview(int, int);
+    callback request-large-pair(int, int, int);
     callback navigate-step(int, int);
 
     init => { workspace-focus.focus(); }
@@ -197,31 +200,61 @@ export component AppWindow inherits Window {
             }
             if (root.screen-stage == 3 && !(root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
                 if (root.show-large-viewer) {
-                    if (event.text == Key.Tab || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
-                        root.large-viewer-compare = event.text == Key.Tab ? !root.large-viewer-compare : (event.text == Key.RightArrow);
-                        root.large-viewer-fit = true;
-                        root.large-viewer-zoom = 100;
-                        root.large-viewer-pan-x = 0px;
-                        root.large-viewer-pan-y = 0px;
-                        root.request-large-preview(root.active-group-id, root.large-viewer-compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id);
+                    if (event.text == "1") { root.large-viewer-mode = 0; return accept; }
+                    if (event.text == "2") { root.large-viewer-mode = 1; return accept; }
+                    if (event.text == "3") { root.large-viewer-mode = 2; root.large-viewer-compare = false; return accept; }
+                    if (event.text == "4") { root.large-viewer-mode = 3; root.large-viewer-compare = true; return accept; }
+                    if (event.text == Key.Tab) {
+                        if (root.large-viewer-mode == 2) {
+                            root.large-viewer-mode = 3;
+                            root.large-viewer-compare = true;
+                        } else if (root.large-viewer-mode == 3) {
+                            root.large-viewer-mode = 2;
+                            root.large-viewer-compare = false;
+                        } else {
+                            root.large-viewer-mode = root.large-viewer-mode == 0 ? 1 : 0;
+                        }
+                        return accept;
+                    }
+                    if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                        if (root.large-viewer-mode == 1) {
+                            root.large-viewer-wipe = Math.clamp(
+                                root.large-viewer-wipe + (event.text == Key.RightArrow ? 5 : -5),
+                                0,
+                                100
+                            );
+                        } else if (root.large-viewer-mode >= 2) {
+                            root.large-viewer-mode = event.text == Key.RightArrow ? 3 : 2;
+                            root.large-viewer-compare = event.text == Key.RightArrow;
+                        } else {
+                            root.large-viewer-compare = event.text == Key.RightArrow;
+                        }
                         return accept;
                     }
                     if (event.text == "+" || event.text == "=") {
-                        if (root.large-viewer-fit) { root.large-viewer-fit = false; root.large-viewer-zoom = 150; }
-                        else { root.large-viewer-zoom = Math.min(500, root.large-viewer-zoom + 25); }
+                        root.large-viewer-zoom = Math.min(8.0, Math.max(1.0, root.large-viewer-zoom) * 1.25);
                         return accept;
                     }
                     if (event.text == "-") {
-                        if (root.large-viewer-fit) { root.large-viewer-fit = false; root.large-viewer-zoom = 75; }
-                        else if (root.large-viewer-zoom <= 75) { root.large-viewer-fit = true; root.large-viewer-zoom = 100; root.large-viewer-pan-x = 0px; root.large-viewer-pan-y = 0px; }
-                        else { root.large-viewer-zoom = Math.max(50, root.large-viewer-zoom - 25); }
+                        if (root.large-viewer-zoom <= 1.15) {
+                            root.large-viewer-zoom = 1.0;
+                            root.large-viewer-pan-x = 0px;
+                            root.large-viewer-pan-y = 0px;
+                        } else {
+                            root.large-viewer-pan-x = root.large-viewer-pan-x * 0.8;
+                            root.large-viewer-pan-y = root.large-viewer-pan-y * 0.8;
+                            root.large-viewer-zoom = Math.max(1.0, root.large-viewer-zoom / 1.25);
+                        }
                         return accept;
                     }
-                    if (event.text == "0") {
-                        root.large-viewer-fit = true;
-                        root.large-viewer-zoom = 100;
+                    if (event.text == "0" || event.text == "f" || event.text == "F") {
+                        root.large-viewer-zoom = 1.0;
                         root.large-viewer-pan-x = 0px;
                         root.large-viewer-pan-y = 0px;
+                        return accept;
+                    }
+                    if (event.text == "c" || event.text == "C") {
+                        root.large-viewer-crisp = !root.large-viewer-crisp;
                         return accept;
                     }
                     return accept;
@@ -383,14 +416,17 @@ export component AppWindow inherits Window {
                     }
                     open-large-view(is_compare) => {
                         workspace-focus.focus();
+                        root.large-viewer-mode = 0;
+                        root.large-viewer-wipe = 50;
                         root.large-viewer-compare = is_compare;
-                        root.large-viewer-fit = true;
-                        root.large-viewer-zoom = 100;
+                        root.large-viewer-zoom = 1.0;
+                        root.large-viewer-crisp = false;
                         root.large-viewer-pan-x = 0px;
                         root.large-viewer-pan-y = 0px;
-                        root.request-large-preview(
+                        root.request-large-pair(
                             root.active-group-id,
-                            is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
+                            root.comparison-meta.keep_entry_id,
+                            root.comparison-meta.cand_entry_id
                         );
                         root.show-large-viewer = true;
                     }
@@ -413,12 +449,15 @@ export component AppWindow inherits Window {
         active-group-index: root.active-group-index;
         active-group-id: root.active-group-id;
         comparison-meta: root.comparison-meta;
-        large-preview: root.large-preview;
+        large-keep-preview: root.large-keep-preview;
+        large-candidate-preview: root.large-candidate-preview;
         scan-settings <=> root.scan-settings;
         show-large-viewer <=> root.show-large-viewer;
+        large-viewer-mode <=> root.large-viewer-mode;
+        large-viewer-wipe <=> root.large-viewer-wipe;
         large-viewer-compare <=> root.large-viewer-compare;
-        large-viewer-fit <=> root.large-viewer-fit;
         large-viewer-zoom <=> root.large-viewer-zoom;
+        large-viewer-crisp <=> root.large-viewer-crisp;
         large-viewer-pan-x <=> root.large-viewer-pan-x;
         large-viewer-pan-y <=> root.large-viewer-pan-y;
         show-folders-dialog <=> root.show-folders-dialog;
@@ -440,7 +479,6 @@ export component AppWindow inherits Window {
         toast-title: root.toast-title;
         toast-detail: root.toast-detail;
         toast-is-error: root.toast-is-error;
-        request-large-preview(gid, eid) => { root.request-large-preview(gid, eid); }
         open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
         open-with-app(gid, eid) => { root.open-with-app(gid, eid); }
         reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }

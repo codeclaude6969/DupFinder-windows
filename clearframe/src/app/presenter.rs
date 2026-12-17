@@ -384,30 +384,34 @@ pub fn sync_window_from_state(window: &AppWindow, state: &Arc<Mutex<AppState>>) 
     });
 }
 
-pub fn load_large_preview_for_window(
+pub fn load_large_pair_for_window(
     window: &AppWindow,
     state: &Arc<Mutex<AppState>>,
     group_id: u64,
-    entry_id: u64,
+    keep_entry_id: u64,
+    cand_entry_id: u64,
 ) {
-    let (path_opt, epoch) = {
+    let (keep_path, cand_path, epoch) = {
         let Ok(mut guard) = state.lock() else {
             return;
         };
-        guard.large_entry_id = Some(entry_id);
-        (
-            guard.find_member_path(group_id, entry_id),
-            guard.cache_epoch,
-        )
-    };
-    let Some(path) = path_opt else {
-        return;
+        guard.large_keep_entry_id = Some(keep_entry_id);
+        guard.large_cand_entry_id = Some(cand_entry_id);
+        let kp = guard.find_member_path(group_id, keep_entry_id);
+        let cp = guard.find_member_path(group_id, cand_entry_id);
+        (kp, cp, guard.cache_epoch)
     };
     let weak = window.as_weak();
     with_ui_image_cache(|cache| {
         cache.sync_epoch(epoch);
-        let img = cache.load_or_queue_large_preview(&path, &weak, state);
-        window.set_large_preview(img);
+        if let Some(kp) = keep_path.as_deref() {
+            let img = cache.load_or_queue_large_preview(kp, &weak, state);
+            window.set_large_keep_preview(img);
+        }
+        if let Some(cp) = cand_path.as_deref() {
+            let img = cache.load_or_queue_large_preview(cp, &weak, state);
+            window.set_large_candidate_preview(img);
+        }
     });
 }
 

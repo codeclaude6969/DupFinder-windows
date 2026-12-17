@@ -7,50 +7,67 @@ export type ButtonVariant =
   | 'soft-danger'
   | 'danger';
 
-export type ButtonSize = 'sm' | 'md';
+export type ButtonSize = 'xs' | 'sm' | 'md';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  active?: boolean;
+  fullWidth?: boolean;
   icon?: ReactNode;
+  trailingIcon?: ReactNode;
   children: ReactNode;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#2563EB] text-white font-semibold border border-transparent hover:bg-[#1D4ED8] shadow-[0_1px_2px_rgba(37,99,235,0.26),inset_0_1px_0_rgba(255,255,255,0.16)] disabled:bg-[#EEF0F4] disabled:text-[#667085] disabled:shadow-none',
+    'bg-[var(--cf-accent)] text-white font-semibold border border-transparent hover:bg-[var(--cf-accent-hover)] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF]',
   secondary:
-    'bg-white text-[#0B0F19] font-medium border border-[#E6E8EE] hover:bg-[#F8F9FB] hover:border-[#D1D5DF] shadow-[0_1px_2px_rgba(11,15,25,0.04)] disabled:bg-[#F8F9FB] disabled:text-[#98A2B3] disabled:shadow-none',
+    'bg-[var(--cf-surface)] text-[var(--cf-text)] font-medium border border-[var(--cf-hairline)] hover:bg-[var(--cf-hover)] hover:border-[var(--cf-border)] disabled:bg-[var(--cf-rail)] disabled:text-[#9CA3AF]',
   subtle:
-    'bg-transparent text-[#475467] font-medium border border-transparent hover:text-[#0B0F19] hover:bg-[#EEF0F4] disabled:text-[#98A2B3]',
+    'bg-transparent text-[var(--cf-text-muted)] font-medium border border-transparent hover:text-[var(--cf-text-strong)] hover:bg-[var(--cf-hover)] disabled:text-[#9CA3AF]',
   'soft-danger':
-    'bg-[#FEF2F2] text-[#DC2626] font-semibold border border-[#FECACA] hover:bg-[#FEE2E2] hover:border-[#FCA5A5] shadow-[0_1px_2px_rgba(220,38,38,0.05)] disabled:bg-[#F8F9FB] disabled:text-[#98A2B3] disabled:border-[#E6E8EE] disabled:shadow-none',
+    'bg-[var(--cf-danger-soft)] text-[var(--cf-danger)] font-semibold border border-[var(--cf-danger-border)] hover:bg-[var(--cf-danger)] hover:border-[var(--cf-danger)] hover:text-white disabled:bg-[var(--cf-rail)] disabled:text-[#9CA3AF] disabled:border-[var(--cf-hairline)]',
   danger:
-    'bg-[#DC2626] text-white font-semibold border border-transparent hover:bg-[#B91C1C] shadow-[0_1px_2px_rgba(220,38,38,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] disabled:bg-[#EEF0F4] disabled:text-[#667085] disabled:shadow-none',
+    'bg-[var(--cf-danger)] text-white font-semibold border border-transparent hover:bg-[var(--cf-danger-hover)] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[12px] rounded-[8px] gap-1.5',
-  md: 'h-9 px-4 text-[13px] rounded-[9px] gap-2',
+  xs: 'h-[var(--cf-btn-h-xs)] px-2.5 text-[11px] rounded-[var(--cf-radius-xs)] gap-1',
+  sm: 'h-[var(--cf-btn-h-sm)] px-3 text-[12px] rounded-[var(--cf-radius-btn)] gap-1.5',
+  md: 'h-[var(--cf-btn-h-md)] px-3.5 text-[12.5px] rounded-[var(--cf-radius-btn)] gap-1.5',
 };
 
 export function Button({
   variant = 'secondary',
-  size = 'md',
+  size = 'sm',
+  active = false,
+  fullWidth = false,
   icon,
+  trailingIcon,
   children,
   className = '',
   type = 'button',
   ...props
 }: ButtonProps) {
+  const activeRing = active && variant === 'secondary' ? '!border-[var(--cf-accent)]' : '';
+  const widthCls = fullWidth ? 'w-full justify-between' : 'justify-center';
+
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center leading-none whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] enabled:active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex items-center leading-none whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${widthCls} ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${activeRing} ${className}`}
       {...props}
     >
-      {icon && <span className="inline-flex items-center justify-center shrink-0">{icon}</span>}
-      <span>{children}</span>
+      <span className="inline-flex items-center gap-1.5 min-w-0">
+        {icon && <span className="inline-flex items-center justify-center shrink-0">{icon}</span>}
+        <span className="truncate">{children}</span>
+      </span>
+      {trailingIcon && (
+        <span className="inline-flex items-center justify-center shrink-0 text-[var(--cf-text-muted)]">
+          {trailingIcon}
+        </span>
+      )}
     </button>
   );
 }
@@ -58,27 +75,39 @@ export function Button({
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'secondary' | 'subtle';
   size?: ButtonSize;
+  active?: boolean;
+  circular?: boolean;
   children: ReactNode;
 }
 
+const ICON_SIZE_CLASSES: Record<ButtonSize, string> = {
+  xs: 'h-[var(--cf-btn-h-xs)] w-[var(--cf-btn-h-xs)]',
+  sm: 'h-[var(--cf-btn-h-sm)] w-[var(--cf-btn-h-sm)]',
+  md: 'h-[var(--cf-btn-h-md)] w-[var(--cf-btn-h-md)]',
+};
+
 export function IconButton({
   variant = 'secondary',
-  size = 'md',
+  size = 'sm',
+  active = false,
+  circular = false,
   children,
   className = '',
   type = 'button',
   ...props
 }: IconButtonProps) {
-  const dim = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9';
-  const style =
-    variant === 'secondary'
-      ? 'bg-white text-[#475467] border border-[#E6E8EE] hover:text-[#0B0F19] hover:bg-[#F8F9FB] hover:border-[#D1D5DF] shadow-[0_1px_2px_rgba(11,15,25,0.04)]'
-      : 'bg-transparent text-[#667085] border border-transparent hover:text-[#0B0F19] hover:bg-[#EEF0F4]';
+  const style = active
+    ? 'bg-[var(--cf-accent-soft)] text-[var(--cf-accent)] border border-[var(--cf-accent-border)]'
+    : variant === 'secondary'
+      ? 'bg-[var(--cf-surface)] text-[var(--cf-text-muted)] border border-[var(--cf-hairline)] hover:text-[var(--cf-text-strong)] hover:bg-[var(--cf-hover)] hover:border-[var(--cf-border)]'
+      : 'bg-transparent text-[var(--cf-text-muted)] border border-transparent hover:text-[var(--cf-text-strong)] hover:bg-[var(--cf-hover)]';
+
+  const radius = circular ? 'rounded-full' : 'rounded-[var(--cf-radius-btn)]';
 
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center shrink-0 rounded-[8px] cursor-pointer disabled:cursor-not-allowed transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] enabled:active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${dim} ${style} ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${ICON_SIZE_CLASSES[size]} ${radius} ${style} ${className}`}
       {...props}
     >
       {children}

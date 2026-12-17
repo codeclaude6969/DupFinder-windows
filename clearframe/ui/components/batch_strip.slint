@@ -1,7 +1,9 @@
 import { Theme } from "../theme.slint";
+import { AppButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppCard } from "./common.slint";
 import { BatchSectionSummary } from "./group_row.slint";
 
-component BatchSectionCard inherits Rectangle {
+component BatchSectionCell inherits Rectangle {
     in property <string> title;
     in property <int> group-count: 0;
     in property <int> selected-files: 0;
@@ -14,24 +16,26 @@ component BatchSectionCard inherits Rectangle {
 
     horizontal-stretch: 1;
     min-width: 0px;
-    height: 44px;
-    border-radius: Theme.radius-btn;
-    border-width: 1px;
-    border-color: root.active-filter
-        ? Theme.accent
-        : (root.is-checked-card && root.group-count > 0 ? Theme.danger-border : Theme.border-soft);
     background: root.active-filter
-        ? Theme.row-selected
-        : (info-touch.has-hover ? Theme.row-hover : Theme.glass-input);
+        ? Theme.accent-tint
+        : (info-touch.has-hover ? Theme.row-hover : transparent);
 
-    animate background, border-color { duration: 100ms; easing: ease-out; }
+    animate background { duration: 100ms; easing: ease-out; }
+
+    if root.active-filter : Rectangle {
+        x: Theme.pad-md;
+        y: parent.height - 2px;
+        width: parent.width - Theme.pad-md * 2;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent;
+    }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 6px;
-        spacing: 8px;
+        padding-left: Theme.pad-md;
+        padding-right: Theme.pad-sm;
+        spacing: Theme.gap-sm;
 
-        // Left clickable summary block
         Rectangle {
             horizontal-stretch: 1;
             min-width: 0px;
@@ -49,71 +53,58 @@ component BatchSectionCard inherits Rectangle {
                 alignment: center;
                 spacing: 1px;
 
-                Text {
-                    text: root.title + " · " + root.group-count + " grp";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
-                    font-weight: 600;
-                    color: root.active-filter
-                        ? Theme.accent
-                        : (root.is-checked-card && root.group-count > 0 ? Theme.danger : Theme.text);
-                    overflow: elide;
+                HorizontalLayout {
+                    spacing: Theme.gap-xs;
+                    Text {
+                        text: root.title;
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-small;
+                        font-weight: 600;
+                        color: root.active-filter
+                            ? Theme.accent
+                            : (root.is-checked-card && root.group-count > 0 ? Theme.danger : Theme.text-strong);
+                        horizontal-stretch: 0;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "· " + root.group-count + " grp";
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-label;
+                        font-weight: 500;
+                        color: Theme.text-muted;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
                 }
 
                 Text {
                     text: root.selected-files + " files · " + root.reclaimable-label;
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-label;
-                    font-weight: root.selected-files > 0 ? 500 : 400;
+                    font-weight: 400;
                     color: root.selected-files > 0 ? Theme.text : Theme.text-muted;
                     overflow: elide;
                 }
             }
         }
 
-        // Right always-visible Batch Delete CTA (>= 32px height hit target)
         VerticalLayout {
             horizontal-stretch: 0;
             alignment: center;
 
-            del-btn := Rectangle {
-                width: Math.max(70px, del-txt.preferred-width + 18px);
-                height: Theme.btn-h;
-                border-radius: Theme.radius-seg;
-                border-width: root.selected-files > 0 ? 0px : 1px;
-                border-color: Theme.border-soft;
-                background: root.selected-files > 0
-                    ? (del-touch.pressed
-                        ? Theme.danger-pressed
-                        : (del-touch.has-hover ? Theme.danger-hover : Theme.danger))
-                    : Theme.glass-sidebar;
-
-                animate background { duration: 100ms; easing: ease-out; }
-
-                accessible-role: button;
-                accessible-label: "Batch delete " + root.title + " (" + root.selected-files + " files)";
-
-                del-txt := Text {
-                    text: root.action-label;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    font-weight: 600;
-                    color: root.selected-files > 0 ? Theme.on-accent : Theme.text-muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-
-                del-touch := TouchArea {
-                    enabled: root.selected-files > 0;
-                    mouse-cursor: root.selected-files > 0 ? pointer : default;
-                    clicked => { root.delete-clicked(); }
-                }
+            AppButton {
+                label: root.action-label;
+                variant: ButtonVariant.SoftDanger;
+                size: ButtonSize.Xs;
+                enabled: root.selected-files > 0;
+                clicked => { root.delete-clicked(); }
             }
         }
     }
 }
 
-export component BatchDeleteStrip inherits Rectangle {
+export component BatchDeleteStrip inherits AppCard {
     in property <BatchSectionSummary> summary;
     in property <int> active-filter-tab: 0;
     in property <bool> is-scanning: false;
@@ -123,81 +114,74 @@ export component BatchDeleteStrip inherits Rectangle {
 
     height: Theme.batch-strip-h;
     vertical-stretch: 0;
-    background: Theme.glass-bar;
 
-    VerticalLayout {
-        HorizontalLayout {
-            vertical-stretch: 1;
-            padding-left: Theme.pad-sidebar;
-            padding-right: Theme.pad-sidebar;
-            padding-top: 6px;
-            padding-bottom: 6px;
-            spacing: Theme.gap-sm;
+    HorizontalLayout {
+        spacing: 0px;
 
-            BatchSectionCard {
-                title: "All";
-                group-count: root.summary.all_groups;
-                selected-files: root.summary.all_selected_files;
-                reclaimable-label: root.summary.all_reclaimable;
-                active-filter: root.active-filter-tab == 0;
-                action-label: "Batch Delete";
-                filter-clicked => { root.filter-changed(0); }
-                delete-clicked => {
-                    if (!root.is-scanning) {
-                        root.request-batch-recycle(0);
-                    }
-                }
-            }
-
-            BatchSectionCard {
-                title: "Duplicates";
-                group-count: root.summary.exact_groups;
-                selected-files: root.summary.exact_selected_files;
-                reclaimable-label: root.summary.exact_reclaimable;
-                active-filter: root.active-filter-tab == 1;
-                action-label: "Batch Delete";
-                filter-clicked => { root.filter-changed(1); }
-                delete-clicked => {
-                    if (!root.is-scanning) {
-                        root.request-batch-recycle(1);
-                    }
-                }
-            }
-
-            BatchSectionCard {
-                title: "Similar";
-                group-count: root.summary.similar_groups;
-                selected-files: root.summary.similar_selected_files;
-                reclaimable-label: root.summary.similar_reclaimable;
-                active-filter: root.active-filter-tab == 2;
-                action-label: "Batch Delete";
-                filter-clicked => { root.filter-changed(2); }
-                delete-clicked => {
-                    if (!root.is-scanning) {
-                        root.request-batch-recycle(2);
-                    }
-                }
-            }
-
-            BatchSectionCard {
-                title: "Selected";
-                group-count: root.summary.checked_groups;
-                selected-files: root.summary.checked_selected_files;
-                reclaimable-label: root.summary.checked_reclaimable;
-                is-checked-card: true;
-                action-label: "Delete Checked";
-                filter-clicked => { root.filter-changed(0); }
-                delete-clicked => {
-                    if (!root.is-scanning) {
-                        root.request-batch-recycle(3);
-                    }
+        BatchSectionCell {
+            title: "All";
+            group-count: root.summary.all_groups;
+            selected-files: root.summary.all_selected_files;
+            reclaimable-label: root.summary.all_reclaimable;
+            active-filter: root.active-filter-tab == 0;
+            action-label: "Delete";
+            filter-clicked => { root.filter-changed(0); }
+            delete-clicked => {
+                if (!root.is-scanning) {
+                    root.request-batch-recycle(0);
                 }
             }
         }
 
-        Rectangle {
-            height: 1px;
-            background: Theme.hairline;
+        Rectangle { width: Theme.border-w; background: Theme.hairline; }
+
+        BatchSectionCell {
+            title: "Duplicates";
+            group-count: root.summary.exact_groups;
+            selected-files: root.summary.exact_selected_files;
+            reclaimable-label: root.summary.exact_reclaimable;
+            active-filter: root.active-filter-tab == 1;
+            action-label: "Delete";
+            filter-clicked => { root.filter-changed(1); }
+            delete-clicked => {
+                if (!root.is-scanning) {
+                    root.request-batch-recycle(1);
+                }
+            }
+        }
+
+        Rectangle { width: Theme.border-w; background: Theme.hairline; }
+
+        BatchSectionCell {
+            title: "Similar";
+            group-count: root.summary.similar_groups;
+            selected-files: root.summary.similar_selected_files;
+            reclaimable-label: root.summary.similar_reclaimable;
+            active-filter: root.active-filter-tab == 2;
+            action-label: "Delete";
+            filter-clicked => { root.filter-changed(2); }
+            delete-clicked => {
+                if (!root.is-scanning) {
+                    root.request-batch-recycle(2);
+                }
+            }
+        }
+
+        Rectangle { width: Theme.border-w; background: Theme.hairline; }
+
+        BatchSectionCell {
+            title: "Selected";
+            group-count: root.summary.checked_groups;
+            selected-files: root.summary.checked_selected_files;
+            reclaimable-label: root.summary.checked_reclaimable;
+            is-checked-card: true;
+            action-label: "Delete";
+            filter-clicked => { root.filter-changed(0); }
+            delete-clicked => {
+                if (!root.is-scanning) {
+                    root.request-batch-recycle(3);
+                }
+            }
         }
     }
 }

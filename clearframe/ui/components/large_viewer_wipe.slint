@@ -1,0 +1,412 @@
+import { Theme } from "../theme.slint";
+import { ComparisonMetadata } from "./group_row.slint";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.slint";
+
+export component ZoomableWipeStage inherits Rectangle {
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in property <ComparisonMetadata> meta;
+    in-out property <int> wipe-percent: 50;
+    in-out property <float> zoom-scale: 1.0;
+    in-out property <bool> crisp-pixels: false;
+    in-out property <length> pan-x: 0px;
+    in-out property <length> pan-y: 0px;
+
+    property <bool> is-zoomed: root.zoom-scale > 1.02;
+    property <length> divider-x: self.width * (root.wipe-percent * 1.0 / 100.0);
+    property <float> keep-pixel-ratio: root.keep-preview.width > 0 && root.keep-preview.height > 0
+        ? Math.min(
+            (root.width * root.zoom-scale / 1px) / Math.max(1.0, root.keep-preview.width * 1.0),
+            (root.height * root.zoom-scale / 1px) / Math.max(1.0, root.keep-preview.height * 1.0)
+        )
+        : 1.0;
+    property <float> cand-pixel-ratio: root.candidate-preview.width > 0 && root.candidate-preview.height > 0
+        ? Math.min(
+            (root.width * root.zoom-scale / 1px) / Math.max(1.0, root.candidate-preview.width * 1.0),
+            (root.height * root.zoom-scale / 1px) / Math.max(1.0, root.candidate-preview.height * 1.0)
+        )
+        : 1.0;
+    property <bool> keep-pixelated: root.crisp-pixels
+        || (root.is-zoomed && root.keep-pixel-ratio >= 1.5);
+    property <bool> cand-pixelated: root.crisp-pixels
+        || (root.is-zoomed && root.cand-pixel-ratio >= 1.5);
+
+    vertical-stretch: 1;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: #262A33;
+    background: Theme.preview-bg;
+    clip: true;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: Theme.shadow-card;
+
+    // Right side (full base): REMOVE candidate
+    Image {
+        source: root.candidate-preview;
+        width: root.width * root.zoom-scale;
+        height: root.height * root.zoom-scale;
+        x: root.width * (1.0 - root.zoom-scale) / 2 + root.pan-x;
+        y: root.height * (1.0 - root.zoom-scale) / 2 + root.pan-y;
+        image-fit: contain;
+        image-rendering: root.cand-pixelated ? pixelated : smooth;
+
+        animate x, y, width, height { duration: 75ms; easing: ease-out; }
+    }
+
+    // Left clipped overlay: KEEP image at identical animated coordinates & scale
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.divider-x;
+        height: 100%;
+        clip: true;
+
+        Image {
+            source: root.keep-preview;
+            width: root.width * root.zoom-scale;
+            height: root.height * root.zoom-scale;
+            x: root.width * (1.0 - root.zoom-scale) / 2 + root.pan-x;
+            y: root.height * (1.0 - root.zoom-scale) / 2 + root.pan-y;
+            image-fit: contain;
+            image-rendering: root.keep-pixelated ? pixelated : smooth;
+
+            animate x, y, width, height { duration: 75ms; easing: ease-out; }
+        }
+    }
+
+    if root.keep-preview.width == 0 && root.candidate-preview.width == 0 : Text {
+        text: "Loading native-resolution previews...";
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-ui;
+        color: Theme.glass-input;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // Canvas gesture layer: direct drag-wipe in Fit mode, clamped synced pan when zoomed
+    wipe-canvas-touch := TouchArea {
+        property <length> drag-start-x: 0px;
+        property <length> drag-start-y: 0px;
+        property <length> pan-start-x: 0px;
+        property <length> pan-start-y: 0px;
+        property <float> prev-scale: 1.0;
+        property <float> next-scale: 1.0;
+        property <float> scale-ratio: 1.0;
+        property <length> cursor-dx: 0px;
+        property <length> cursor-dy: 0px;
+        property <length> max-pan-x: 0px;
+        property <length> max-pan-y: 0px;
+
+        mouse-cursor: !root.is-zoomed ? ew-resize : (self.pressed ? grabbing : grab);
+
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                if (!root.is-zoomed) {
+                    root.wipe-percent = Math.round(
+                        Math.clamp(self.mouse-x / Math.max(1px, root.width), 0.0, 1.0) * 100
+                    );
+                } else {
+                    self.drag-start-x = self.mouse-x;
+                    self.drag-start-y = self.mouse-y;
+                    self.pan-start-x = root.pan-x;
+                    self.pan-start-y = root.pan-y;
+                }
+            }
+        }
+
+        moved => {
+            if (self.pressed) {
+                if (!root.is-zoomed) {
+                    root.wipe-percent = Math.round(
+                        Math.clamp(self.mouse-x / Math.max(1px, root.width), 0.0, 1.0) * 100
+                    );
+                } else {
+                    self.max-pan-x = Math.max(
+                        0px,
+                        (root.width * root.zoom-scale - root.width) / 2
+                    );
+                    self.max-pan-y = Math.max(
+                        0px,
+                        (root.height * root.zoom-scale - root.height) / 2
+                    );
+                    root.pan-x = Math.clamp(
+                        self.pan-start-x + (self.mouse-x - self.drag-start-x),
+                        0px - self.max-pan-x,
+                        self.max-pan-x
+                    );
+                    root.pan-y = Math.clamp(
+                        self.pan-start-y + (self.mouse-y - self.drag-start-y),
+                        0px - self.max-pan-y,
+                        self.max-pan-y
+                    );
+                }
+            }
+        }
+
+        double-clicked => {
+            if (!root.is-zoomed) {
+                self.next-scale = 2.5;
+                self.cursor-dx = self.mouse-x - root.width / 2;
+                self.cursor-dy = self.mouse-y - root.height / 2;
+                self.max-pan-x = Math.max(
+                    0px,
+                    (root.width * self.next-scale - root.width) / 2
+                );
+                self.max-pan-y = Math.max(
+                    0px,
+                    (root.height * self.next-scale - root.height) / 2
+                );
+                root.zoom-scale = self.next-scale;
+                root.pan-x = Math.clamp(
+                    self.cursor-dx - self.cursor-dx * self.next-scale,
+                    0px - self.max-pan-x,
+                    self.max-pan-x
+                );
+                root.pan-y = Math.clamp(
+                    self.cursor-dy - self.cursor-dy * self.next-scale,
+                    0px - self.max-pan-y,
+                    self.max-pan-y
+                );
+            } else {
+                root.zoom-scale = 1.0;
+                root.pan-x = 0px;
+                root.pan-y = 0px;
+            }
+        }
+
+        scroll-event(ev) => {
+            if (ev.delta-y == 0px) {
+                return reject;
+            }
+            self.prev-scale = Math.max(1.0, root.zoom-scale);
+            if (ev.delta-y > 0px) {
+                self.next-scale = Math.clamp(
+                    self.prev-scale * (1.0 + Math.clamp(ev.delta-y / 120px, 0.05, 1.0) * 0.22),
+                    1.0,
+                    8.0
+                );
+            } else {
+                self.next-scale = Math.clamp(
+                    self.prev-scale / (1.0 + Math.clamp((0px - ev.delta-y) / 120px, 0.05, 1.0) * 0.22),
+                    1.0,
+                    8.0
+                );
+            }
+            if (self.next-scale <= 1.02) {
+                root.zoom-scale = 1.0;
+                root.pan-x = 0px;
+                root.pan-y = 0px;
+                return accept;
+            }
+            self.scale-ratio = self.next-scale / self.prev-scale;
+            self.cursor-dx = self.mouse-x - root.width / 2;
+            self.cursor-dy = self.mouse-y - root.height / 2;
+            self.max-pan-x = Math.max(
+                0px,
+                (root.width * self.next-scale - root.width) / 2
+            );
+            self.max-pan-y = Math.max(
+                0px,
+                (root.height * self.next-scale - root.height) / 2
+            );
+            root.zoom-scale = self.next-scale;
+            root.pan-x = Math.clamp(
+                self.cursor-dx - (self.cursor-dx - root.pan-x) * self.scale-ratio,
+                0px - self.max-pan-x,
+                self.max-pan-x
+            );
+            root.pan-y = Math.clamp(
+                self.cursor-dy - (self.cursor-dy - root.pan-y) * self.scale-ratio,
+                0px - self.max-pan-y,
+                self.max-pan-y
+            );
+            accept
+        }
+    }
+
+    // Crisp Vertical Divider Line + Draggable Split Handle (works at all zoom levels)
+    handle-rail := Rectangle {
+        x: root.divider-x - 18px;
+        y: 0px;
+        width: 36px;
+        height: 100%;
+        background: transparent;
+
+        Rectangle {
+            x: 17px;
+            y: 0px;
+            width: 2px;
+            height: 100%;
+            background: Theme.accent;
+            drop-shadow-blur: 6px;
+            drop-shadow-color: #00000080;
+        }
+
+        Rectangle {
+            x: 2px;
+            y: (parent.height - self.height) / 2;
+            width: 32px;
+            height: 32px;
+            border-radius: 16px;
+            background: handle-touch.pressed ? Theme.accent : Theme.surface-card;
+            border-width: 2px;
+            border-color: Theme.accent;
+            drop-shadow-blur: 10px;
+            drop-shadow-offset-y: 2px;
+            drop-shadow-color: #00000066;
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 0px;
+
+                VerticalLayout {
+                    alignment: center;
+                    ChevronLeftIcon {
+                        width: 11px;
+                        height: 11px;
+                        icon-color: handle-touch.pressed ? Theme.on-accent : Theme.accent;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    ChevronRightIcon {
+                        width: 11px;
+                        height: 11px;
+                        icon-color: handle-touch.pressed ? Theme.on-accent : Theme.accent;
+                    }
+                }
+            }
+        }
+
+        handle-touch := TouchArea {
+            property <length> grab-offset: 0px;
+
+            mouse-cursor: ew-resize;
+
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    self.grab-offset = self.mouse-x - 18px;
+                }
+            }
+
+            moved => {
+                if (self.pressed) {
+                    root.wipe-percent = Math.round(
+                        Math.clamp(
+                            (handle-rail.x + self.mouse-x - self.grab-offset) / Math.max(1px, root.width),
+                            0.0,
+                            1.0
+                        ) * 100
+                    );
+                }
+            }
+        }
+    }
+
+    // Top-left KEEP overlay label
+    Rectangle {
+        x: 14px;
+        y: 12px;
+        width: Math.min(310px, root.width * 0.44);
+        height: 28px;
+        border-radius: Theme.radius-thumb;
+        background: Theme.glass-modal;
+        border-width: 1px;
+        border-color: Theme.hairline;
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+
+            Text {
+                text: "KEEP";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 700;
+                letter-spacing: Theme.ls-label;
+                color: Theme.accent;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.meta.keep_name + " · " + root.meta.keep_resolution + " · " + root.meta.keep_size;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 500;
+                color: Theme.text;
+                overflow: elide;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // Top-right REMOVE overlay label
+    Rectangle {
+        x: root.width - self.width - 14px;
+        y: 12px;
+        width: Math.min(310px, root.width * 0.44);
+        height: 28px;
+        border-radius: Theme.radius-thumb;
+        background: Theme.glass-modal;
+        border-width: 1px;
+        border-color: Theme.hairline;
+
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 6px;
+
+            Text {
+                text: "REMOVE";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 700;
+                letter-spacing: Theme.ls-label;
+                color: Theme.danger;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.meta.cand_name + " · " + root.meta.cand_resolution + " · " + root.meta.cand_size;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-label;
+                font-weight: 500;
+                color: Theme.text;
+                overflow: elide;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    if root.is-zoomed : Rectangle {
+        x: root.width - self.width - 12px;
+        y: root.height - self.height - 12px;
+        width: (root.keep-pixelated || root.cand-pixelated) ? 104px : 58px;
+        height: 22px;
+        border-radius: Theme.radius-xs;
+        background: #0F172ACC;
+        border-width: 1px;
+        border-color: #FFFFFF22;
+
+        Text {
+            text: (root.keep-pixelated || root.cand-pixelated)
+                ? (Math.round(root.zoom-scale * 100.0) + "% · Crisp")
+                : (Math.round(root.zoom-scale * 100.0) + "%");
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-label;
+            font-weight: 600;
+            color: #F8FAFC;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

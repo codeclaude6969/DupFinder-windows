@@ -1,4 +1,5 @@
 import { ScanMode } from '../../types/simulator';
+import { Button } from '../common';
 
 interface WelcomeStageProps {
   scanMode: ScanMode;
@@ -7,80 +8,91 @@ interface WelcomeStageProps {
 
 export function WelcomeStage({ scanMode, onGetStarted }: WelcomeStageProps) {
   const isSimilar = scanMode === 'similar';
+  const accentColor = isSimilar ? '#10B981' : '#2563EB';
+  const accentTint = isSimilar ? '#ECFDF5' : '#EFF4FF';
 
   return (
-    <div className="flex-1 bg-white flex flex-col items-center justify-center px-8 py-10 text-center">
-      {/* Vector duplicate & photo card illustration matching screenshot 1 */}
+    <div className="flex-1 bg-[var(--cf-surface)] flex flex-col items-center justify-center px-8 py-10 text-center">
+      {/* Minimal architectural dual-photo-frame graphic */}
       <svg
-        width="300"
-        height="196"
-        viewBox="0 0 300 196"
+        width="248"
+        height="164"
+        viewBox="0 0 248 164"
         fill="none"
         aria-hidden="true"
-        className="mb-3"
+        className="mb-4"
       >
-        <defs>
-          <linearGradient id="cfAura" x1="40" y1="16" x2="255" y2="175" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#D9EAFF" />
-            <stop offset="1" stopColor="#EEF6FF" />
-          </linearGradient>
-        </defs>
-        <rect x="34" y="14" width="224" height="160" rx="44" fill="url(#cfAura)" />
         <rect
-          x="68"
-          y="36"
-          width="152"
-          height="108"
-          rx="14"
-          fill="#FFFFFF"
-          stroke={isSimilar ? '#22C55E' : '#38BDF8'}
-          strokeWidth="3"
+          x="24"
+          y="12"
+          width="200"
+          height="136"
+          rx="18"
+          fill="#FAFAFB"
+          stroke="#E8EAEF"
         />
-
-        {/* Top-right mint green duplicate pair */}
-        <g filter="drop-shadow(0 4px 10px rgba(30,41,59,0.1))">
-          <rect x="154" y="22" width="112" height="54" rx="10" fill="#ECFEF4" stroke="#BBF7D0" />
-          <rect x="168" y="33" width="32" height="32" rx="6" fill="#22C55E" />
-          <rect x="210" y="33" width="32" height="32" rx="6" fill="#4ADE80" />
-          <circle cx="248" cy="24" r="9" fill="#22C55E" />
-          <path d="M244 24l2.7 2.7 5-5.2" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-
-        {/* Left warm orange duplicate pair */}
-        <g filter="drop-shadow(0 6px 12px rgba(30,41,59,0.1))">
-          <rect x="24" y="60" width="126" height="62" rx="11" fill="#FFF9F0" stroke="#FED7AA" />
-          <rect x="38" y="73" width="40" height="36" rx="7" fill="#FB923C" />
-          <rect x="88" y="73" width="40" height="36" rx="7" fill="#FDBA74" />
-          <circle cx="132" cy="62" r="10" fill="#22C55E" />
-          <path d="M127.5 62l3 3 5.5-5.6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-
-        {/* Bottom-right periwinkle blue pair */}
-        <g filter="drop-shadow(0 4px 10px rgba(30,41,59,0.1))">
-          <rect x="134" y="100" width="116" height="54" rx="10" fill="#F4F7FF" stroke="#C7D7FE" />
-          <rect x="148" y="111" width="34" height="32" rx="7" fill="#6366F1" />
-          <rect x="192" y="111" width="34" height="32" rx="7" fill="#818CF8" />
-          <circle cx="234" cy="102" r="9" fill="#22C55E" />
-          <path d="M230 102l2.7 2.7 5-5.2" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+        <rect
+          x="44"
+          y="34"
+          width="108"
+          height="88"
+          rx="10"
+          fill="#F3F4F6"
+          stroke="#D8DCE3"
+        />
+        <path
+          d="M66 98 L86 78 L104 92 L116 82 L130 98"
+          stroke="#9CA3AF"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <g filter="drop-shadow(0 6px 14px rgba(15,23,42,0.08))">
+          <rect
+            x="92"
+            y="24"
+            width="112"
+            height="92"
+            rx="10"
+            fill="#FFFFFF"
+            stroke={accentColor}
+          />
+          <rect x="102" y="34" width="92" height="56" rx="6" fill={accentTint} />
+          <circle cx="121" cy="49" r="5" fill={accentColor} />
+          <path
+            d="M118 78 L136 60 L152 72 L164 62 L178 78"
+            stroke={accentColor}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <rect x="102" y="98" width="52" height="5" rx="2.5" fill="#E8EAEF" />
+          <rect x="164" y="98" width="30" height="5" rx="2.5" fill="#F3F4F6" />
+          <circle cx="201" cy="27" r="11" fill={accentColor} stroke="#FFFFFF" strokeWidth="2" />
+          <path
+            d="M196.5 27l3 3 5.5-5.5"
+            stroke="#FFFFFF"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </g>
       </svg>
 
-      <h1 className="text-[22px] font-bold text-[#0F172A] tracking-tight">
-        {isSimilar ? 'Similar Photos' : 'Duplicates'}
+      <h1 className="text-[21px] font-bold text-[var(--cf-text-strong)] tracking-tight">
+        {isSimilar ? 'Find Similar Photos' : 'Find Duplicate Photos'}
       </h1>
-      <p className="mt-2 text-[13px] text-[#64748B] max-w-md">
+      <p className="mt-2 text-[12.5px] text-[var(--cf-text-muted)] max-w-md leading-relaxed">
         {isSimilar
-          ? 'Find visually similar photos and keep the best shot automatically.'
-          : 'Remove useless duplicates to free up valuable disk space.'}
+          ? 'Group visually similar shots and keep your sharpest photo automatically.'
+          : 'Detect byte-identical photos locally and reclaim disk space safely.'}
       </p>
 
-      <button
-        type="button"
-        onClick={onGetStarted}
-        className="mt-6 w-[152px] h-10 rounded-[8px] bg-[#3B76F6] hover:bg-[#2563EB] active:bg-[#1D4ED8] text-white text-[14px] font-semibold shadow-[0_4px_14px_rgba(59,118,246,0.32)] cursor-pointer transition-colors"
-      >
-        Get Started
-      </button>
+      <div className="mt-5">
+        <Button variant="primary" size="md" onClick={onGetStarted}>
+          Get Started
+        </Button>
+      </div>
     </div>
   );
 }

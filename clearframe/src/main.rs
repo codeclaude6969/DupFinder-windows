@@ -11,7 +11,7 @@ use app::controller::{
 };
 use app::events::wire_batch_and_recycle_callbacks;
 use app::presenter::{
-    load_large_preview_for_window, show_recycle_toast, sync_progress_from_state,
+    load_large_pair_for_window, show_recycle_toast, sync_progress_from_state,
     sync_window_from_state,
 };
 use app::shell::{open_path_default, open_with_dialog, reveal_path_in_explorer};
@@ -479,12 +479,18 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
-        window.on_request_large_preview(move |group_id, entry_id| {
-            if group_id < 0 || entry_id < 0 {
+        window.on_request_large_pair(move |group_id, keep_id, cand_id| {
+            if group_id < 0 || keep_id < 0 || cand_id < 0 {
                 return;
             }
             if let Some(win) = weak.upgrade() {
-                load_large_preview_for_window(&win, &state_ref, group_id as u64, entry_id as u64);
+                load_large_pair_for_window(
+                    &win,
+                    &state_ref,
+                    group_id as u64,
+                    keep_id as u64,
+                    cand_id as u64,
+                );
             }
         });
     }

@@ -1,10 +1,11 @@
 import { Image as ImageIcon } from 'lucide-react';
-import { useState } from 'react';
+import { CSSProperties, useState } from 'react';
 
 interface SafeImageProps {
   src: string;
   alt: string;
   className?: string;
+  style?: CSSProperties;
   fallbackLabel?: string;
 }
 
@@ -12,6 +13,7 @@ export function SafeImage({
   src,
   alt,
   className = 'w-full h-full object-cover',
+  style,
   fallbackLabel,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
@@ -33,6 +35,7 @@ export function SafeImage({
     <img
       src={src}
       alt={alt}
+      style={style}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

@@ -16,13 +16,16 @@ export component StudioOverlays {
     in property <int> active-group-index: -1;
     in property <int> active-group-id: -1;
     in property <ComparisonMetadata> comparison-meta;
-    in property <image> large-preview;
+    in property <image> large-keep-preview;
+    in property <image> large-candidate-preview;
     in-out property <ScanSettingsState> scan-settings;
 
     in-out property <bool> show-large-viewer: false;
+    in-out property <int> large-viewer-mode: 0;
+    in-out property <int> large-viewer-wipe: 50;
     in-out property <bool> large-viewer-compare: true;
-    in-out property <bool> large-viewer-fit: true;
-    in-out property <int> large-viewer-zoom: 100;
+    in-out property <float> large-viewer-zoom: 1.0;
+    in-out property <bool> large-viewer-crisp: false;
     in-out property <length> large-viewer-pan-x: 0px;
     in-out property <length> large-viewer-pan-y: 0px;
 
@@ -48,7 +51,6 @@ export component StudioOverlays {
     in property <string> toast-detail: "";
     in property <bool> toast-is-error: false;
 
-    callback request-large-preview(int, int);
     callback open-image-file(int, int);
     callback open-with-app(int, int);
     callback reveal-in-explorer(int, int);
@@ -68,20 +70,16 @@ export component StudioOverlays {
         visible-viewer: root.show-large-viewer && root.active-group-index >= 0;
         active-group-id: root.active-group-id;
         meta: root.comparison-meta;
-        preview: root.large-preview;
+        keep-preview: root.large-keep-preview;
+        candidate-preview: root.large-candidate-preview;
+        compare-mode <=> root.large-viewer-mode;
+        wipe-percent <=> root.large-viewer-wipe;
         viewing-compare <=> root.large-viewer-compare;
-        fit-mode <=> root.large-viewer-fit;
-        zoom-pct <=> root.large-viewer-zoom;
+        zoom-scale <=> root.large-viewer-zoom;
+        crisp-pixels <=> root.large-viewer-crisp;
         pan-x <=> root.large-viewer-pan-x;
         pan-y <=> root.large-viewer-pan-y;
         close => { root.show-large-viewer = false; }
-        switch-target(is_compare) => {
-            root.large-viewer-compare = is_compare;
-            root.request-large-preview(
-                root.active-group-id,
-                is_compare ? root.comparison-meta.cand_entry_id : root.comparison-meta.keep_entry_id
-            );
-        }
         open-external(gid, eid) => { root.open-image-file(gid, eid); }
         open-with(gid, eid) => { root.open-with-app(gid, eid); }
         reveal-in-folder(gid, eid) => { root.reveal-in-explorer(gid, eid); }
