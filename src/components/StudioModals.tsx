@@ -1,8 +1,10 @@
+import { FolderPlus } from 'lucide-react';
+import { MODAL_SCRIM, MODAL_SURFACE } from '../theme/tokens';
+import { DuplicateGroup, ScanConfig, ScanFolder } from '../types/simulator';
 import { BatchRecycleScope } from './BatchDeleteStrip';
 import { FoldersModal } from './FoldersModal';
 import { RecycleModal } from './RecycleModal';
 import { SettingsModal } from './SettingsModal';
-import { DuplicateGroup, ScanConfig, ScanFolder } from '../types/simulator';
 
 interface StudioModalsProps {
   showRecycleModal: boolean;
@@ -69,10 +71,15 @@ export function StudioModals(props: StudioModalsProps) {
       />
 
       {props.isDragOver && (
-        <div className="fixed inset-0 z-50 bg-[#F4F5F7]/85 backdrop-blur-[2px] flex items-center justify-center pointer-events-none">
-          <div className="px-10 py-8 rounded-[14px] bg-white border-2 border-dashed border-[#2563EB] shadow-xl text-center">
-            <p className="text-base font-bold text-[#2563EB]">Drop to Add Folders</p>
-            <p className="text-xs text-[#475467] mt-1">
+        <div className={`${MODAL_SCRIM} pointer-events-none`}>
+          <div className={`${MODAL_SURFACE} px-12 py-9 text-center flex flex-col items-center gap-2.5`}>
+            <div className="w-12 h-12 rounded-[var(--cf-radius-modal-ctrl)] bg-[var(--cf-accent-soft)] text-[var(--cf-accent)] flex items-center justify-center">
+              <FolderPlus className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <p className="text-[18px] font-bold tracking-tight text-[var(--cf-modal-text)]">
+              Drop to Add Folders
+            </p>
+            <p className="text-[13px] text-[var(--cf-modal-text-muted)]">
               Folders or image files will be added to your scan list
             </p>
           </div>

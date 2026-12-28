@@ -443,3 +443,16 @@ export component CompareEyeIcon inherits Path {
     stroke-line-join: round;
     commands: "M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4 M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4 M12 2v20";
 }
+
+export component MoreDotsIcon inherits Path {
+    in property <color> icon-color: Theme.text-muted;
+
+    width: 14px;
+    height: 14px;
+    viewbox-x: -1;
+    viewbox-y: -1;
+    viewbox-width: 26;
+    viewbox-height: 26;
+    fill: root.icon-color;
+    commands: "M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z M19 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z";
+}

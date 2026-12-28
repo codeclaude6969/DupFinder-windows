@@ -1,14 +1,16 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { AppCheckBox } from "./checkbox.slint";
 import {
-    GlassModalSurface,
-    HairlineDivider,
-    LabeledRangeSlider,
-    SectionHeading,
-} from "./common.slint";
-import { CloseIcon } from "./icons.slint";
+    ModalHeader,
+    ModalInlineSlider,
+    ModalSectionGroup,
+    ModalSettingRow,
+    ModalSwitch,
+} from "./modal_settings_ui.slint";
+import {
+    FlatModalSurface,
+    ModalActionButton,
+    ModalBtnTone,
+} from "./modal_ui.slint";
 
 export struct ScanSettingsState {
     detect_exact: bool,
@@ -47,174 +49,150 @@ export component SettingsModal inherits Rectangle {
             clicked => { root.close(); }
         }
 
-        GlassModalSurface {
-            width: 500px;
-            height: 550px;
+        FlatModalSurface {
+            width: Math.min(480px, parent.width - 32px);
+            height: Math.min(content-col.preferred-height + 44px, parent.height - 32px);
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            clip: true;
 
-            TouchArea {}
+            Flickable {
+                width: 100%;
+                height: 100%;
+                viewport-width: self.width;
+                viewport-height: content-col.preferred-height + 44px;
 
-            VerticalLayout {
-                HorizontalLayout {
-                    padding-left: Theme.pad-main-h;
-                    padding-right: Theme.pad-sidebar;
-                    padding-top: Theme.pad-sidebar;
-                    padding-bottom: Theme.gap;
-                    alignment: space-between;
+                content-col := VerticalLayout {
+                    x: 24px;
+                    y: 22px;
+                    width: parent.width - 48px;
+                    spacing: 16px;
 
-                    HorizontalLayout {
-                        spacing: Theme.gap-sm;
-
-                        SectionHeading {
-                            text: "Settings";
-                            font-family: Theme.font-title;
-                            font-size: Theme.fs-title;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                        }
-
-                        if root.app-version != "" : Text {
-                            text: "ClearFrame " + root.app-version;
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            font-weight: 500;
-                            color: Theme.text-muted;
-                            vertical-alignment: center;
-                        }
+                    ModalHeader {
+                        title: "Settings";
+                        close-clicked => { root.close(); }
                     }
 
-                    close-btn := AppIconButton {
-                        accessible-text: "Close settings";
-                        subtle: true;
-                        clicked => { root.close(); }
+                    ModalSectionGroup {
+                        label: "DETECTION";
 
-                        CloseIcon {
-                            icon-color: close-btn.hovered ? Theme.text : Theme.text-muted;
-                        }
-                    }
-                }
+                        ModalSettingRow {
+                            title: "Exact duplicates";
+                            description: "Byte-identical BLAKE3 matching";
 
-                HairlineDivider {}
-
-                ScrollView {
-                    vertical-stretch: 1;
-
-                    VerticalLayout {
-                        padding: Theme.pad-main-h;
-                        spacing: Theme.gap;
-
-                        VerticalLayout {
-                            spacing: Theme.gap-sm;
-
-                            SectionHeading { text: "Detection"; }
-
-                            AppCheckBox {
-                                label: "Exact duplicates (BLAKE3)";
+                            ModalSwitch {
+                                accessible-text: "Exact duplicates";
                                 checked <=> root.settings.detect_exact;
                                 toggled => { root.settings-changed(root.settings); }
                             }
+                        }
 
-                            AppCheckBox {
-                                label: "Similar images";
+                        ModalSettingRow {
+                            title: "Similar photos";
+                            description: "Group visually alike shots";
+
+                            ModalSwitch {
+                                accessible-text: "Similar photos";
                                 checked <=> root.settings.detect_similar;
                                 toggled => { root.settings-changed(root.settings); }
                             }
+                        }
 
-                            AppCheckBox {
-                                label: "Offline Hybrid AI";
+                        ModalSettingRow {
+                            title: "Offline Hybrid AI";
+                            indented: true;
+                            enabled: root.settings.detect_similar;
+
+                            ModalSwitch {
+                                accessible-text: "Offline Hybrid AI";
+                                enabled: root.settings.detect_similar;
                                 checked <=> root.settings.use_offline_ai;
-                                enabled: root.settings.detect_similar;
                                 toggled => { root.settings-changed(root.settings); }
-                            }
-
-                            LabeledRangeSlider {
-                                label: "Similarity threshold";
-                                minimum: 1;
-                                maximum: 100;
-                                enabled: root.settings.detect_similar;
-                                value <=> root.settings.similarity_threshold;
-                                value-changed => { root.settings-changed(root.settings); }
                             }
                         }
 
-                        HairlineDivider {}
+                        ModalInlineSlider {
+                            label: "Similarity threshold";
+                            minimum: 1;
+                            maximum: 100;
+                            enabled: root.settings.detect_similar;
+                            value <=> root.settings.similarity_threshold;
+                            value-changed => { root.settings-changed(root.settings); }
+                        }
+                    }
 
-                        VerticalLayout {
-                            spacing: Theme.gap-sm;
+                    ModalSectionGroup {
+                        label: "SAFETY";
 
-                            SectionHeading { text: "Safety Guards"; }
+                        ModalSettingRow {
+                            title: "Skip cloud placeholders";
 
-                            AppCheckBox {
-                                label: "Skip cloud-only placeholders";
+                            ModalSwitch {
+                                accessible-text: "Skip cloud placeholders";
                                 checked <=> root.settings.skip_cloud_placeholders;
                                 toggled => { root.settings-changed(root.settings); }
                             }
+                        }
 
-                            AppCheckBox {
-                                label: "Skip symbolic links & junctions";
+                        ModalSettingRow {
+                            title: "Skip symlinks & junctions";
+
+                            ModalSwitch {
+                                accessible-text: "Skip symlinks & junctions";
                                 checked <=> root.settings.skip_reparse_points;
                                 toggled => { root.settings-changed(root.settings); }
                             }
+                        }
 
-                            AppCheckBox {
-                                label: "Ignore NTFS hard-link duplicates";
+                        ModalSettingRow {
+                            title: "Ignore hard-link copies";
+
+                            ModalSwitch {
+                                accessible-text: "Ignore hard-link copies";
                                 checked <=> root.settings.dedupe_hardlinks;
                                 toggled => { root.settings-changed(root.settings); }
                             }
+                        }
 
-                            AppCheckBox {
-                                label: "Protect Windows system folders";
+                        ModalSettingRow {
+                            title: "Protect system folders";
+                            divider-bottom: false;
+
+                            ModalSwitch {
+                                accessible-text: "Protect system folders";
                                 checked <=> root.settings.exclude_system_paths;
                                 toggled => { root.settings-changed(root.settings); }
                             }
                         }
                     }
-                }
-
-                HairlineDivider {}
-
-                Rectangle {
-                    height: Theme.modal-footer-h;
-                    vertical-stretch: 0;
-                    background: Theme.glass-sidebar;
 
                     HorizontalLayout {
-                        padding-left: Theme.pad-main-h;
-                        padding-right: Theme.pad-main-h;
+                        height: Theme.modal-btn-h;
+                        vertical-stretch: 0;
+                        padding-top: 2px;
                         alignment: space-between;
 
-                        VerticalLayout {
-                            horizontal-stretch: 0;
-                            alignment: center;
-                            AppButton {
-                                label: "Reset";
-                                variant: ButtonVariant.Secondary;
-                                clicked => {
-                                    root.settings = {
-                                        detect_exact: true,
-                                        detect_similar: true,
-                                        similarity_threshold: 88,
-                                        use_offline_ai: true,
-                                        skip_cloud_placeholders: true,
-                                        skip_reparse_points: true,
-                                        dedupe_hardlinks: true,
-                                        exclude_system_paths: true,
-                                    };
-                                    root.settings-changed(root.settings);
-                                }
+                        ModalActionButton {
+                            label: "Reset";
+                            tone: ModalBtnTone.Neutral;
+                            clicked => {
+                                root.settings = {
+                                    detect_exact: true,
+                                    detect_similar: true,
+                                    similarity_threshold: 88,
+                                    use_offline_ai: true,
+                                    skip_cloud_placeholders: true,
+                                    skip_reparse_points: true,
+                                    dedupe_hardlinks: true,
+                                    exclude_system_paths: true,
+                                };
+                                root.settings-changed(root.settings);
                             }
                         }
 
-                        VerticalLayout {
-                            horizontal-stretch: 0;
-                            alignment: center;
-                            AppButton {
-                                label: "Done";
-                                variant: ButtonVariant.Primary;
-                                clicked => { root.close(); }
-                            }
+                        ModalActionButton {
+                            label: "Done";
+                            tone: ModalBtnTone.Primary;
+                            clicked => { root.close(); }
                         }
                     }
                 }

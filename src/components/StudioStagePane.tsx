@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { SURFACE_CARD } from '../theme/tokens';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
 import { formatBytes, hasAllMembersSelected } from '../utils/format';
-import { AlertCallout, IconButton, SafeImage, SegmentedTabs } from './common';
+import { AlertCallout, Checkbox, IconButton, SafeImage, SegmentedTabs } from './common';
 
 interface StudioStagePaneProps {
   group: DuplicateGroup | null;
@@ -147,8 +147,8 @@ export function StudioStagePane({
             <h2 className="text-[15px] font-bold text-[#0B0F19] truncate">
               {group.title}
             </h2>
-            <span className="text-[12px] font-semibold text-[#2563EB] tabular-nums shrink-0">
-              {group.kind === 'exact' ? '100% Exact' : `${group.similarityPct}% Hybrid AI`}
+            <span className="text-[12px] font-semibold text-[var(--cf-accent)] tabular-nums shrink-0">
+              {group.kind === 'exact' ? '100% match' : `${group.similarityPct}% match`}
             </span>
           </div>
 
@@ -296,14 +296,14 @@ export function StudioStagePane({
                 </div>
 
                 <div className="flex items-start gap-2 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={member.selectedForRemoval}
-                    aria-label={`Select ${member.fileName} for removal`}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={() => onToggleMemberSelection(group.id, member.id)}
-                    className="mt-0.5 h-4 w-4 rounded border-[#D1D5DF] accent-[#DC2626] cursor-pointer shrink-0"
-                  />
+                  <span className="mt-0.5 shrink-0">
+                    <Checkbox
+                      checked={member.selectedForRemoval}
+                      danger
+                      onChange={() => onToggleMemberSelection(group.id, member.id)}
+                      ariaLabel={`Select ${member.fileName} for removal`}
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
                       <span className="text-[12px] font-semibold text-[#0B0F19] truncate">

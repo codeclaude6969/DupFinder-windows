@@ -10,18 +10,18 @@ export component CopiesStrip inherits HorizontalLayout {
     callback toggle-member-selection(int, int);
     callback delete-single-member(int, int, string);
 
-    height: Theme.copy-thumb-h + 8px;
+    height: Theme.copy-thumb-h + 6px;
     vertical-stretch: 0;
     spacing: Theme.gap;
 
     ScrollView {
         horizontal-stretch: 1;
-        height: Theme.copy-thumb-h + 8px;
+        height: Theme.copy-thumb-h + 6px;
         horizontal-scrollbar-policy: ScrollBarPolicy.as_needed;
         vertical-scrollbar-policy: ScrollBarPolicy.always-off;
 
         HorizontalLayout {
-            spacing: Theme.gap;
+            spacing: Theme.gap-sm;
             alignment: start;
 
             for member in root.members : CopyFilmstripCard {
@@ -36,22 +36,6 @@ export component CopiesStrip inherits HorizontalLayout {
                 }
                 delete-single => {
                     root.delete-single-member(member.group_id, member.entry_id, member.file_name);
-                }
-            }
-
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                padding-left: Theme.gap-xs;
-                Text {
-                    text: root.members.length == 1
-                        ? "1 copy in this group"
-                        : root.members.length + " copies in this group";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
-                    font-weight: 500;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
                 }
             }
         }

@@ -63,7 +63,7 @@ export function TopBar({
           />
         </svg>
         <span className="text-[15px] font-bold tracking-tight text-[var(--cf-text-strong)] whitespace-nowrap font-[var(--font-display)] tabular-nums">
-          ClearFrame 0.3.12
+          ClearFrame 0.3.18
         </span>
       </div>
 

@@ -141,12 +141,11 @@ export component GroupBrowserPane inherits Rectangle {
                                 horizontal-stretch: 0;
                                 alignment: center;
                                 Rectangle {
-                                    width: 15px;
-                                    height: 15px;
-                                    border-radius: 4px;
-                                    border-width: root.all-visible-batch-selected ? 0px : 1.5px;
-                                    border-color: Theme.border;
-                                    background: root.all-visible-batch-selected ? Theme.danger : Theme.glass-sidebar;
+                                    width: Theme.checkbox-size;
+                                    height: Theme.checkbox-size;
+                                    border-radius: Theme.checkbox-radius;
+                                    border-width: 0px;
+                                    background: root.all-visible-batch-selected ? Theme.danger : Theme.ctrl-fill;
 
                                     if root.all-visible-batch-selected : CheckIcon {
                                         x: (parent.width - self.width) / 2;

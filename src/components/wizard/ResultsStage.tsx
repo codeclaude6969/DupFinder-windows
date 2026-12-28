@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, LayoutGrid, List, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, Eye, LayoutGrid, List, MoreHorizontal, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { INPUT_FIELD, POPOVER_SURFACE, SURFACE_CARD } from '../../theme/tokens';
 import {
@@ -91,14 +91,19 @@ export function ResultsStage({
   onBack,
 }: ResultsStageProps) {
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [groupMenuOpen, setGroupMenuOpen] = useState(false);
   const [removeScope, setRemoveScope] = useState<BatchRecycleScope>('all');
   const [lightboxMember, setLightboxMember] = useState<ImageMember | null>(null);
   const scopeMenuRef = useRef<HTMLDivElement>(null);
+  const groupMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
       if (scopeMenuRef.current && !scopeMenuRef.current.contains(e.target as Node)) {
         setScopeOpen(false);
+      }
+      if (groupMenuRef.current && !groupMenuRef.current.contains(e.target as Node)) {
+        setGroupMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutside);
@@ -144,7 +149,7 @@ export function ResultsStage({
           <div className={`flex-1 min-h-0 ${SURFACE_CARD} flex flex-col overflow-hidden`}>
             <div className="h-[40px] px-3 border-b border-[var(--cf-hairline)] flex items-center justify-between gap-2.5 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="relative w-[216px]">
+                <div className="relative w-[210px]">
                   <Search
                     className="w-3.5 h-3.5 text-[var(--cf-text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
@@ -183,36 +188,100 @@ export function ResultsStage({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                <IconButton
-                  variant="subtle"
-                  size="sm"
-                  active={viewMode === 'compare'}
-                  title="Split & Overlay Compare"
-                  aria-label="Split and Overlay compare view"
-                  onClick={() => onViewModeChange('compare')}
-                >
-                  <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                </IconButton>
-                <IconButton
-                  variant="subtle"
-                  size="sm"
-                  active={viewMode === 'grid'}
-                  title="Grid View"
-                  aria-label="Grid thumbnail view"
-                  onClick={() => onViewModeChange('grid')}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                </IconButton>
-                <IconButton
-                  variant="subtle"
-                  size="sm"
-                  active={viewMode === 'details'}
-                  title="Details View"
-                  aria-label="Details metadata list view"
-                  onClick={() => onViewModeChange('details')}
-                >
-                  <List className="w-3.5 h-3.5" aria-hidden="true" />
-                </IconButton>
+                {activeGroup && (
+                  <div className="relative" ref={groupMenuRef}>
+                    <IconButton
+                      variant="subtle"
+                      size="sm"
+                      active={groupMenuOpen}
+                      title="More options"
+                      aria-label="Group options"
+                      onClick={() => setGroupMenuOpen((v) => !v)}
+                    >
+                      <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                    </IconButton>
+
+                    {groupMenuOpen && (
+                      <div className={`absolute right-0 top-8 z-30 w-44 ${POPOVER_SURFACE} p-1`}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupMenuOpen(false);
+                            const m = activeGroup.members.find((x) => x.id === activeMemberId) ?? activeGroup.members[0];
+                            if (m) setLightboxMember(m);
+                          }}
+                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+                        >
+                          Compare large
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupMenuOpen(false);
+                            onApplyAutoSelect('keep_highest_resolution');
+                          }}
+                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+                        >
+                          Keep best quality
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupMenuOpen(false);
+                            onOpenSettings();
+                          }}
+                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+                        >
+                          Settings
+                        </button>
+                        <div className="h-px bg-[var(--cf-modal-divider)] my-1" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupMenuOpen(false);
+                            onRequestBatchDelete('all');
+                          }}
+                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-danger)] hover:bg-[var(--cf-danger)] hover:text-white cursor-pointer transition-colors"
+                        >
+                          Review selected
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--cf-hairline)]">
+                  <IconButton
+                    variant="subtle"
+                    size="sm"
+                    active={viewMode === 'compare'}
+                    title="Compare View"
+                    aria-label="Split and Overlay compare view"
+                    onClick={() => onViewModeChange('compare')}
+                  >
+                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    variant="subtle"
+                    size="sm"
+                    active={viewMode === 'grid'}
+                    title="Grid View"
+                    aria-label="Grid thumbnail view"
+                    onClick={() => onViewModeChange('grid')}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+                  </IconButton>
+                  <IconButton
+                    variant="subtle"
+                    size="sm"
+                    active={viewMode === 'details'}
+                    title="List View"
+                    aria-label="List view"
+                    onClick={() => onViewModeChange('details')}
+                  >
+                    <List className="w-3.5 h-3.5" aria-hidden="true" />
+                  </IconButton>
+                </div>
               </div>
             </div>
 
@@ -274,7 +343,7 @@ export function ResultsStage({
               <span className="font-semibold text-[var(--cf-text-strong)]">
                 {activeScopeStat.selectedFiles} selected
               </span>
-              <span className="mx-1.5 text-[var(--cf-border)]">·</span>
+              <span className="mx-1.5">·</span>
               <span className="font-semibold text-[var(--cf-accent)]">
                 {formatBytes(activeScopeStat.reclaimableBytes)}
               </span>
@@ -303,8 +372,8 @@ export function ResultsStage({
                       }}
                       className={`w-full h-7 px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] cursor-pointer text-left transition-colors ${
                         removeScope === opt.scope
-                          ? 'bg-[var(--cf-selected)] text-[var(--cf-accent)] font-semibold'
-                          : 'text-[var(--cf-text)] hover:bg-[var(--cf-hover)]'
+                          ? 'bg-[var(--cf-accent)] text-white font-semibold'
+                          : 'text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white'
                       }`}
                     >
                       {opt.label}

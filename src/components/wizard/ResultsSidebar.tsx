@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { POPOVER_SURFACE, SURFACE_CARD } from '../../theme/tokens';
 import { AutoSelectRule, DuplicateGroup, SortOption } from '../../types/simulator';
 import { formatBytes } from '../../utils/format';
-import { Button, SafeImage } from '../common';
+import { Button, Checkbox, SafeImage } from '../common';
 
 interface ResultsSidebarProps {
   groups: DuplicateGroup[];
@@ -59,15 +59,15 @@ export function ResultsSidebar({
   const allVisibleChecked = groups.length > 0 && groups.every((g) => batchSelectedIds.has(g.id));
 
   return (
-    <aside className="w-[224px] shrink-0 flex flex-col gap-2.5">
+    <aside className="w-[216px] shrink-0 flex flex-col gap-2.5">
       <div className={`flex-1 min-h-0 ${SURFACE_CARD} flex flex-col overflow-hidden`}>
-        <div className="h-[36px] grid grid-cols-2 border-b border-[var(--cf-hairline)] shrink-0">
+        <div className="h-[34px] grid grid-cols-2 border-b border-[var(--cf-hairline)] shrink-0">
           <button
             type="button"
             onClick={() => onSortChange('reclaimable')}
             className={`text-[12px] cursor-pointer border-b-2 transition-colors ${
               sortBy === 'reclaimable'
-                ? 'border-[var(--cf-accent)] text-[var(--cf-text-strong)] font-semibold'
+                ? 'border-[var(--cf-accent)] text-[var(--cf-accent)] font-semibold'
                 : 'border-transparent text-[var(--cf-text-muted)] font-medium hover:text-[var(--cf-text-strong)]'
             }`}
           >
@@ -78,7 +78,7 @@ export function ResultsSidebar({
             onClick={() => onSortChange('count')}
             className={`text-[12px] cursor-pointer border-b-2 transition-colors ${
               sortBy === 'count'
-                ? 'border-[var(--cf-accent)] text-[var(--cf-text-strong)] font-semibold'
+                ? 'border-[var(--cf-accent)] text-[var(--cf-accent)] font-semibold'
                 : 'border-transparent text-[var(--cf-text-muted)] font-medium hover:text-[var(--cf-text-strong)]'
             }`}
           >
@@ -86,7 +86,7 @@ export function ResultsSidebar({
           </button>
         </div>
 
-        <div className="p-2.5 space-y-2 border-b border-[var(--cf-tile)] shrink-0">
+        <div className="p-2.5 space-y-2 border-b border-[var(--cf-hairline)] shrink-0">
           <div className="relative" ref={autoMenuRef}>
             <Button
               variant="secondary"
@@ -112,8 +112,8 @@ export function ResultsSidebar({
                     }}
                     className={`w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] cursor-pointer transition-colors ${
                       opt.danger
-                        ? 'text-[var(--cf-danger)] hover:bg-[var(--cf-danger-soft)]'
-                        : 'text-[var(--cf-text)] hover:bg-[var(--cf-selected)] hover:text-[var(--cf-accent)]'
+                        ? 'text-[var(--cf-danger)] hover:bg-[var(--cf-danger)] hover:text-white'
+                        : 'text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -123,25 +123,27 @@ export function ResultsSidebar({
             )}
           </div>
 
-          <label className="flex items-center justify-between px-1 text-[11px] text-[var(--cf-text-muted)] cursor-pointer select-none">
+          <div
+            onClick={() => onToggleAllVisibleBatch(!allVisibleChecked)}
+            className="flex items-center justify-between px-0.5 text-[11px] text-[var(--cf-text-muted)] cursor-pointer select-none"
+          >
             <span className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={allVisibleChecked}
-                onChange={(e) => onToggleAllVisibleBatch(e.target.checked)}
-                className="w-3.5 h-3.5 rounded border-[var(--cf-border)] accent-[var(--cf-accent)] cursor-pointer"
+                onChange={(checked) => onToggleAllVisibleBatch(checked)}
+                ariaLabel="Select all groups"
               />
-              <span>Select all groups</span>
+              <span>Select all</span>
             </span>
             {batchSelectedIds.size > 0 && (
-              <span className="font-semibold text-[var(--cf-danger)] tabular-nums">
-                {batchSelectedIds.size} chk
+              <span className="font-semibold text-[var(--cf-accent)] tabular-nums">
+                {batchSelectedIds.size} checked
               </span>
             )}
-          </label>
+          </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-1">
+        <div className="flex-1 min-h-0 overflow-y-auto p-1.5 space-y-0.5">
           {groups.map((group, idx) => {
             const isActive = activeGroupId === group.id;
             const isBatchChecked = batchSelectedIds.has(group.id);
@@ -153,23 +155,13 @@ export function ResultsSidebar({
               <div
                 key={group.id}
                 onClick={() => onSelectGroup(group.id)}
-                className={`h-[58px] px-2 rounded-[var(--cf-radius-btn)] flex items-center gap-2.5 cursor-pointer group border transition-colors ${
+                className={`h-[52px] px-2 rounded-[var(--cf-radius-btn)] flex items-center gap-2.5 cursor-pointer group border-0 transition-colors ${
                   isActive
-                    ? 'bg-[var(--cf-selected)] border-[var(--cf-accent-border)]'
-                    : 'bg-[var(--cf-surface)] border-transparent hover:bg-[var(--cf-hover)]'
+                    ? 'bg-[var(--cf-selected)]'
+                    : 'bg-transparent hover:bg-[var(--cf-hover)]'
                 }`}
               >
-                <input
-                  type="checkbox"
-                  checked={isBatchChecked}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => onToggleBatchGroup(group.id)}
-                  aria-label={`Include Group ${idx + 1} in batch delete`}
-                  className={`w-3.5 h-3.5 rounded border-[var(--cf-border)] accent-[var(--cf-danger)] cursor-pointer shrink-0 transition-opacity ${
-                    isBatchChecked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                />
-                <div className="w-[42px] h-[42px] rounded-[6px] overflow-hidden bg-[var(--cf-tile)] border border-[var(--cf-hairline)] shrink-0">
+                <div className="relative w-10 h-10 rounded-[6px] overflow-hidden bg-[var(--cf-tile)] shrink-0">
                   {cover && (
                     <SafeImage
                       src={cover.imageUrl}
@@ -177,13 +169,29 @@ export function ResultsSidebar({
                       className="w-full h-full object-cover"
                     />
                   )}
+                  <span
+                    className={`absolute top-1 left-1 transition-opacity ${
+                      isBatchChecked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    <Checkbox
+                      checked={isBatchChecked}
+                      danger
+                      onChange={() => onToggleBatchGroup(group.id)}
+                      ariaLabel={`Include Group ${idx + 1} in batch delete`}
+                    />
+                  </span>
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 leading-tight">
                   <div className="text-[12px] font-semibold text-[var(--cf-text-strong)] truncate">
                     Group {idx + 1}
                   </div>
-                  <div className="text-[11px] text-[var(--cf-text-muted)] tabular-nums">
-                    {selectedInGroup} / {group.members.length} · {formatBytes(groupBytes)}
+                  <div
+                    className={`text-[11px] tabular-nums mt-0.5 truncate ${
+                      selectedInGroup > 0 ? 'text-[var(--cf-accent)]' : 'text-[var(--cf-text-muted)]'
+                    }`}
+                  >
+                    {selectedInGroup}/{group.members.length} · {formatBytes(groupBytes)}
                   </div>
                 </div>
               </div>
@@ -191,10 +199,8 @@ export function ResultsSidebar({
           })}
         </div>
 
-        <div className="px-3 py-2 border-t border-[var(--cf-hairline)] text-[11px] text-[var(--cf-text-muted)] tabular-nums shrink-0">
-          <span className="font-semibold text-[var(--cf-text-strong)]">{groups.length}</span> groups ·{' '}
-          <span className="font-semibold text-[var(--cf-text-strong)]">{totalImages}</span> images ·{' '}
-          <span className="font-semibold text-[var(--cf-text-strong)]">{formatBytes(totalBytes)}</span>
+        <div className="px-3 py-2 border-t border-[var(--cf-hairline)] text-[11px] text-[var(--cf-text-muted)] text-center tabular-nums shrink-0 truncate">
+          {groups.length} grp · {totalImages} img · {formatBytes(totalBytes)}
         </div>
       </div>
 

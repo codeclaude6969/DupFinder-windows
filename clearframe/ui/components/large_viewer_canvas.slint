@@ -1,4 +1,6 @@
 import { Theme } from "../theme.slint";
+import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { FolderIcon, TrashIcon } from "./icons.slint";
 
 export component ZoomableComparePane inherits VerticalLayout {
     in property <string> role-label;
@@ -9,13 +11,16 @@ export component ZoomableComparePane inherits VerticalLayout {
     in property <string> size-label;
     in property <int> size-tone: 0;
     in property <image> preview;
-    in property <bool> is-target: false;
+    in property <bool> has-entry: false;
     in property <bool> show-header: true;
+    in property <bool> is-danger-action: false;
     in-out property <float> zoom-scale: 1.0;
     in-out property <bool> crisp-pixels: false;
     in-out property <length> pan-x: 0px;
     in-out property <length> pan-y: 0px;
     callback activate-target();
+    callback reveal-folder();
+    callback delete-image();
 
     property <bool> is-zoomed: root.zoom-scale > 1.02;
     property <float> native-pixel-ratio: root.preview.width > 0 && root.preview.height > 0
@@ -29,20 +34,21 @@ export component ZoomableComparePane inherits VerticalLayout {
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
+    preferred-width: 0px;
     min-width: 0px;
-    spacing: 6px;
+    spacing: 8px;
 
     if root.show-header : Rectangle {
-        height: 30px;
+        height: 36px;
         vertical-stretch: 0;
-        border-radius: Theme.radius-thumb;
-        border-width: 1px;
-        border-color: root.is-target ? root.role-color : Theme.hairline;
-        background: root.is-target ? Theme.surface-card : Theme.glass-bar;
+        border-radius: Theme.radius-btn;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
+        background: Theme.surface-card;
 
         HorizontalLayout {
-            padding-left: 10px;
-            padding-right: 10px;
+            padding-left: 12px;
+            padding-right: 8px;
             spacing: 8px;
 
             Text {
@@ -61,63 +67,71 @@ export component ZoomableComparePane inherits VerticalLayout {
                 font-family: Theme.font-ui;
                 font-size: Theme.fs-small;
                 font-weight: 600;
-                color: Theme.text;
+                color: Theme.text-strong;
                 overflow: elide;
                 horizontal-stretch: 1;
+                preferred-width: 0px;
                 min-width: 0px;
                 vertical-alignment: center;
             }
 
             Text {
-                text: root.res-label;
+                text: root.res-label + " · " + root.size-label;
                 font-family: Theme.font-ui;
                 font-size: Theme.fs-label;
-                font-weight: root.res-tone != 0 ? 600 : 500;
-                color: root.res-tone == 1
+                font-weight: (root.res-tone != 0 || root.size-tone != 0) ? 600 : 500;
+                color: (root.res-tone == 1 || root.size-tone == 1)
                     ? Theme.accent
-                    : (root.res-tone == -1 ? Theme.danger : Theme.text-muted);
+                    : ((root.res-tone == -1 || root.size-tone == -1) ? Theme.danger : Theme.text-muted);
                 horizontal-stretch: 0;
                 vertical-alignment: center;
             }
 
-            Text {
-                text: "·";
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-label;
-                color: Theme.text-muted;
+            VerticalLayout {
                 horizontal-stretch: 0;
-                vertical-alignment: center;
+                alignment: center;
+
+                AppIconButton {
+                    size: ButtonSize.Xs;
+                    enabled: root.has-entry;
+                    accessible-text: "Reveal " + root.file-name + " in folder";
+                    clicked => { root.reveal-folder(); }
+                    FolderIcon {
+                        width: 12px;
+                        height: 12px;
+                        icon-color: Theme.text-muted;
+                    }
+                }
             }
 
-            Text {
-                text: root.size-label;
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-label;
-                font-weight: root.size-tone != 0 ? 600 : 500;
-                color: root.size-tone == 1
-                    ? Theme.accent
-                    : (root.size-tone == -1 ? Theme.danger : Theme.text-muted);
+            VerticalLayout {
                 horizontal-stretch: 0;
-                vertical-alignment: center;
-            }
-        }
+                alignment: center;
 
-        TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.activate-target(); }
+                AppButton {
+                    label: "Delete";
+                    size: ButtonSize.Xs;
+                    has-icon: true;
+                    variant: root.is-danger-action ? ButtonVariant.Danger : ButtonVariant.SoftDanger;
+                    enabled: root.has-entry;
+                    clicked => { root.delete-image(); }
+                    TrashIcon {
+                        width: 11px;
+                        height: 11px;
+                        icon-color: root.is-danger-action ? Theme.on-accent : Theme.danger;
+                    }
+                }
+            }
         }
     }
 
     viewport := Rectangle {
         vertical-stretch: 1;
         border-radius: Theme.radius-card;
-        border-width: 1px;
-        border-color: root.is-target ? root.role-color : #262A33;
+        border-width: 0px;
         background: Theme.preview-bg;
         clip: true;
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 4px;
-        drop-shadow-color: Theme.shadow-card;
+        drop-shadow-blur: 0px;
 
         Image {
             source: root.preview;
@@ -132,10 +146,10 @@ export component ZoomableComparePane inherits VerticalLayout {
         }
 
         if root.preview.width == 0 : Text {
-            text: "Loading native-resolution preview...";
+            text: "Loading preview...";
             font-family: Theme.font-ui;
             font-size: Theme.fs-ui;
-            color: Theme.glass-input;
+            color: Theme.toast-muted;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -153,7 +167,7 @@ export component ZoomableComparePane inherits VerticalLayout {
             property <length> max-pan-x: 0px;
             property <length> max-pan-y: 0px;
 
-            mouse-cursor: !root.is-zoomed ? pointer : (self.pressed ? grabbing : grab);
+            mouse-cursor: !root.is-zoomed ? default : (self.pressed ? grabbing : grab);
 
             pointer-event(ev) => {
                 if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
@@ -272,12 +286,11 @@ export component ZoomableComparePane inherits VerticalLayout {
         if root.is-zoomed : Rectangle {
             x: viewport.width - self.width - 10px;
             y: viewport.height - self.height - 10px;
-            width: root.use-pixelated ? 104px : 58px;
+            width: root.use-pixelated ? 96px : 52px;
             height: 22px;
             border-radius: Theme.radius-xs;
-            background: #0F172ACC;
-            border-width: 1px;
-            border-color: #FFFFFF22;
+            border-width: 0px;
+            background: Theme.toast-bg;
 
             Text {
                 text: root.use-pixelated
@@ -286,7 +299,7 @@ export component ZoomableComparePane inherits VerticalLayout {
                 font-family: Theme.font-ui;
                 font-size: Theme.fs-label;
                 font-weight: 600;
-                color: #F8FAFC;
+                color: Theme.toast-text;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }

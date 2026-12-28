@@ -1,5 +1,4 @@
 import { Theme } from "../theme.slint";
-import { BottomActionBar } from "./action_bar.slint";
 import { AppButton, AppIconButton, AppSegmentTab, ButtonSize, ButtonVariant } from "./button.slint";
 import { AppSegmentedShell, EmptyStateBox } from "./common.slint";
 import { CopiesStrip } from "./copies_strip.slint";
@@ -7,42 +6,10 @@ import { ComparisonMetadata, GroupMemberItem } from "./group_row.slint";
 import {
     ChevronLeftIcon,
     ChevronRightIcon,
+    FolderIcon,
     MaximizeViewIcon,
 } from "./icons.slint";
 import { OverlayWipeView } from "./overlay_wipe.slint";
-
-component MetaDiffChip inherits Rectangle {
-    in property <string> text;
-    in property <int> tone: 0; // 0: neutral, 1: better (blue), -1: smaller (red), 2: folder diff
-    in property <bool> elide-text: false;
-
-    horizontal-stretch: root.elide-text ? 1 : 0;
-    min-width: 0px;
-    height: 18px;
-    border-radius: Theme.radius-xs;
-    background: root.tone == 1 || root.tone == 2
-        ? Theme.accent-soft
-        : (root.tone == -1 ? Theme.danger-soft : transparent);
-
-    HorizontalLayout {
-        padding-left: root.tone != 0 ? 5px : 0px;
-        padding-right: root.tone != 0 ? 5px : 0px;
-
-        Text {
-            text: root.text;
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-label;
-            font-weight: root.tone != 0 ? 600 : 400;
-            color: root.tone == 1 || root.tone == 2
-                ? Theme.accent
-                : (root.tone == -1 ? Theme.danger : Theme.text-muted);
-            horizontal-stretch: root.elide-text ? 1 : 0;
-            min-width: 0px;
-            overflow: root.elide-text ? elide : clip;
-            vertical-alignment: center;
-        }
-    }
-}
 
 component ComparePreviewColumn inherits VerticalLayout {
     in property <string> role-label;
@@ -52,9 +19,8 @@ component ComparePreviewColumn inherits VerticalLayout {
     in property <int> res-tone: 0;
     in property <string> size-label;
     in property <int> size-tone: 0;
-    in property <string> dir-label;
-    in property <bool> dir-differs: false;
-    in property <string> action-label;
+    in property <bool> show-folder-icon: false;
+    in property <string> action-label: "";
     in property <bool> action-enabled: true;
     in property <image> preview;
     callback card-action();
@@ -62,19 +28,17 @@ component ComparePreviewColumn inherits VerticalLayout {
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
+    preferred-width: 0px;
     min-width: 0px;
     spacing: Theme.gap-sm;
 
     preview-card := Rectangle {
         vertical-stretch: 1;
         border-radius: Theme.radius-card;
-        border-width: Theme.preview-border;
-        border-color: Theme.preview-frame;
+        border-width: 0px;
         background: Theme.preview-bg;
         clip: true;
-        drop-shadow-blur: 10px;
-        drop-shadow-offset-y: 3px;
-        drop-shadow-color: Theme.shadow-card;
+        drop-shadow-blur: 0px;
 
         Image {
             source: root.preview;
@@ -92,7 +56,7 @@ component ComparePreviewColumn inherits VerticalLayout {
             text: "Loading preview...";
             font-family: Theme.font-ui;
             font-size: Theme.fs-small;
-            color: Theme.glass-input;
+            color: Theme.toast-muted;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -102,7 +66,7 @@ component ComparePreviewColumn inherits VerticalLayout {
             size: ButtonSize.Xs;
             x: parent.width - self.width - Theme.pad-sm;
             y: Theme.pad-sm;
-            accessible-text: "Open large view with zoom";
+            accessible-text: "Open large compare view";
             clicked => { root.open-large(); }
 
             MaximizeViewIcon {
@@ -111,89 +75,71 @@ component ComparePreviewColumn inherits VerticalLayout {
         }
     }
 
-    // Metadata + Compact Outlined Action below Card
+    // Minimal single-line metadata + quiet action
     HorizontalLayout {
-        height: 36px;
+        height: 28px;
         vertical-stretch: 0;
-        spacing: Theme.gap;
+        spacing: 8px;
 
-        VerticalLayout {
+        Text {
+            text: root.role-label;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-micro;
+            font-weight: 700;
+            letter-spacing: Theme.ls-label;
+            color: root.role-color;
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.file-name;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-small;
+            font-weight: 600;
+            color: Theme.text-strong;
+            overflow: elide;
             horizontal-stretch: 1;
+            preferred-width: 0px;
+            min-width: 0px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.res-label + " · " + root.size-label;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-label;
+            font-weight: (root.res-tone != 0 || root.size-tone != 0) ? 600 : 500;
+            color: (root.res-tone == 1 || root.size-tone == 1)
+                ? Theme.accent
+                : ((root.res-tone == -1 || root.size-tone == -1) ? Theme.danger : Theme.text-muted);
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+        }
+
+        if root.show-folder-icon : VerticalLayout {
+            horizontal-stretch: 0;
             alignment: center;
-            spacing: 2px;
-
-            HorizontalLayout {
-                spacing: Theme.gap-sm;
-
-                Text {
-                    text: root.role-label;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    font-weight: 600;
-                    letter-spacing: Theme.ls-label;
-                    color: root.role-color;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-
-                Text {
-                    text: root.file-name;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
-                    font-weight: 600;
-                    color: Theme.text-strong;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                    vertical-alignment: center;
-                }
-            }
-
-            HorizontalLayout {
-                spacing: Theme.gap-xs;
-                height: 18px;
-
-                MetaDiffChip {
-                    text: root.res-label;
-                    tone: root.res-tone;
-                }
-
-                Text {
-                    text: "·";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    color: Theme.text-muted;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-
-                MetaDiffChip {
-                    text: root.size-label;
-                    tone: root.size-tone;
-                }
-
-                Text {
-                    text: "·";
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    color: Theme.text-muted;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-
-                MetaDiffChip {
-                    text: root.dir-label;
-                    tone: root.dir-differs ? 2 : 0;
-                    elide-text: true;
+            AppIconButton {
+                size: ButtonSize.Xs;
+                subtle: true;
+                enabled: root.action-enabled;
+                accessible-text: "Reveal in folder";
+                clicked => { root.card-action(); }
+                FolderIcon {
+                    width: 12px;
+                    height: 12px;
+                    icon-color: Theme.text-muted;
                 }
             }
         }
 
-        VerticalLayout {
+        if !root.show-folder-icon && root.action-label != "" : VerticalLayout {
             horizontal-stretch: 0;
             alignment: center;
             AppButton {
                 label: root.action-label;
-                size: ButtonSize.Sm;
+                size: ButtonSize.Xs;
                 variant: ButtonVariant.Secondary;
                 enabled: root.action-enabled;
                 clicked => { root.card-action(); }
@@ -263,7 +209,7 @@ export component StudioStagePane inherits VerticalLayout {
                     ? "No groups match your current search or filter."
                     : "Select a duplicate or similar group from the sidebar to inspect.")
                 : (root.has-completed-scan
-                    ? ("No matches found at " + root.similarity-threshold + "% similarity. Try lowering the similarity threshold in Settings or scanning another folder.")
+                    ? ("No matches found at " + root.similarity-threshold + "% similarity. Try lowering the similarity threshold in Settings.")
                     : "Drop folders anywhere in this window, add folders manually, or scan your Pictures folders."));
 
         if !root.is-scanning && root.total-unfiltered-groups == 0 && !root.has-completed-scan : HorizontalLayout {
@@ -320,7 +266,7 @@ export component StudioStagePane inherits VerticalLayout {
         vertical-stretch: 1;
         spacing: Theme.gap;
 
-        // Compact Stage Header: < 1 of 74 > + Title + Match | Split/Overlay
+        // Clean Stage Header: < 2 of 30 > · Title · Match | Split / Overlay
         HorizontalLayout {
             height: Theme.seg-bar-h;
             vertical-stretch: 0;
@@ -328,6 +274,7 @@ export component StudioStagePane inherits VerticalLayout {
 
             HorizontalLayout {
                 horizontal-stretch: 1;
+                min-width: 0px;
                 spacing: Theme.gap-sm;
 
                 VerticalLayout {
@@ -346,7 +293,7 @@ export component StudioStagePane inherits VerticalLayout {
                 }
 
                 Text {
-                    text: (root.active-group-index + 1) + " of " + root.total-group-count;
+                    text: (root.active-group-index + 1) + " / " + root.total-group-count;
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-label;
                     font-weight: 500;
@@ -375,17 +322,17 @@ export component StudioStagePane inherits VerticalLayout {
                 Text {
                     text: root.group-title;
                     font-family: Theme.font-title;
-                    font-size: Theme.fs-sub;
+                    font-size: Theme.fs-ui;
                     font-weight: 600;
                     color: Theme.text-strong;
                     overflow: elide;
-                    horizontal-stretch: 0;
-                    max-width: 320px;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
                     vertical-alignment: center;
                 }
 
                 Text {
-                    text: "· " + root.meta.cand_similarity;
+                    text: root.meta.cand_similarity;
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-small;
                     font-weight: 600;
@@ -393,17 +340,14 @@ export component StudioStagePane inherits VerticalLayout {
                     horizontal-stretch: 0;
                     vertical-alignment: center;
                 }
-
-                Rectangle { horizontal-stretch: 1; }
             }
 
-            // Right: Compact Split | Overlay Segmented Control
             VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
 
                 AppSegmentedShell {
-                    width: 132px;
+                    width: 128px;
 
                     AppSegmentTab {
                         label: "Split";
@@ -419,12 +363,18 @@ export component StudioStagePane inherits VerticalLayout {
             }
         }
 
-        // Side-by-Side Comparison View
-        if !root.overlay-mode : HorizontalLayout {
+        // Strict mathematical 50% / 50% Comparison View
+        if !root.overlay-mode : Rectangle {
             vertical-stretch: 1;
-            spacing: Theme.gap-preview;
+            background: transparent;
+
+            property <length> col-w: Math.max(0px, (self.width - Theme.gap-preview) / 2);
 
             ComparePreviewColumn {
+                x: 0px;
+                y: 0px;
+                width: parent.col-w;
+                height: parent.height;
                 role-label: "KEEP";
                 role-color: Theme.accent;
                 file-name: root.meta.keep_name;
@@ -432,9 +382,7 @@ export component StudioStagePane inherits VerticalLayout {
                 res-tone: root.meta.keep_res_tone;
                 size-label: root.meta.keep_size;
                 size-tone: root.meta.keep_size_tone;
-                dir-label: root.meta.keep_dir;
-                dir-differs: root.meta.dir_differs;
-                action-label: "Open folder";
+                show-folder-icon: true;
                 action-enabled: root.meta.keep_entry_id >= 0;
                 preview: root.keep-preview;
                 card-action => { root.reveal-in-explorer(root.active-group-id, root.meta.keep_entry_id); }
@@ -442,6 +390,10 @@ export component StudioStagePane inherits VerticalLayout {
             }
 
             ComparePreviewColumn {
+                x: parent.col-w + Theme.gap-preview;
+                y: 0px;
+                width: parent.col-w;
+                height: parent.height;
                 role-label: "REMOVE";
                 role-color: Theme.danger;
                 file-name: root.meta.cand_name;
@@ -449,8 +401,6 @@ export component StudioStagePane inherits VerticalLayout {
                 res-tone: root.meta.cand_res_tone;
                 size-label: root.meta.cand_size;
                 size-tone: root.meta.cand_size_tone;
-                dir-label: root.meta.cand_dir;
-                dir-differs: root.meta.dir_differs;
                 action-label: "Keep instead";
                 action-enabled: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
                 preview: root.candidate-preview;
@@ -468,24 +418,13 @@ export component StudioStagePane inherits VerticalLayout {
             wipe-percent <=> root.wipe-percent;
         }
 
-        // Copies Filmstrip Row
+        // Clean Copies Filmstrip Row (only shown when >2 copies OR always sleek)
         CopiesStrip {
             members: root.active-group-members;
             focused-entry-id <=> root.focused-entry-id;
             select-candidate(eid) => { root.select-candidate(eid); }
             toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
             delete-single-member(gid, eid, fname) => { root.delete-single-member(gid, eid, fname); }
-        }
-
-        // Compact Bottom Action Bar
-        BottomActionBar {
-            active-group-id: root.active-group-id;
-            selected-count: root.active-group-selected-count;
-            reclaimable-label: root.active-group-reclaimable-label;
-            apply-auto-select(rule) => { root.apply-auto-select(rule); }
-            group-deselect(gid) => { root.group-deselect(gid); }
-            dismiss-group(gid) => { root.dismiss-group(gid); }
-            request-group-recycle => { root.request-group-recycle(); }
         }
     }
 }

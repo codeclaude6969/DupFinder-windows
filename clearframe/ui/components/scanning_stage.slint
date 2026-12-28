@@ -1,9 +1,6 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { AppButton, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppCard, HairlineDivider } from "./common.slint";
 import { GroupMemberItem } from "./group_row.slint";
-import { CircularGaugeRing, ScanningEmptyBoxGraphic } from "./wizard_illustrations.slint";
 
 export component ScanningStage inherits Rectangle {
     in property <bool> is-scanning: false;
@@ -20,185 +17,146 @@ export component ScanningStage inherits Rectangle {
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
-    background: transparent;
+    background: Theme.surface-card;
 
     VerticalLayout {
-        padding-left: Theme.pad-lg;
-        padding-right: Theme.pad-lg;
-        padding-top: Theme.gap-sm;
-        padding-bottom: Theme.pad-main-bottom;
-        spacing: Theme.gap;
+        alignment: center;
+        spacing: 24px;
+        padding-left: 40px;
+        padding-right: 40px;
+        padding-top: 24px;
+        padding-bottom: 32px;
 
+        // Centered minimal progress block
         HorizontalLayout {
-            vertical-stretch: 1;
-            spacing: Theme.gap;
+            alignment: center;
 
-            // Left Progress Summary Card
-            AppCard {
-                width: 212px;
-                horizontal-stretch: 0;
+            VerticalLayout {
+                width: Math.min(460px, root.width - 80px);
+                spacing: 12px;
 
-                VerticalLayout {
-                    padding: Theme.pad-lg;
-                    spacing: Theme.gap-lg;
-                    alignment: start;
+                HorizontalLayout {
+                    alignment: space-between;
 
                     Text {
-                        text: root.is-scanning ? "Scanning" : "Scan Stopped";
+                        text: root.is-scanning ? "Scanning photos..." : "Scan stopped";
                         font-family: Theme.font-title;
-                        font-size: Theme.fs-sub;
-                        font-weight: 600;
+                        font-size: Theme.fs-hero;
+                        font-weight: 700;
                         color: Theme.text-strong;
-                        horizontal-alignment: center;
+                        vertical-alignment: center;
                     }
 
-                    HorizontalLayout {
-                        alignment: center;
-                        CircularGaugeRing {
-                            progress: root.scan-progress;
-                            label: root.progress-pct-label;
-                        }
-                    }
-
-                    VerticalLayout {
-                        spacing: Theme.gap-xs;
-
-                        Text {
-                            text: "Elapsed " + root.elapsed-label;
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            color: Theme.text-muted;
-                            horizontal-alignment: center;
-                        }
-
-                        Text {
-                            text: root.current-folder != "" ? root.current-folder : "Preparing folders...";
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-label;
-                            color: Theme.text;
-                            overflow: elide;
-                            horizontal-alignment: center;
-                        }
-                    }
-
-                    HairlineDivider {}
-
-                    VerticalLayout {
-                        spacing: Theme.gap-xs;
-
-                        Text {
-                            text: "Analyzed";
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-label;
-                            font-weight: 500;
-                            color: Theme.text-muted;
-                        }
-
-                        HorizontalLayout {
-                            spacing: Theme.gap-xs;
-                            Text {
-                                text: root.found-images;
-                                font-family: Theme.font-ui;
-                                font-size: Theme.fs-sub;
-                                font-weight: 700;
-                                color: Theme.text-strong;
-                            }
-                            Text {
-                                text: "images";
-                                font-family: Theme.font-ui;
-                                font-size: Theme.fs-small;
-                                color: Theme.text-muted;
-                                vertical-alignment: center;
-                            }
-                        }
-
-                        Text {
-                            text: root.found-size-label;
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-ui;
-                            font-weight: 600;
-                            color: Theme.text;
-                        }
-                    }
-
-                    Rectangle { vertical-stretch: 1; }
-                }
-            }
-
-            // Right Live Preview Stage
-            stage-card := AppCard {
-                horizontal-stretch: 1;
-                min-width: 0px;
-
-                if root.preview-items.length == 0 : VerticalLayout {
-                    alignment: center;
-                    spacing: Theme.gap-sm;
-                    HorizontalLayout {
-                        alignment: center;
-                        ScanningEmptyBoxGraphic {}
-                    }
                     Text {
-                        text: "Indexing image headers...";
+                        text: root.progress-pct-label;
+                        font-family: Theme.font-ui;
+                        font-size: 16px;
+                        font-weight: 600;
+                        color: root.is-scanning ? Theme.accent : Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Thin flat macOS progress track
+                Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    border-width: 0px;
+                    background: Theme.ctrl-fill;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0px;
+                        height: 100%;
+                        width: parent.width * Math.clamp(root.scan-progress, 0.0, 1.0);
+                        border-radius: 3px;
+                        background: root.is-scanning ? Theme.accent : Theme.modal-switch-off;
+
+                        animate width { duration: 160ms; easing: ease-out; }
+                    }
+                }
+
+                // Quiet 1-line summary stats
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: Theme.gap;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.current-folder != "" ? root.current-folder : "Preparing folders...";
                         font-family: Theme.font-ui;
                         font-size: Theme.fs-small;
                         color: Theme.text-muted;
-                        horizontal-alignment: center;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        horizontal-stretch: 0;
+                        text: root.found-images + " photos · " + root.found-size-label + " · " + root.elapsed-label;
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-small;
+                        font-weight: 500;
+                        color: Theme.text;
+                        vertical-alignment: center;
                     }
                 }
+            }
+        }
 
-                if root.preview-items.length > 0 : ScrollView {
-                    width: 100%;
-                    height: 100%;
+        // Subtle borderless live thumbnail strip (only once photos arrive)
+        if root.preview-items.length > 0 : HorizontalLayout {
+            alignment: center;
 
-                    grid-canvas := Rectangle {
-                        property <int> cols: stage-card.width >= 820px ? 4 : 3;
-                        property <length> cell-w: (Math.max(400px, stage-card.width - 40px) - (cols - 1) * 12px) / cols;
-                        property <length> cell-h: 136px;
+            Rectangle {
+                width: Math.min(640px, root.width - 80px);
+                height: 76px;
+                border-radius: Theme.radius-modal-ctrl;
+                border-width: 0px;
+                background: Theme.sidebar-rail-bg;
+                clip: true;
 
-                        width: Math.max(400px, stage-card.width - 20px);
-                        height: Math.ceil(root.preview-items.length / cols) * (cell-h + 12px) + 28px;
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+                    alignment: center;
 
-                        for item[idx] in root.preview-items : Rectangle {
-                            x: 16px + Math.mod(idx, grid-canvas.cols) * (grid-canvas.cell-w + 12px);
-                            y: 16px + Math.floor(idx / grid-canvas.cols) * (grid-canvas.cell-h + 12px);
-                            width: grid-canvas.cell-w;
-                            height: grid-canvas.cell-h;
-                            border-radius: Theme.radius-thumb-lg;
-                            border-width: Theme.border-w;
-                            border-color: Theme.hairline;
-                            background: Theme.surface-tile;
-                            clip: true;
+                    for item[idx] in root.preview-items : Rectangle {
+                        width: idx < 8 ? 60px : 0px;
+                        height: 60px;
+                        visible: idx < 8;
+                        border-radius: 8px;
+                        border-width: 0px;
+                        background: Theme.surface-tile;
+                        clip: true;
 
-                            Image {
-                                source: item.thumbnail;
-                                width: 100%;
-                                height: 100%;
-                                image-fit: contain;
-                            }
+                        Image {
+                            source: item.thumbnail;
+                            width: 100%;
+                            height: 100%;
+                            image-fit: cover;
                         }
                     }
                 }
             }
         }
 
-        // Compact Bottom Bar
+        // Minimal centered actions
         HorizontalLayout {
-            height: Theme.btn-h-sm;
-            vertical-stretch: 0;
-            alignment: space-between;
+            alignment: center;
+            spacing: Theme.gap;
 
-            AppButton {
+            if !root.is-scanning : AppButton {
                 label: "Back";
-                size: ButtonSize.Sm;
+                size: ButtonSize.Md;
                 variant: ButtonVariant.Secondary;
-                enabled: !root.is-scanning;
                 clicked => { root.go-back(); }
             }
 
             AppButton {
-                label: root.is-scanning ? "Stop Scanning" : "Scan Again";
-                size: ButtonSize.Sm;
-                variant: ButtonVariant.Secondary;
+                label: root.is-scanning ? "Stop Scan" : "Scan Again";
+                size: ButtonSize.Md;
+                variant: root.is-scanning ? ButtonVariant.Secondary : ButtonVariant.Primary;
                 clicked => {
                     if (root.is-scanning) {
                         root.cancel-scan();

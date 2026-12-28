@@ -1,12 +1,11 @@
-import { ExternalLink, FolderOpen, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { CSSProperties, MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from 'react';
 import { useSmoothZoom } from '../../hooks/useSmoothZoom';
-import { SURFACE_CARD } from '../../theme/tokens';
 import { DuplicateGroup, ImageMember } from '../../types/simulator';
 import { Button, IconButton, SegmentedTabs } from '../common';
 import { CompareWipeCanvas, CompareZoomPane } from './ResultsCompareCanvas';
 
-type CompareLightboxMode = 'side-by-side' | 'drag-wipe' | 'keep' | 'remove';
+type CompareLightboxMode = 'side-by-side' | 'drag-wipe';
 
 interface ResultsCompareLightboxProps {
   group: DuplicateGroup | null;
@@ -18,8 +17,6 @@ interface ResultsCompareLightboxProps {
 const COMPARE_MODE_TABS: { id: CompareLightboxMode; label: string }[] = [
   { id: 'side-by-side', label: 'Side by Side' },
   { id: 'drag-wipe', label: 'Drag Wipe' },
-  { id: 'keep', label: 'Keep' },
-  { id: 'remove', label: 'Remove' },
 ];
 
 export function ResultsCompareLightbox({
@@ -54,12 +51,9 @@ export function ResultsCompareLightbox({
         setMode('side-by-side');
       } else if (e.key === '2') {
         setMode('drag-wipe');
-      } else if (e.key === '3') {
-        setMode('keep');
-        setTargetSide('keep');
-      } else if (e.key === '4') {
-        setMode('remove');
-        setTargetSide('remove');
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        setMode((m) => (m === 'side-by-side' ? 'drag-wipe' : 'side-by-side'));
       } else if (e.key === 'ArrowLeft' && mode === 'drag-wipe') {
         setWipePercent((v) => Math.max(0, v - 5));
       } else if (e.key === 'ArrowRight' && mode === 'drag-wipe') {
@@ -105,9 +99,7 @@ export function ResultsCompareLightbox({
     group.members.find((m) => m.id !== keepMember.id) ??
     keepMember;
 
-  const activeSide: 'keep' | 'remove' =
-    mode === 'keep' ? 'keep' : mode === 'remove' ? 'remove' : targetSide;
-  const activeMember = activeSide === 'keep' ? keepMember : candMember;
+  const activeMember = targetSide === 'keep' ? keepMember : candMember;
 
   const keepPx = keepMember.width * keepMember.height;
   const candPx = candMember.width * candMember.height;
@@ -125,6 +117,13 @@ export function ResultsCompareLightbox({
       : candMember.sizeBytes < keepMember.sizeBytes
         ? -1
         : 0;
+
+  const handleDeleteMember = (member: ImageMember) => {
+    if (!member.selectedForRemoval) {
+      onToggleMemberSelection(group.id, member.id);
+    }
+    onClose();
+  };
 
   const startWipeDrag = (e: ReactMouseEvent<HTMLElement>, jumpToCursor: boolean) => {
     if (e.button !== 0) return;
@@ -150,16 +149,13 @@ export function ResultsCompareLightbox({
 
   return (
     <div className="fixed inset-0 z-50 bg-[var(--cf-canvas)] flex flex-col">
-      <div className="h-[46px] px-4 border-b border-[var(--cf-hairline)] bg-[var(--cf-surface)] flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Minimal flat top toolbar */}
+      <div className="h-[44px] px-4 border-b border-[var(--cf-hairline)] bg-[var(--cf-surface)] grid grid-cols-3 items-center gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0 justify-self-start">
           <SegmentedTabs
             items={COMPARE_MODE_TABS}
             value={mode}
-            onChange={(next) => {
-              setMode(next);
-              if (next === 'keep') setTargetSide('keep');
-              if (next === 'remove') setTargetSide('remove');
-            }}
+            onChange={setMode}
           />
 
           <span className="text-[12px] font-semibold text-[var(--cf-accent)] tabular-nums whitespace-nowrap">
@@ -167,42 +163,22 @@ export function ResultsCompareLightbox({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 justify-self-center">
           <IconButton size="sm" aria-label="Zoom out" onClick={zoom.zoomOut}>
             <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
           </IconButton>
 
-          <span className="w-10 text-center text-[12px] font-semibold tabular-nums text-[var(--cf-accent)]">
-            {zoom.isFit ? 'Fit' : `${zoom.displayZoomPct}%`}
-          </span>
+          <Button
+            size="sm"
+            variant={zoom.isFit ? 'secondary' : 'primary'}
+            onClick={() => zoom.setZoomPreset(1.0)}
+          >
+            <span className="tabular-nums">{zoom.isFit ? 'Fit' : `${zoom.displayZoomPct}%`}</span>
+          </Button>
 
           <IconButton size="sm" aria-label="Zoom in" onClick={zoom.zoomIn}>
             <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
           </IconButton>
-
-          <Button
-            size="sm"
-            variant={zoom.isFit ? 'primary' : 'secondary'}
-            onClick={() => zoom.setZoomPreset(1.0)}
-          >
-            Fit
-          </Button>
-
-          <Button
-            size="sm"
-            variant={!zoom.isFit && zoom.displayZoomPct === 200 ? 'primary' : 'secondary'}
-            onClick={() => zoom.setZoomPreset(2.0)}
-          >
-            200%
-          </Button>
-
-          <Button
-            size="sm"
-            variant={!zoom.isFit && zoom.displayZoomPct === 400 ? 'primary' : 'secondary'}
-            onClick={() => zoom.setZoomPreset(4.0)}
-          >
-            400%
-          </Button>
 
           <Button
             size="sm"
@@ -214,39 +190,7 @@ export function ResultsCompareLightbox({
           </Button>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => onToggleMemberSelection(group.id, activeMember.id)}
-            icon={<ExternalLink className="w-3 h-3 text-[var(--cf-accent)]" aria-hidden="true" />}
-          >
-            {activeMember.selectedForRemoval ? 'Mark Keep' : 'Mark Remove'}
-          </Button>
-
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={onClose}
-            icon={<FolderOpen className="w-3 h-3 text-[var(--cf-text-muted)]" aria-hidden="true" />}
-          >
-            Folder
-          </Button>
-
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() => {
-              if (!activeMember.selectedForRemoval) {
-                onToggleMemberSelection(group.id, activeMember.id);
-              }
-              onClose();
-            }}
-            icon={<Trash2 className="w-3 h-3" aria-hidden="true" />}
-          >
-            Delete
-          </Button>
-
+        <div className="flex items-center justify-self-end">
           <IconButton size="sm" aria-label="Close compare viewer" onClick={onClose}>
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </IconButton>
@@ -254,20 +198,21 @@ export function ResultsCompareLightbox({
       </div>
 
       <div className="flex-1 min-h-0 px-4 py-3 flex flex-col gap-2.5">
-        {mode === 'side-by-side' && (
-          <div className="flex-1 min-h-0 flex gap-3">
+        {mode === 'side-by-side' ? (
+          <div className="flex-1 min-h-0 grid grid-cols-2 gap-3">
             <CompareZoomPane
               member={keepMember}
               role="keep"
               resTone={keepResTone}
               sizeTone={keepSizeTone}
-              isSelected={activeSide === 'keep'}
               isFit={zoom.isFit}
               zoomPct={zoom.displayZoomPct}
               useCrisp={useCrisp}
               isDraggingPan={zoom.isDraggingPan}
               imgTransformStyle={imgTransformStyle}
               onSelect={() => setTargetSide('keep')}
+              onRevealFolder={onClose}
+              onDelete={() => handleDeleteMember(keepMember)}
               onWheelZoom={zoom.handleWheelZoom}
               onDoubleClickZoom={zoom.handleDoubleClickZoom}
               onStartPan={zoom.startPan}
@@ -277,21 +222,20 @@ export function ResultsCompareLightbox({
               role="remove"
               resTone={candResTone}
               sizeTone={candSizeTone}
-              isSelected={activeSide === 'remove'}
               isFit={zoom.isFit}
               zoomPct={zoom.displayZoomPct}
               useCrisp={useCrisp}
               isDraggingPan={zoom.isDraggingPan}
               imgTransformStyle={imgTransformStyle}
               onSelect={() => setTargetSide('remove')}
+              onRevealFolder={onClose}
+              onDelete={() => handleDeleteMember(candMember)}
               onWheelZoom={zoom.handleWheelZoom}
               onDoubleClickZoom={zoom.handleDoubleClickZoom}
               onStartPan={zoom.startPan}
             />
           </div>
-        )}
-
-        {mode === 'drag-wipe' && (
+        ) : (
           <CompareWipeCanvas
             keepMember={keepMember}
             candMember={candMember}
@@ -310,47 +254,10 @@ export function ResultsCompareLightbox({
           />
         )}
 
-        {mode === 'keep' && (
-          <CompareZoomPane
-            member={keepMember}
-            role="keep"
-            resTone={keepResTone}
-            sizeTone={keepSizeTone}
-            isSelected
-            isFit={zoom.isFit}
-            zoomPct={zoom.displayZoomPct}
-            useCrisp={useCrisp}
-            isDraggingPan={zoom.isDraggingPan}
-            imgTransformStyle={imgTransformStyle}
-            onSelect={() => setTargetSide('keep')}
-            onWheelZoom={zoom.handleWheelZoom}
-            onDoubleClickZoom={zoom.handleDoubleClickZoom}
-            onStartPan={zoom.startPan}
-          />
-        )}
-
-        {mode === 'remove' && (
-          <CompareZoomPane
-            member={candMember}
-            role="remove"
-            resTone={candResTone}
-            sizeTone={candSizeTone}
-            isSelected
-            isFit={zoom.isFit}
-            zoomPct={zoom.displayZoomPct}
-            useCrisp={useCrisp}
-            isDraggingPan={zoom.isDraggingPan}
-            imgTransformStyle={imgTransformStyle}
-            onSelect={() => setTargetSide('remove')}
-            onWheelZoom={zoom.handleWheelZoom}
-            onDoubleClickZoom={zoom.handleDoubleClickZoom}
-            onStartPan={zoom.startPan}
-          />
-        )}
-
-        <div className={`h-10 px-4 ${SURFACE_CARD} flex items-center justify-between gap-4 shrink-0 text-[12px]`}>
+        {/* Clean minimal HUD bar */}
+        <div className="h-10 px-3.5 rounded-[var(--cf-radius-btn)] bg-[var(--cf-surface)] border-0 shadow-none flex items-center justify-between gap-4 shrink-0 text-[12px]">
           {mode === 'drag-wipe' ? (
-            <div className="flex items-center gap-3 flex-1 max-w-sm">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
               <span className="text-[var(--cf-text-muted)] font-medium whitespace-nowrap">
                 Split
               </span>
@@ -361,48 +268,48 @@ export function ResultsCompareLightbox({
                 value={wipePercent}
                 onChange={(e) => setWipePercent(Number(e.target.value))}
                 aria-label="Drag compare split position"
-                className="cf-slider flex-1 cursor-ew-resize"
+                className="cf-slider flex-1 max-w-[190px] cursor-ew-resize"
               />
               <Button size="xs" variant="subtle" onClick={() => setWipePercent(50)} title="Reset split to 50%">
                 <span className="text-[var(--cf-accent)] font-semibold tabular-nums">
                   {wipePercent}%
                 </span>
               </Button>
+              <Button
+                size="xs"
+                variant="soft-danger"
+                onClick={() => handleDeleteMember(keepMember)}
+                icon={<Trash2 className="w-3 h-3" aria-hidden="true" />}
+              >
+                Delete Keep
+              </Button>
+              <Button
+                size="xs"
+                variant="danger"
+                onClick={() => handleDeleteMember(candMember)}
+                icon={<Trash2 className="w-3 h-3" aria-hidden="true" />}
+              >
+                Delete Remove
+              </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 min-w-0 flex-1">
-              <span
-                className={`text-[11px] font-bold tracking-wider shrink-0 ${
-                  activeSide === 'keep' ? 'text-[var(--cf-accent)]' : 'text-[var(--cf-danger)]'
-                }`}
-              >
-                {activeSide === 'keep' ? 'KEEP' : 'REMOVE'}
-              </span>
-              <span className="text-[var(--cf-text-muted)] truncate tabular-nums">
-                {activeMember.fullPath} · {activeMember.modifiedIso} · BLAKE3{' '}
-                {activeMember.blake3Prefix}
-              </span>
-            </div>
+            <span className="text-[var(--cf-text-muted)] truncate tabular-nums flex-1 min-w-0">
+              {activeMember.fullPath} · {activeMember.modifiedIso}
+            </span>
           )}
 
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="text-[var(--cf-text-muted)] font-medium">Zoom</span>
-              <input
-                type="range"
-                min={100}
-                max={800}
-                step={5}
-                value={zoom.displayZoomPct}
-                onChange={(e) => zoom.setZoomSlider(Number(e.target.value) / 100)}
-                aria-label="Zoom level"
-                className="cf-slider w-28 cursor-ew-resize"
-              />
-            </div>
-
-            <span className="text-[var(--cf-text-muted)] whitespace-nowrap hidden xl:inline">
-              Scroll cursor-zoom · Double-click 250% · Esc
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[var(--cf-text-muted)] font-medium">Zoom</span>
+            <input
+              type="range"
+              min={100}
+              max={800}
+              step={5}
+              value={zoom.displayZoomPct}
+              onChange={(e) => zoom.setZoomSlider(Number(e.target.value) / 100)}
+              aria-label="Zoom level"
+              className="cf-slider w-[120px] cursor-ew-resize"
+            />
           </div>
         </div>
       </div>

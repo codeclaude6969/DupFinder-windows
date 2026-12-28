@@ -1,0 +1,322 @@
+import { Theme } from "../theme.slint";
+import { CheckIcon } from "./icons.slint";
+
+export enum ModalBtnTone {
+    Neutral,
+    Primary,
+    Danger,
+}
+
+export component FlatModalSurface inherits Rectangle {
+    background: Theme.modal-bg;
+    border-radius: Theme.radius-modal;
+    border-width: Theme.modal-border-w;
+    drop-shadow-blur: Theme.modal-shadow-blur;
+    clip: true;
+
+    TouchArea {}
+}
+
+export component ModalTitle inherits Text {
+    font-family: Theme.font-title;
+    font-size: Theme.modal-fs-title;
+    font-weight: 700;
+    color: Theme.modal-text;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+export component ModalDivider inherits Rectangle {
+    height: 1px;
+    vertical-stretch: 0;
+    background: Theme.modal-divider;
+}
+
+export component ModalFormRow inherits HorizontalLayout {
+    in property <string> label: "";
+    in property <length> label-width: Theme.modal-label-w;
+    in property <bool> align-top: false;
+
+    spacing: Theme.gap-lg;
+    padding-top: 0px;
+    padding-bottom: 0px;
+
+    VerticalLayout {
+        width: root.label-width;
+        horizontal-stretch: 0;
+        alignment: root.align-top ? start : center;
+        padding-top: root.align-top ? 4px : 0px;
+
+        Text {
+            text: root.label;
+            font-family: Theme.font-ui;
+            font-size: Theme.modal-fs-body;
+            font-weight: 500;
+            color: Theme.modal-text;
+            wrap: word-wrap;
+        }
+    }
+
+    VerticalLayout {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        alignment: center;
+        @children
+    }
+}
+
+export component ModalFieldBox inherits Rectangle {
+    min-height: Theme.modal-ctrl-h;
+    border-radius: Theme.radius-modal-ctrl;
+    border-width: Theme.modal-border-w;
+    background: Theme.modal-ctrl-bg;
+    drop-shadow-blur: Theme.modal-shadow-blur;
+
+    HorizontalLayout {
+        padding-left: Theme.pad-lg;
+        padding-right: Theme.pad-lg;
+        padding-top: Theme.pad-sm;
+        padding-bottom: Theme.pad-sm;
+        spacing: Theme.gap;
+        alignment: space-between;
+        @children
+    }
+}
+
+export component ModalToggleSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    in property <string> label: "";
+    in property <string> sublabel: "";
+    callback toggled(bool);
+
+    horizontal-stretch: 1;
+    min-height: 28px;
+    background: transparent;
+
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        spacing: Theme.gap;
+        alignment: start;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: root.sublabel != "" ? start : center;
+            padding-top: root.sublabel != "" ? 1px : 0px;
+
+            track := Rectangle {
+                width: Theme.switch-w;
+                height: Theme.switch-h;
+                border-radius: Theme.switch-h / 2;
+                border-width: Theme.modal-border-w;
+                drop-shadow-blur: Theme.modal-shadow-blur;
+                background: !root.enabled
+                    ? Theme.ctrl-fill
+                    : root.checked
+                        ? (root.danger ? Theme.danger : Theme.accent)
+                        : Theme.modal-switch-off;
+
+                animate background { duration: 140ms; easing: ease-out; }
+
+                Rectangle {
+                    width: Theme.switch-knob;
+                    height: Theme.switch-knob;
+                    border-radius: Theme.switch-knob / 2;
+                    y: (parent.height - self.height) / 2;
+                    x: root.checked
+                        ? (parent.width - self.width - 2px)
+                        : 2px;
+                    background: Theme.modal-bg;
+                    border-width: 0px;
+                    drop-shadow-blur: 0px;
+
+                    animate x { duration: 140ms; easing: ease-out; }
+                }
+            }
+        }
+
+        if root.label != "" || root.sublabel != "" : VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 2px;
+
+            if root.label != "" : Text {
+                text: root.label;
+                font-family: Theme.font-ui;
+                font-size: Theme.modal-fs-body;
+                font-weight: 400;
+                color: root.enabled ? Theme.modal-text : Theme.modal-text-muted;
+                wrap: word-wrap;
+            }
+
+            if root.sublabel != "" : Text {
+                text: root.sublabel;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                color: Theme.modal-text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component ModalCheckRow inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    in property <string> label: "";
+    callback toggled(bool);
+
+    min-height: 24px;
+    horizontal-stretch: 1;
+    background: transparent;
+
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        spacing: Theme.gap-sm + 2px;
+        alignment: start;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: Theme.checkbox-size;
+                height: Theme.checkbox-size;
+                border-radius: Theme.checkbox-radius;
+                border-width: Theme.modal-border-w;
+                drop-shadow-blur: Theme.modal-shadow-blur;
+                background: !root.enabled
+                    ? Theme.modal-ctrl-bg
+                    : root.checked
+                        ? (root.danger ? Theme.danger : Theme.accent)
+                        : (touch.has-hover ? Theme.modal-ctrl-hover : Theme.modal-ctrl-bg);
+
+                animate background { duration: 110ms; easing: ease-out; }
+
+                if root.checked : CheckIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 10px;
+                    height: 10px;
+                    icon-color: root.enabled ? Theme.on-accent : Theme.modal-text-muted;
+                }
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-family: Theme.font-ui;
+            font-size: Theme.modal-fs-body;
+            color: root.enabled ? Theme.modal-text : Theme.modal-text-muted;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component ModalActionButton inherits Rectangle {
+    in property <string> label;
+    in property <ModalBtnTone> tone: ModalBtnTone.Neutral;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: Theme.modal-btn-h;
+    min-width: 74px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-modal-ctrl;
+    border-width: Theme.modal-border-w;
+    drop-shadow-blur: Theme.modal-shadow-blur;
+    background: !root.enabled
+        ? Theme.modal-ctrl-bg
+        : root.tone == ModalBtnTone.Primary
+            ? (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent))
+        : root.tone == ModalBtnTone.Danger
+            ? (touch.pressed ? Theme.danger-pressed : (touch.has-hover ? Theme.danger-hover : Theme.danger))
+        : (touch.pressed ? Theme.modal-ctrl-pressed : (touch.has-hover ? Theme.modal-ctrl-hover : Theme.modal-ctrl-bg));
+
+    animate background { duration: 100ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: Theme.modal-btn-pad;
+        padding-right: Theme.modal-btn-pad;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-family: Theme.font-ui;
+            font-size: Theme.modal-fs-body;
+            font-weight: 600;
+            color: !root.enabled
+                ? Theme.modal-text-muted
+                : (root.tone == ModalBtnTone.Neutral ? Theme.modal-text : Theme.on-accent);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component FlatMediaPreview inherits Rectangle {
+    in property <image> preview;
+    in property <string> caption: "";
+
+    width: Theme.modal-preview-w;
+    height: Theme.modal-preview-h;
+    border-radius: Theme.radius-modal-media;
+    border-width: Theme.modal-border-w;
+    drop-shadow-blur: Theme.modal-shadow-blur;
+    background: Theme.modal-ctrl-bg;
+    clip: true;
+
+    if root.preview.width > 0 : Image {
+        source: root.preview;
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+    }
+
+    if root.preview.width == 0 : Text {
+        text: root.caption != "" ? root.caption : "Preview";
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-small;
+        color: Theme.modal-text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

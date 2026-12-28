@@ -1,7 +1,7 @@
 import { Folder, Plus, Settings, Trash2 } from 'lucide-react';
 import { SUBTLE_PANEL, SURFACE_CARD } from '../../theme/tokens';
 import { ScanFolder, ScanMode } from '../../types/simulator';
-import { Button, IconButton } from '../common';
+import { Button, Checkbox, IconButton } from '../common';
 
 interface FolderSelectStageProps {
   scanMode: ScanMode;
@@ -46,15 +46,17 @@ export function FolderSelectStage({
         </div>
 
         <div className={`${SURFACE_CARD} overflow-hidden`}>
-          <label className="h-9 px-3.5 bg-[var(--cf-rail)] border-b border-[var(--cf-hairline)] flex items-center gap-2.5 cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <div
+            onClick={() => onToggleAll(!allSelected)}
+            className="h-9 px-3.5 bg-[var(--cf-rail)] border-b border-[var(--cf-hairline)] flex items-center gap-2.5 cursor-pointer select-none"
+          >
+            <Checkbox
               checked={allSelected}
-              onChange={(e) => onToggleAll(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-[var(--cf-border)] accent-[var(--cf-accent)] cursor-pointer"
+              onChange={(checked) => onToggleAll(checked)}
+              ariaLabel="Select all folders"
             />
             <span className="text-[12px] font-medium text-[var(--cf-text)]">Select all</span>
-          </label>
+          </div>
 
           <div className="max-h-[268px] overflow-y-auto divide-y divide-[var(--cf-tile)]">
             {folders.map((folder) => (
@@ -63,13 +65,10 @@ export function FolderSelectStage({
                 onClick={() => onToggleFolder(folder.id)}
                 className="h-9 px-3.5 flex items-center gap-2.5 hover:bg-[var(--cf-hover)] cursor-pointer group transition-colors"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={folder.enabled}
-                  onClick={(e) => e.stopPropagation()}
                   onChange={() => onToggleFolder(folder.id)}
-                  aria-label={`Include ${folder.path}`}
-                  className="w-3.5 h-3.5 rounded border-[var(--cf-border)] accent-[var(--cf-accent)] cursor-pointer shrink-0"
+                  ariaLabel={`Include ${folder.path}`}
                 />
                 <Folder
                   className={`w-3.5 h-3.5 shrink-0 ${

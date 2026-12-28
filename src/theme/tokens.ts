@@ -31,7 +31,24 @@ export const SUBTLE_PANEL =
   'bg-[var(--cf-rail)] border border-[var(--cf-hairline)] rounded-[var(--cf-radius-btn)]';
 
 export const POPOVER_SURFACE =
-  'bg-[var(--cf-surface)] border border-[var(--cf-hairline)] rounded-[var(--cf-radius-card)] shadow-[0_8px_24px_rgba(15,23,42,0.12)]';
+  'bg-[var(--cf-modal-ctrl)] rounded-[var(--cf-radius-modal-ctrl)] border-0 shadow-none';
+
+export const MODAL_SCRIM =
+  'fixed inset-0 z-50 bg-[var(--cf-modal-scrim)] flex items-center justify-center p-4';
+
+export const MODAL_SURFACE =
+  'bg-[var(--cf-modal-bg)] rounded-[var(--cf-radius-modal)] border-0 shadow-none';
+
+export const MODAL_FIELD =
+  'min-h-[var(--cf-modal-ctrl-h)] px-4 rounded-[var(--cf-radius-modal-ctrl)] bg-[var(--cf-modal-ctrl)] border-0 shadow-none text-[13px] text-[var(--cf-modal-text)]';
+
+export const MODAL_MEDIA =
+  'rounded-[var(--cf-radius-modal-media)] overflow-hidden bg-[var(--cf-modal-ctrl)] border-0 shadow-none';
+
+export const MODAL_DIVIDER = 'h-px bg-[var(--cf-modal-divider)] border-0';
+
+export const TOAST_SURFACE =
+  'bg-[var(--cf-toast-bg)] text-[var(--cf-toast-text)] rounded-[var(--cf-radius-toast)] border-0 shadow-none';
 
 export const INPUT_FIELD =
-  'h-[var(--cf-btn-h-sm)] rounded-[var(--cf-radius-btn)] border border-[var(--cf-hairline)] bg-[var(--cf-rail)] text-[12px] text-[var(--cf-text-strong)] placeholder:text-[var(--cf-text-muted)] focus:outline-none focus:bg-[var(--cf-surface)] focus:border-[var(--cf-accent)] transition-colors';
+  'h-[var(--cf-btn-h-sm)] rounded-[var(--cf-radius-btn)] border-0 bg-[var(--cf-ctrl-fill)] text-[12px] text-[var(--cf-text-strong)] placeholder:text-[var(--cf-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--cf-accent)]/35 transition-colors';

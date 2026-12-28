@@ -34,6 +34,7 @@ export interface ScanConfig {
   detectExact: boolean;
   detectSimilar: boolean;
   similarityThreshold: number; // 1..100
+  useOfflineAi?: boolean;
   skipCloudPlaceholders: boolean;
   skipReparsePoints: boolean;
   dedupeHardLinks: boolean;

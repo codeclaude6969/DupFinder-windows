@@ -11,7 +11,7 @@ export component AppCheckBox inherits Rectangle {
 
     height: Theme.btn-h;
     horizontal-stretch: root.label == "" ? 0 : 1;
-    min-width: Theme.btn-h;
+    min-width: Theme.checkbox-size + 4px;
     background: transparent;
 
     accessible-role: checkbox;
@@ -19,30 +19,33 @@ export component AppCheckBox inherits Rectangle {
     accessible-label: root.label != "" ? root.label : root.accessible-text;
 
     HorizontalLayout {
-        spacing: root.label == "" ? 0px : Theme.gap-sm;
+        spacing: root.label == "" ? 0px : Theme.gap-sm + 2px;
         alignment: root.label == "" ? center : start;
 
         VerticalLayout {
             horizontal-stretch: 0;
             alignment: center;
-            box := Rectangle {
-                width: 18px;
-                height: 18px;
-                border-radius: 5px;
-                border-width: root.checked ? 0px : 1.5px;
-                border-color: touch.has-hover
-                    ? (root.danger ? Theme.danger : Theme.accent)
-                    : Theme.border;
-                background: root.checked
-                    ? (root.danger ? Theme.danger : Theme.accent)
-                    : (touch.has-hover ? Theme.row-hover : Theme.glass-input);
 
-                animate background, border-color { duration: 110ms; easing: ease-out; }
+            box := Rectangle {
+                width: Theme.checkbox-size;
+                height: Theme.checkbox-size;
+                border-radius: Theme.checkbox-radius;
+                border-width: 0px;
+                drop-shadow-blur: 0px;
+                background: !root.enabled
+                    ? Theme.ctrl-fill
+                    : root.checked
+                        ? (root.danger ? Theme.danger : Theme.accent)
+                        : (touch.has-hover ? Theme.ctrl-fill-hover : Theme.ctrl-fill);
+
+                animate background { duration: 110ms; easing: ease-out; }
 
                 if root.checked : CheckIcon {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
-                    icon-color: Theme.on-accent;
+                    width: 10px;
+                    height: 10px;
+                    icon-color: root.enabled ? Theme.on-accent : Theme.text-muted;
                 }
             }
         }

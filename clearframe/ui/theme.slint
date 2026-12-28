@@ -15,25 +15,25 @@ export global Theme {
     out property <color> text-table-title: #111827;
     out property <color> on-accent: #FFFFFF;
 
-    // Refined semantic accents (10% accent budget)
-    out property <color> accent: #2563EB;
-    out property <color> accent-hover: #1D4ED8;
-    out property <color> accent-pressed: #1E40AF;
-    out property <color> accent-disabled: #CBD5E1;
-    out property <color> accent-soft: #EFF4FF;
-    out property <color> accent-border: #DCE7FB;
-    out property <color> accent-tint: #F8F9FB;
+    // macOS minimal semantic accents (10% accent budget)
+    out property <color> accent: #007AFF;
+    out property <color> accent-hover: #0066D6;
+    out property <color> accent-pressed: #0055B3;
+    out property <color> accent-disabled: #C7C7CC;
+    out property <color> accent-soft: #EBF4FF;
+    out property <color> accent-border: #C7E0FF;
+    out property <color> accent-tint: #F5F5F7;
 
-    out property <color> emerald: #10B981;
-    out property <color> emerald-soft: #ECFDF5;
-    out property <color> folder-gold: #EAB308;
-    out property <color> folder-gold-dark: #CA8A04;
+    out property <color> emerald: #34C759;
+    out property <color> emerald-soft: #EBFBF0;
+    out property <color> folder-gold: #FFCC00;
+    out property <color> folder-gold-dark: #D4A900;
 
-    out property <color> danger: #DC2626;
-    out property <color> danger-hover: #B91C1C;
-    out property <color> danger-pressed: #991B1B;
-    out property <color> danger-soft: #FEF2F2;
-    out property <color> danger-border: #FECACA;
+    out property <color> danger: #FF3B30;
+    out property <color> danger-hover: #E03127;
+    out property <color> danger-pressed: #C4271E;
+    out property <color> danger-soft: #FFF1F0;
+    out property <color> danger-border: #FFD1CE;
 
     // Elevated cards & quiet neutral surfaces (30% structural)
     out property <color> surface-card: #FFFFFF;
@@ -47,8 +47,41 @@ export global Theme {
     out property <color> row-selected: #F0F5FF;
     out property <color> row-hover: #F7F8FA;
     out property <color> segment-active: #FFFFFF;
-    out property <color> backdrop-scrim: #0B0F1952;
+    out property <color> backdrop-scrim: #0000006B;
     out property <color> badge-track: #D1D5DB;
+
+    // Flat borderless & shadowless modal / popup tokens
+    out property <color> modal-bg: #FFFFFF;
+    out property <color> modal-ctrl-bg: #E9E9E7;
+    out property <color> modal-ctrl-hover: #DFDFDC;
+    out property <color> modal-ctrl-pressed: #D3D3CF;
+    out property <color> modal-divider: #E5E5E2;
+    out property <color> modal-switch-off: #8E8E93;
+    out property <color> modal-text: #111111;
+    out property <color> modal-text-muted: #767676;
+    out property <length> modal-border-w: 0px;
+    out property <length> modal-shadow-blur: 0px;
+
+    // Centralized macOS control & checkbox tokens
+    out property <color> ctrl-fill: #E9E9EB;
+    out property <color> ctrl-fill-hover: #DFDFE2;
+    out property <color> ctrl-fill-pressed: #D4D4D8;
+    out property <color> ctrl-border: #C7C7CC;
+    out property <length> checkbox-size: 16px;
+    out property <length> checkbox-radius: 4.5px;
+    out property <length> switch-w: 38px;
+    out property <length> switch-h: 22px;
+    out property <length> switch-knob: 18px;
+
+    // Modern flat HUD toast tokens (0 border, 0 shadow)
+    out property <color> toast-bg: #1C1C1E;
+    out property <color> toast-text: #FFFFFF;
+    out property <color> toast-muted: #AEAEB2;
+    out property <color> toast-btn-bg: #FFFFFF22;
+    out property <color> toast-btn-hover: #FFFFFF33;
+    out property <color> toast-success: #34C759;
+    out property <color> toast-danger: #FF453A;
+    out property <length> radius-toast: 14px;
 
     // Whisper-thin hairlines & borders
     out property <color> hairline: #E8EAEF;
@@ -66,8 +99,8 @@ export global Theme {
     // Window controls
     out property <color> win-hover: #0F172A0D;
     out property <color> win-pressed: #0F172A1A;
-    out property <color> win-close-hover: #DC2626;
-    out property <color> win-close-pressed: #B91C1C;
+    out property <color> win-close-hover: #FF3B30;
+    out property <color> win-close-pressed: #E03127;
 
     // Typography scale
     out property <string> font-ui: "Inter";
@@ -106,7 +139,17 @@ export global Theme {
     out property <length> seg-item-h: 24px;
     out property <length> menu-row-h: 28px;
     out property <length> action-bar-h: 44px;
-    out property <length> modal-footer-h: 50px;
+    out property <length> modal-footer-h: 44px;
+    out property <length> modal-btn-h: 38px;
+    out property <length> modal-btn-pad: 18px;
+    out property <length> modal-ctrl-h: 44px;
+    out property <length> modal-label-w: 148px;
+    out property <length> modal-pad: 28px;
+    out property <length> modal-row-gap: 16px;
+    out property <length> modal-fs-title: 22px;
+    out property <length> modal-fs-body: 13px;
+    out property <length> modal-preview-w: 196px;
+    out property <length> modal-preview-h: 244px;
     out property <length> window-btn-w: 44px;
     out property <length> wizard-rail-w: 216px;
     out property <length> sidebar-w: 224px;
@@ -119,6 +162,9 @@ export global Theme {
     out property <length> radius-thumb: 6px;
     out property <length> radius-thumb-lg: 8px;
     out property <length> radius-chip: 12px;
+    out property <length> radius-modal: 24px;
+    out property <length> radius-modal-ctrl: 12px;
+    out property <length> radius-modal-media: 16px;
 
     // Spacing & padding scale
     out property <length> pad-xs: 4px;

@@ -43,20 +43,12 @@ export component AppButton inherits Rectangle {
         : (root.eff-size == ButtonSize.Xs
             ? Theme.btn-min-w-xs
             : (root.eff-size == ButtonSize.Md ? Theme.btn-min-w-md : Theme.btn-min-w-sm));
-    border-radius: root.eff-size == ButtonSize.Xs ? Theme.radius-seg : Theme.radius-btn;
-    border-width: (root.variant == ButtonVariant.Secondary || root.variant == ButtonVariant.SoftDanger)
-        ? Theme.border-w
-        : 0px;
-    border-color: !root.enabled
-        ? Theme.hairline
-        : root.variant == ButtonVariant.SoftDanger
-            ? (touch.has-hover ? Theme.danger : Theme.danger-border)
-        : root.active
-            ? Theme.accent
-        : (touch.has-hover ? Theme.border : Theme.hairline);
+    border-radius: root.eff-size == ButtonSize.Xs ? Theme.radius-seg + 1px : Theme.radius-btn;
+    border-width: 0px;
+    drop-shadow-blur: 0px;
 
     background: !root.enabled
-        ? (root.variant == ButtonVariant.SoftDanger ? Theme.glass-sidebar : Theme.glass-bar)
+        ? Theme.ctrl-fill
         : root.variant == ButtonVariant.Primary
             ? (touch.pressed ? Theme.accent-pressed : (touch.has-hover ? Theme.accent-hover : Theme.accent))
         : root.variant == ButtonVariant.Danger
@@ -64,10 +56,12 @@ export component AppButton inherits Rectangle {
         : root.variant == ButtonVariant.SoftDanger
             ? (touch.pressed ? Theme.danger-pressed : (touch.has-hover ? Theme.danger : Theme.danger-soft))
         : root.variant == ButtonVariant.Subtle
-            ? (touch.pressed ? Theme.glass-bar : (touch.has-hover ? Theme.row-hover : transparent))
-        : (touch.pressed ? Theme.glass-bar : (touch.has-hover ? Theme.row-hover : Theme.surface-card));
+            ? (touch.pressed ? Theme.ctrl-fill-pressed : (touch.has-hover ? Theme.ctrl-fill : transparent))
+        : root.active
+            ? Theme.accent-soft
+        : (touch.pressed ? Theme.ctrl-fill-pressed : (touch.has-hover ? Theme.ctrl-fill-hover : Theme.ctrl-fill));
 
-    animate background, border-color { duration: 100ms; easing: ease-out; }
+    animate background { duration: 100ms; easing: ease-out; }
 
     accessible-role: button;
     accessible-label: root.label;
@@ -95,7 +89,7 @@ export component AppButton inherits Rectangle {
                 font-size: root.eff-size == ButtonSize.Xs
                     ? Theme.fs-label
                     : (root.eff-size == ButtonSize.Md ? Theme.fs-ui : Theme.fs-small);
-                font-weight: (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger || root.variant == ButtonVariant.SoftDanger) ? 600 : 500;
+                font-weight: (root.variant == ButtonVariant.Primary || root.variant == ButtonVariant.Danger || root.variant == ButtonVariant.SoftDanger || root.active) ? 600 : 500;
                 horizontal-stretch: 0;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -105,7 +99,9 @@ export component AppButton inherits Rectangle {
                         ? Theme.on-accent
                     : root.variant == ButtonVariant.SoftDanger
                         ? (touch.has-hover ? Theme.on-accent : Theme.danger)
-                    : Theme.text;
+                    : root.active
+                        ? Theme.accent
+                    : Theme.modal-text;
             }
         }
 
@@ -113,7 +109,7 @@ export component AppButton inherits Rectangle {
             alignment: center;
             horizontal-stretch: 0;
             ChevronDownIcon {
-                icon-color: !root.enabled ? Theme.text-muted : Theme.text-muted;
+                icon-color: Theme.text-muted;
             }
         }
     }
@@ -145,17 +141,15 @@ export component AppIconButton inherits Rectangle {
     width: root.dim;
     height: root.dim;
     border-radius: root.circular ? root.dim / 2 : Theme.radius-btn;
-    border-width: root.subtle && !root.active ? 0px : Theme.border-w;
-    border-color: root.active
-        ? Theme.accent-border
-        : (!root.enabled ? Theme.hairline : (touch.has-hover ? Theme.border : Theme.hairline));
+    border-width: 0px;
+    drop-shadow-blur: 0px;
     background: !root.enabled
-        ? Theme.glass-bar
+        ? Theme.ctrl-fill
         : root.active
             ? Theme.accent-soft
-        : (touch.pressed ? Theme.glass-bar : (touch.has-hover ? Theme.row-hover : (root.subtle ? transparent : Theme.surface-card)));
+        : (touch.pressed ? Theme.ctrl-fill-pressed : (touch.has-hover ? (root.subtle ? Theme.ctrl-fill : Theme.ctrl-fill-hover) : (root.subtle ? transparent : Theme.ctrl-fill)));
 
-    animate background, border-color { duration: 100ms; easing: ease-out; }
+    animate background { duration: 100ms; easing: ease-out; }
 
     accessible-role: button;
     accessible-label: root.accessible-text;
@@ -198,20 +192,19 @@ export component AppIconButton inherits Rectangle {
 export component AppSegmentTab inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
-    in property <color> active-color: Theme.text-strong;
+    in property <color> active-color: Theme.modal-text;
     callback clicked();
 
     horizontal-stretch: 1;
     height: Theme.seg-item-h;
-    border-radius: Theme.radius-seg;
+    border-radius: Theme.radius-seg + 1px;
+    border-width: 0px;
+    drop-shadow-blur: 0px;
     background: root.active
         ? Theme.segment-active
-        : (touch.has-hover ? Theme.row-hover : transparent);
-    drop-shadow-blur: root.active ? 4px : 0px;
-    drop-shadow-offset-y: root.active ? 1px : 0px;
-    drop-shadow-color: root.active ? Theme.shadow-bar : transparent;
+        : (touch.has-hover ? Theme.ctrl-fill-hover : transparent);
 
-    animate background { duration: 90ms; easing: ease-out; }
+    animate background { duration: 100ms; easing: ease-out; }
 
     Text {
         text: root.label;
@@ -239,10 +232,11 @@ export component AppMenuRow inherits Rectangle {
     callback clicked();
 
     height: Theme.menu-row-h;
-    border-radius: Theme.radius-xs;
-    background: root.active
-        ? Theme.row-selected
-        : (touch.has-hover ? Theme.row-hover : transparent);
+    border-radius: Theme.radius-xs + 1px;
+    border-width: 0px;
+    background: touch.has-hover
+        ? (root.danger ? Theme.danger : Theme.accent)
+        : (root.active ? Theme.modal-ctrl-hover : transparent);
 
     Text {
         x: Theme.pad-sm + 2px;
@@ -251,9 +245,9 @@ export component AppMenuRow inherits Rectangle {
         font-family: Theme.font-ui;
         font-size: Theme.fs-small;
         font-weight: root.active ? 600 : 500;
-        color: root.danger
-            ? Theme.danger
-            : (root.active ? Theme.accent : Theme.text);
+        color: touch.has-hover
+            ? Theme.on-accent
+            : (root.danger ? Theme.danger : Theme.modal-text);
         vertical-alignment: center;
         overflow: elide;
     }

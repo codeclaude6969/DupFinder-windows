@@ -1,10 +1,10 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { BatchDeleteStrip } from "./batch_strip.slint";
-import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppCard, EmptyStateBox, HairlineDivider } from "./common.slint";
+import { AppButton, AppIconButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppCard, AppPopoverSurface, EmptyStateBox, HairlineDivider } from "./common.slint";
 import { BatchSectionSummary, ComparisonMetadata, GroupMemberItem, GroupSummaryItem } from "./group_row.slint";
-import { CloseIcon, CompareEyeIcon, GridViewIcon, ListViewIcon, SearchIcon } from "./icons.slint";
+import { CloseIcon, CompareEyeIcon, GridViewIcon, ListViewIcon, MoreDotsIcon, SearchIcon } from "./icons.slint";
 import { RemoveScopePopover, ResultsFooterBar } from "./results_footer.slint";
 import { ResultsSidebar } from "./results_sidebar.slint";
 import { ResultsDetailRow, ResultsGridCard } from "./results_views.slint";
@@ -39,6 +39,7 @@ export component ResultsStage inherits Rectangle {
     in-out property <int> results-view-mode: 0; // 0: Grid, 1: Details, 2: Split/Overlay Compare
     in-out property <int> remove-scope-code: 0; // 0: All selected, 1: Exact, 2: Similar, 3: Checked, 4: Current Group
     property <bool> scope-menu-open: false;
+    property <bool> group-menu-open: false;
 
     callback filter-changed(int);
     callback sort-changed(int);
@@ -74,7 +75,7 @@ export component ResultsStage inherits Rectangle {
         padding-bottom: Theme.pad-main-bottom;
         spacing: Theme.gap;
 
-        // Always-Visible Batch Delete Section Bar (All / Duplicates / Similar / Selected)
+        // Clean macOS Filter Tabs (no redundant 4 red Delete buttons)
         BatchDeleteStrip {
             summary: root.batch-summary;
             active-filter-tab: root.active-filter-tab;
@@ -83,7 +84,7 @@ export component ResultsStage inherits Rectangle {
             request-batch-recycle(sc) => { root.request-batch-recycle(sc); }
         }
 
-        // Main Split: Left Group Sidebar + Right Results Card & Bottom Remove Footer
+        // Main Split: Left Group Sidebar + Right Results Card & Single Unified Remove Footer
         HorizontalLayout {
             vertical-stretch: 1;
             spacing: Theme.gap;
@@ -108,12 +109,11 @@ export component ResultsStage inherits Rectangle {
                 min-width: 0px;
                 spacing: Theme.gap;
 
-                // White Stage Card
                 stage-card := AppCard {
                     vertical-stretch: 1;
 
                     VerticalLayout {
-                        // Compact Card Header Bar: Search + Warnings + View Switcher
+                        // Clean Card Header Bar: Search + Warnings | Actions dropdown + View Switcher
                         Rectangle {
                             height: Theme.toolbar-h;
                             vertical-stretch: 0;
@@ -124,18 +124,17 @@ export component ResultsStage inherits Rectangle {
                                 padding-right: Theme.pad-md;
                                 spacing: Theme.gap-sm;
 
-                                // Search Input
+                                // Flat macOS search well
                                 VerticalLayout {
                                     horizontal-stretch: 0;
                                     alignment: center;
 
                                     Rectangle {
-                                        width: 216px;
+                                        width: 210px;
                                         height: Theme.input-h;
                                         border-radius: Theme.radius-btn;
-                                        border-width: Theme.border-w;
-                                        border-color: Theme.hairline;
-                                        background: Theme.glass-sidebar;
+                                        border-width: 0px;
+                                        background: Theme.ctrl-fill;
 
                                         HorizontalLayout {
                                             padding-left: Theme.pad-sm;
@@ -206,15 +205,36 @@ export component ResultsStage inherits Rectangle {
 
                                 Rectangle { horizontal-stretch: 1; }
 
-                                // Right View Mode Icons: Compare | Grid | Details
+                                // Optional Group Actions dropdown trigger
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    AppIconButton {
+                                        size: ButtonSize.Sm;
+                                        subtle: true;
+                                        active: root.group-menu-open;
+                                        enabled: root.active-group-id >= 0;
+                                        accessible-text: "Group options";
+                                        clicked => {
+                                            root.scope-menu-open = false;
+                                            root.group-menu-open = !root.group-menu-open;
+                                        }
+                                        MoreDotsIcon {
+                                            icon-color: root.group-menu-open ? Theme.accent : Theme.text-muted;
+                                        }
+                                    }
+                                }
+
+                                // Right View Mode Icons: Compare | Grid | List
                                 HorizontalLayout {
-                                    spacing: Theme.gap-xs;
+                                    spacing: 2px;
                                     VerticalLayout {
                                         alignment: center;
                                         AppIconButton {
                                             size: ButtonSize.Sm;
                                             subtle: true;
-                                            accessible-text: "Side-by-side Split & Overlay compare view";
+                                            accessible-text: "Side-by-side compare view";
                                             active: root.results-view-mode == 2;
                                             clicked => { root.results-view-mode = 2; }
                                             CompareEyeIcon {
@@ -240,7 +260,7 @@ export component ResultsStage inherits Rectangle {
                                         AppIconButton {
                                             size: ButtonSize.Sm;
                                             subtle: true;
-                                            accessible-text: "Details metadata list view";
+                                            accessible-text: "List view";
                                             active: root.results-view-mode == 1;
                                             clicked => { root.results-view-mode = 1; }
                                             ListViewIcon {
@@ -294,7 +314,7 @@ export component ResultsStage inherits Rectangle {
                             grid-box := Rectangle {
                                 property <int> cols: stage-card.width >= 820px ? 4 : 3;
                                 property <length> card-w: (Math.max(420px, stage-card.width - 44px) - (cols - 1) * 14px) / cols;
-                                property <length> card-h: 142px;
+                                property <length> card-h: 148px;
 
                                 width: Math.max(420px, stage-card.width - 20px);
                                 height: Math.ceil(root.active-group-members.length / cols) * (card-h + 14px) + 28px;
@@ -329,6 +349,7 @@ export component ResultsStage inherits Rectangle {
                                     }
                                     reveal-folder => { root.reveal-in-explorer(member.group_id, member.entry_id); }
                                     keep-only => { root.keep-only-member(member.group_id, member.entry_id); }
+                                    delete-single => { root.delete-single-member(member.group_id, member.entry_id, member.file_name); }
                                 }
                             }
                         }
@@ -371,6 +392,7 @@ export component ResultsStage inherits Rectangle {
                     }
                 }
 
+                // Single Unified Bottom Action Footer
                 ResultsFooterBar {
                     selected-file-count: root.selected-file-count;
                     reclaimable-label: root.reclaimable-label;
@@ -378,6 +400,57 @@ export component ResultsStage inherits Rectangle {
                     remove-scope-code <=> root.remove-scope-code;
                     scope-menu-open <=> root.scope-menu-open;
                     request-batch-recycle(sc) => { root.request-batch-recycle(sc); }
+                }
+            }
+        }
+    }
+
+    // Unified Optional Group Actions Dropdown Popover
+    if root.group-menu-open : AppPopoverSurface {
+        x: parent.width - 280px;
+        y: 86px;
+        width: 184px;
+        height: Theme.menu-row-h * 5 + 22px;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            AppMenuRow {
+                label: "Compare large";
+                clicked => {
+                    root.group-menu-open = false;
+                    root.open-large-view(true);
+                }
+            }
+            AppMenuRow {
+                label: "Deselect group";
+                clicked => {
+                    root.group-menu-open = false;
+                    root.group-deselect(root.active-group-id);
+                }
+            }
+            AppMenuRow {
+                label: "Ignore group";
+                clicked => {
+                    root.group-menu-open = false;
+                    root.dismiss-group(root.active-group-id);
+                }
+            }
+            HairlineDivider {}
+            AppMenuRow {
+                label: "Settings";
+                clicked => {
+                    root.group-menu-open = false;
+                    root.open-settings();
+                }
+            }
+            AppMenuRow {
+                label: "Delete current group";
+                danger: true;
+                clicked => {
+                    root.group-menu-open = false;
+                    root.request-batch-recycle(4);
                 }
             }
         }

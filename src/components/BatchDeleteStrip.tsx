@@ -1,8 +1,5 @@
-import { Trash2 } from 'lucide-react';
-import { SURFACE_CARD } from '../theme/tokens';
 import { GroupFilterTab } from '../types/simulator';
 import { formatBytes } from '../utils/format';
-import { Button } from './common';
 
 export type BatchRecycleScope = 'all' | 'exact' | 'similar' | 'checked';
 
@@ -22,12 +19,12 @@ interface BatchDeleteStripProps {
   onRequestBatchDelete: (scope: BatchRecycleScope) => void;
 }
 
-interface BatchCardSpec {
-  scope: BatchRecycleScope;
+interface FilterTabSpec {
+  id: string;
   title: string;
-  stat: SectionBatchStat;
+  count: number;
   filterTab?: GroupFilterTab;
-  isCheckedCard?: boolean;
+  dangerTint?: boolean;
 }
 
 export function BatchDeleteStrip({
@@ -37,76 +34,57 @@ export function BatchDeleteStrip({
   checkedStat,
   activeFilter,
   onSelectFilter,
-  onRequestBatchDelete,
 }: BatchDeleteStripProps) {
-  const cards: BatchCardSpec[] = [
-    { scope: 'all', title: 'All', stat: allStat, filterTab: 'all' },
-    { scope: 'exact', title: 'Duplicates', stat: exactStat, filterTab: 'exact' },
-    { scope: 'similar', title: 'Similar', stat: similarStat, filterTab: 'similar' },
-    { scope: 'checked', title: 'Selected', stat: checkedStat, isCheckedCard: true },
+  const tabs: FilterTabSpec[] = [
+    { id: 'all', title: 'All', count: allStat.groups, filterTab: 'all' },
+    { id: 'exact', title: 'Duplicates', count: exactStat.groups, filterTab: 'exact' },
+    { id: 'similar', title: 'Similar', count: similarStat.groups, filterTab: 'similar' },
+    { id: 'checked', title: 'Selected', count: checkedStat.groups, dangerTint: true },
   ];
 
   return (
-    <div className="px-4 pt-3 shrink-0">
-      <div
-        className={`${SURFACE_CARD} grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--cf-hairline)] overflow-hidden`}
-      >
-        {cards.map((card) => {
-          const isActive = card.filterTab !== undefined && activeFilter === card.filterTab;
-          const canDelete = card.stat.selectedFiles > 0;
-          const highlightChecked = Boolean(card.isCheckedCard && card.stat.groups > 0);
-
+    <div className="px-4 pt-2.5 shrink-0 flex items-center justify-between gap-4">
+      <div className="h-[var(--cf-seg-bar-h)] p-[3px] rounded-[var(--cf-radius-btn)] bg-[var(--cf-ctrl-fill)] border-0 shadow-none inline-flex items-center gap-[2px]">
+        {tabs.map((tab) => {
+          const isActive = tab.filterTab !== undefined && activeFilter === tab.filterTab;
           return (
-            <div
-              key={card.scope}
-              className={`relative h-[48px] px-3 flex items-center justify-between gap-2 transition-colors ${
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onSelectFilter(tab.filterTab ?? 'all')}
+              className={`h-[var(--cf-seg-item-h)] px-2.5 rounded-[5px] border-0 shadow-none text-[12px] inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-100 ${
                 isActive
-                  ? 'bg-[var(--cf-rail)]'
-                  : 'bg-[var(--cf-surface)] hover:bg-[var(--cf-hover)]'
+                  ? 'bg-[var(--cf-surface)] text-[var(--cf-text-strong)] font-semibold'
+                  : 'bg-transparent text-[var(--cf-text-muted)] font-medium hover:bg-[var(--cf-ctrl-fill-hover)]'
               }`}
             >
-              {isActive && (
-                <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-[var(--cf-accent)]" />
-              )}
-
-              <button
-                type="button"
-                onClick={() => onSelectFilter(card.filterTab ?? 'all')}
-                className="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--cf-accent)] rounded"
+              <span>{tab.title}</span>
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  tab.dangerTint && tab.count > 0
+                    ? 'text-[var(--cf-danger)]'
+                    : isActive
+                      ? 'text-[var(--cf-accent)]'
+                      : 'text-[var(--cf-text-muted)]'
+                }`}
               >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className={`text-[12px] font-semibold truncate ${
-                      isActive
-                        ? 'text-[var(--cf-accent)]'
-                        : highlightChecked
-                          ? 'text-[var(--cf-danger)]'
-                          : 'text-[var(--cf-text-strong)]'
-                    }`}
-                  >
-                    {card.title}
-                  </span>
-                  <span className="text-[11px] text-[var(--cf-text-muted)] tabular-nums shrink-0">
-                    · {card.stat.groups} grp
-                  </span>
-                </div>
-                <div className="text-[11px] text-[var(--cf-text-muted)] truncate tabular-nums">
-                  {card.stat.selectedFiles} files · {formatBytes(card.stat.reclaimableBytes)}
-                </div>
-              </button>
-
-              <Button
-                variant="soft-danger"
-                size="xs"
-                disabled={!canDelete}
-                onClick={() => onRequestBatchDelete(card.scope)}
-                icon={<Trash2 className="w-3 h-3" aria-hidden="true" />}
-              >
-                Delete
-              </Button>
-            </div>
+                {tab.count}
+              </span>
+            </button>
           );
         })}
+      </div>
+
+      <div className="text-[12px] text-[var(--cf-text-muted)] tabular-nums whitespace-nowrap">
+        <span
+          className={`font-semibold ${
+            allStat.selectedFiles > 0 ? 'text-[var(--cf-text-strong)]' : 'text-[var(--cf-text-muted)]'
+          }`}
+        >
+          {allStat.selectedFiles} marked
+        </span>
+        <span className="mx-1.5">·</span>
+        <span>{formatBytes(allStat.reclaimableBytes)} reclaimable</span>
       </div>
     </div>
   );

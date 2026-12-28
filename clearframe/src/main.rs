@@ -78,23 +78,16 @@ fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                 if let Some(win) = weak.upgrade() {
                     win.set_is_drag_over(false);
                 }
-                let target_dir = if path.is_dir() {
-                    Some(path.clone())
-                } else if path.is_file() {
-                    path.parent().map(|p| p.to_path_buf())
-                } else {
-                    None
-                };
-                if let Some(dir) = target_dir {
+                if path.is_dir() || (path.is_file() && fs_walker::is_supported_image_path(path)) {
                     with_state_and_sync(&weak, &state_ref, |guard| {
-                        guard.add_folder(dir.clone());
-                        if guard.screen_stage == 0 {
-                            guard.screen_stage = 1;
+                        guard.add_folder(path.clone());
+                        if guard.screen_stage == 1 {
+                            guard.screen_stage = 0;
                         }
-                        let name = dir
+                        let name = path
                             .file_name()
                             .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| dir.display().to_string());
+                            .unwrap_or_else(|| path.display().to_string());
                         guard.progress.stage_label = format!("Added {name}");
                         true
                     });
@@ -191,6 +184,26 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
                     guard.add_folder(path);
                     true
                 });
+            }
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_import_images(move || {
+            let exts = &["png", "jpg", "jpeg", "jpe", "jfif", "webp", "bmp", "tif", "tiff", "gif"];
+            if let Some(files) = rfd::FileDialog::new().add_filter("Images", exts).pick_files() {
+                if !files.is_empty() {
+                    with_state_and_sync(&weak, &state_ref, |guard| {
+                        for path in files {
+                            guard.add_folder(path);
+                        }
+                        if guard.screen_stage == 1 {
+                            guard.screen_stage = 0;
+                        }
+                        true
+                    });
+                }
             }
         });
     }

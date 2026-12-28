@@ -125,14 +125,13 @@ export component GroupSummaryCard inherits Rectangle {
                 Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
-                    width: 16px;
-                    height: 16px;
-                    border-radius: 5px;
-                    border-width: root.item.batch_selected ? 0px : 1.5px;
-                    border-color: check-touch.has-hover ? Theme.danger : Theme.border;
+                    width: Theme.checkbox-size;
+                    height: Theme.checkbox-size;
+                    border-radius: Theme.checkbox-radius;
+                    border-width: 0px;
                     background: root.item.batch_selected
                         ? Theme.danger
-                        : (check-touch.has-hover ? Theme.row-selected : Theme.glass-input);
+                        : (check-touch.has-hover ? Theme.ctrl-fill-hover : Theme.ctrl-fill);
 
                     if root.item.batch_selected : CheckIcon {
                         x: (parent.width - self.width) / 2;

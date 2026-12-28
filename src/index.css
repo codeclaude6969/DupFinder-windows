@@ -19,16 +19,31 @@
   --cf-text-strong: #0b0f19;
   --cf-text: #1f2937;
   --cf-text-muted: #6b7280;
-  --cf-accent: #2563eb;
-  --cf-accent-hover: #1d4ed8;
-  --cf-accent-soft: #eff4ff;
-  --cf-accent-border: #dce7fb;
-  --cf-danger: #dc2626;
-  --cf-danger-hover: #b91c1c;
-  --cf-danger-soft: #fef2f2;
-  --cf-danger-border: #fecaca;
+  /* macOS minimal accents (synced with clearframe/ui/theme.slint) */
+  --cf-accent: #007aff;
+  --cf-accent-hover: #0066d6;
+  --cf-accent-pressed: #0055b3;
+  --cf-accent-soft: #ebf4ff;
+  --cf-accent-border: #c7e0ff;
+  --cf-danger: #ff3b30;
+  --cf-danger-hover: #e03127;
+  --cf-danger-pressed: #c4271e;
+  --cf-danger-soft: #fff1f0;
+  --cf-danger-border: #ffd1ce;
+  --cf-emerald: #34c759;
   --cf-preview-bg: #111317;
   --cf-preview-frame: #262a33;
+
+  /* Centralized macOS control, checkbox & switch tokens */
+  --cf-ctrl-fill: #e9e9eb;
+  --cf-ctrl-fill-hover: #dfdfe2;
+  --cf-ctrl-fill-pressed: #d4d4d8;
+  --cf-ctrl-border: #c7c7cc;
+  --cf-checkbox-size: 16px;
+  --cf-checkbox-radius: 4.5px;
+  --cf-switch-w: 38px;
+  --cf-switch-h: 22px;
+  --cf-switch-knob: 18px;
 
   /* Compact desktop sizing & radius tokens */
   --cf-btn-h-xs: 24px;
@@ -36,9 +51,36 @@
   --cf-btn-h-md: 32px;
   --cf-seg-bar-h: 30px;
   --cf-seg-item-h: 24px;
-  --cf-radius-xs: 5px;
+  --cf-radius-xs: 6px;
   --cf-radius-btn: 7px;
   --cf-radius-card: 10px;
+
+  /* Flat borderless & shadowless modal / popup tokens (synced with theme.slint) */
+  --cf-modal-bg: #ffffff;
+  --cf-modal-scrim: rgba(0, 0, 0, 0.42);
+  --cf-modal-ctrl: #e9e9e7;
+  --cf-modal-ctrl-hover: #dfdfdc;
+  --cf-modal-ctrl-pressed: #d3d3cf;
+  --cf-modal-divider: #e5e5e2;
+  --cf-modal-switch-off: #8e8e93;
+  --cf-modal-text: #111111;
+  --cf-modal-text-muted: #767676;
+  --cf-modal-pad: 28px;
+  --cf-modal-btn-h: 38px;
+  --cf-modal-ctrl-h: 44px;
+  --cf-radius-modal: 24px;
+  --cf-radius-modal-ctrl: 12px;
+  --cf-radius-modal-media: 16px;
+
+  /* Modern flat HUD toast tokens (0 border, 0 shadow) */
+  --cf-toast-bg: #1c1c1e;
+  --cf-toast-text: #ffffff;
+  --cf-toast-muted: #aeaeb2;
+  --cf-toast-btn: rgba(255, 255, 255, 0.14);
+  --cf-toast-btn-hover: rgba(255, 255, 255, 0.22);
+  --cf-toast-success: #34c759;
+  --cf-toast-danger: #ff453a;
+  --cf-radius-toast: 14px;
 }
 
 @layer base {
@@ -61,13 +103,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom sleek range slider matching Slint LabeledRangeSlider */
+/* Custom minimal macOS-style range slider matching Slint LabeledRangeSlider */
 input[type='range'].cf-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 5px;
+  height: 4px;
   border-radius: 9999px;
-  background: var(--cf-hairline);
+  background: var(--cf-ctrl-fill-pressed);
   outline: none;
   cursor: pointer;
 }
@@ -75,27 +117,27 @@ input[type='range'].cf-slider {
 input[type='range'].cf-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
-  background: var(--cf-surface);
-  border: 2px solid var(--cf-accent);
-  box-shadow: 0 1px 3px rgba(11, 15, 25, 0.14);
+  background: #ffffff;
+  border: 1px solid var(--cf-ctrl-border);
+  box-shadow: none;
   transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 120ms ease-out;
 }
 
 input[type='range'].cf-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.08);
-  border-color: var(--cf-accent-hover);
+  transform: scale(1.06);
+  border-color: var(--cf-accent);
 }
 
 input[type='range'].cf-slider::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
-  background: var(--cf-surface);
-  border: 2px solid var(--cf-accent);
-  box-shadow: 0 1px 3px rgba(11, 15, 25, 0.14);
+  background: #ffffff;
+  border: 1px solid var(--cf-ctrl-border);
+  box-shadow: none;
 }
 
 /* Subtle Studio Minimal scrollbars */

@@ -21,7 +21,7 @@ export function SegmentedTabs<T extends string>({
 }: SegmentedTabsProps<T>) {
   return (
     <div
-      className={`inline-flex items-center gap-0.5 p-[2px] h-[var(--cf-seg-bar-h)] bg-[var(--cf-tile)] border border-[var(--cf-hairline)] rounded-[var(--cf-radius-btn)] shrink-0 ${
+      className={`inline-flex items-center gap-0.5 p-[3px] h-[var(--cf-seg-bar-h)] bg-[var(--cf-ctrl-fill)] border-0 shadow-none rounded-[8px] shrink-0 ${
         fullWidth ? 'w-full' : ''
       }`}
     >
@@ -32,12 +32,12 @@ export function SegmentedTabs<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onChange(item.id)}
-            className={`inline-flex items-center justify-center gap-1.5 h-[var(--cf-seg-item-h)] px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] transition-colors duration-100 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${
+            className={`inline-flex items-center justify-center gap-1.5 h-[var(--cf-seg-item-h)] px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] border-0 shadow-none transition-colors duration-100 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${
               fullWidth ? 'flex-1' : 'shrink-0'
             } ${
               active
-                ? 'bg-[var(--cf-surface)] text-[var(--cf-text-strong)] font-semibold shadow-[0_1px_2px_rgba(11,15,25,0.06)]'
-                : 'text-[var(--cf-text-muted)] font-medium hover:text-[var(--cf-text-strong)]'
+                ? 'bg-[var(--cf-surface)] text-[var(--cf-modal-text)] font-semibold'
+                : 'text-[var(--cf-text-muted)] font-medium hover:text-[var(--cf-modal-text)]'
             }`}
           >
             {item.icon && (

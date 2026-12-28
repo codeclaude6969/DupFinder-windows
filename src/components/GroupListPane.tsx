@@ -16,7 +16,7 @@ import {
   hasAllMembersSelected,
 } from '../utils/format';
 import { SURFACE_CARD } from '../theme/tokens';
-import { SafeImage, SegmentedTabs } from './common';
+import { Checkbox, SafeImage, SegmentedTabs } from './common';
 
 interface GroupListPaneProps {
   groups: DuplicateGroup[];
@@ -133,17 +133,20 @@ export function GroupListPane({
                 : 'bg-[#F8F9FB] border-[#E6E8EE]'
             }`}
           >
-            <label className="flex items-center gap-2 min-w-0 cursor-pointer text-[11px] font-semibold">
-              <input
-                type="checkbox"
+            <div
+              onClick={() => onToggleAllVisibleBatch(!allVisibleChecked)}
+              className="flex items-center gap-2 min-w-0 cursor-pointer text-[11px] font-semibold"
+            >
+              <Checkbox
                 checked={allVisibleChecked}
-                onChange={(e) => onToggleAllVisibleBatch(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#DC2626] rounded cursor-pointer"
+                danger
+                onChange={(checked) => onToggleAllVisibleBatch(checked)}
+                ariaLabel="Select all visible groups"
               />
               <span className={checkedCount > 0 ? 'text-[#DC2626]' : 'text-[#475467]'}>
                 {checkedCount > 0 ? `${checkedCount} selected` : `Select all (${groups.length})`}
               </span>
-            </label>
+            </div>
 
             {checkedCount > 0 && (
               <div className="flex items-center gap-1.5 shrink-0">
@@ -209,12 +212,11 @@ export function GroupListPane({
                   />
                 )}
 
-                <input
-                  type="checkbox"
-                  aria-label={`Batch select group ${group.title}`}
+                <Checkbox
                   checked={isBatchChecked}
+                  danger
                   onChange={() => onToggleBatchGroup(group.id)}
-                  className="h-4 w-4 accent-[#DC2626] rounded cursor-pointer shrink-0"
+                  ariaLabel={`Batch select group ${group.title}`}
                 />
 
                 <button

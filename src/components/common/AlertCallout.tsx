@@ -11,15 +11,15 @@ interface AlertCalloutProps {
 }
 
 const TONE_STYLES: Record<AlertTone, string> = {
-  warning: 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]',
-  danger: 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]',
-  safe: 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534]',
+  warning: 'bg-[#FFFBEB] text-[#92400E]',
+  danger: 'bg-[var(--cf-danger-soft)] text-[#991B1B]',
+  safe: 'bg-[#F0FDF4] text-[#166534]',
 };
 
 const ICON_COLORS: Record<AlertTone, string> = {
   warning: 'text-[#B45309]',
-  danger: 'text-[#DC2626]',
-  safe: 'text-[#15803D]',
+  danger: 'text-[var(--cf-danger)]',
+  safe: 'text-[var(--cf-emerald)]',
 };
 
 export function AlertCallout({
@@ -32,7 +32,7 @@ export function AlertCallout({
 
   return (
     <div
-      className={`border rounded-[10px] p-3 flex flex-col gap-2 text-xs ${TONE_STYLES[tone]}`}
+      className={`border-0 shadow-none rounded-[var(--cf-radius-modal-ctrl)] p-3.5 flex flex-col gap-2 text-[12.5px] ${TONE_STYLES[tone]}`}
     >
       <div className="flex items-start gap-2">
         <Icon
@@ -41,7 +41,7 @@ export function AlertCallout({
         />
         <div className="leading-snug">
           <div className="font-semibold">{title}</div>
-          {description && <div className="mt-0.5 opacity-90">{description}</div>}
+          {description && <div className="mt-0.5 opacity-85">{description}</div>}
         </div>
       </div>
       {children}

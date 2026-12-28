@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
+import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
 import { AppCheckBox } from "./checkbox.slint";
 import { EmptyStateBox, SectionHeading } from "./common.slint";
 import { CloseIcon } from "./icons.slint";
@@ -29,26 +29,28 @@ export component FolderPanel inherits VerticalLayout {
 
         AppButton {
             label: "+ Add Folder";
-            titlebar: true;
+            size: ButtonSize.Sm;
             variant: ButtonVariant.Secondary;
             clicked => { root.add-folder(); }
         }
     }
 
     if root.folders.length == 0 : EmptyStateBox {
-        height: 68px;
+        height: 76px;
         message: "Drop folders anywhere or click + Add Folder";
     }
 
     for folder in root.folders : Rectangle {
         height: 54px;
-        border-radius: Theme.radius-btn;
-        border-width: 1px;
-        border-color: folder.enabled ? Theme.accent : Theme.border-soft;
-        background: folder.enabled ? Theme.row-selected : Theme.glass-bar;
+        border-radius: Theme.radius-modal-ctrl;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
+        background: folder.enabled ? Theme.accent-soft : Theme.modal-ctrl-bg;
+
+        animate background { duration: 110ms; easing: ease-out; }
 
         HorizontalLayout {
-            padding-left: Theme.gap;
+            padding-left: Theme.gap + 2px;
             padding-right: Theme.gap-sm;
             spacing: Theme.gap-sm;
 
@@ -64,6 +66,7 @@ export component FolderPanel inherits VerticalLayout {
 
             VerticalLayout {
                 horizontal-stretch: 1;
+                min-width: 0px;
                 alignment: center;
                 spacing: 2px;
 
@@ -72,7 +75,7 @@ export component FolderPanel inherits VerticalLayout {
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-ui;
                     font-weight: 600;
-                    color: Theme.text;
+                    color: Theme.modal-text;
                     overflow: elide;
                 }
 
@@ -80,7 +83,7 @@ export component FolderPanel inherits VerticalLayout {
                     text: folder.path;
                     font-family: Theme.font-ui;
                     font-size: Theme.fs-small;
-                    color: Theme.text-muted;
+                    color: Theme.modal-text-muted;
                     overflow: elide;
                 }
             }
@@ -96,7 +99,7 @@ export component FolderPanel inherits VerticalLayout {
                     CloseIcon {
                         width: 12px;
                         height: 12px;
-                        icon-color: rm-btn.hovered ? Theme.danger : Theme.text-muted;
+                        icon-color: rm-btn.hovered ? Theme.danger : Theme.modal-text-muted;
                     }
                 }
             }

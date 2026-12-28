@@ -1,9 +1,10 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonVariant } from "./button.slint";
-import { GlassModalSurface, HairlineDivider, SectionHeading } from "./common.slint";
-import { FolderItem, FolderPanel } from "./folder_panel.slint";
-import { CloseIcon } from "./icons.slint";
+import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppCheckBox } from "./checkbox.slint";
+import { FolderItem } from "./folder_panel.slint";
+import { CloseIcon, FolderIcon, PlusCircleIcon } from "./icons.slint";
+import { ModalHeader } from "./modal_settings_ui.slint";
+import { FlatModalSurface, ModalActionButton, ModalBtnTone } from "./modal_ui.slint";
 
 export component FolderModal inherits Rectangle {
     in property <bool> visible-dialog: false;
@@ -25,107 +26,177 @@ export component FolderModal inherits Rectangle {
             clicked => { root.close(); }
         }
 
-        GlassModalSurface {
-            width: 540px;
-            height: 500px;
+        FlatModalSurface {
+            width: Math.min(480px, parent.width - 32px);
+            height: Math.min(460px, parent.height - 32px);
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            clip: true;
-
-            TouchArea {}
 
             VerticalLayout {
-                HorizontalLayout {
-                    padding-left: Theme.pad-main-h;
-                    padding-right: Theme.pad-sidebar;
-                    padding-top: Theme.pad-sidebar;
-                    padding-bottom: Theme.gap;
-                    alignment: space-between;
+                padding: 24px;
+                spacing: 16px;
 
-                    SectionHeading {
-                        text: "Scan Folders";
-                        font-family: Theme.font-title;
-                        font-size: Theme.fs-title;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                    }
-
-                    close-btn := AppIconButton {
-                        accessible-text: "Close folders modal";
-                        subtle: true;
-                        clicked => { root.close(); }
-
-                        CloseIcon {
-                            icon-color: close-btn.hovered ? Theme.text : Theme.text-muted;
-                        }
-                    }
+                ModalHeader {
+                    title: "Scan Folders";
+                    close-clicked => { root.close(); }
                 }
 
-                HairlineDivider {}
-
-                ScrollView {
-                    vertical-stretch: 1;
-
-                    VerticalLayout {
-                        padding: Theme.pad-main-h;
-
-                        FolderPanel {
-                            folders: root.folders;
-                            add-folder => { root.add-folder(); }
-                            toggle-folder(fid) => { root.toggle-folder(fid); }
-                            remove-folder(fid) => { root.remove-folder(fid); }
-                        }
-                    }
-                }
-
-                HairlineDivider {}
-
+                // Clean grouped borderless list
                 Rectangle {
-                    height: Theme.modal-footer-h;
-                    vertical-stretch: 0;
-                    background: Theme.glass-sidebar;
+                    vertical-stretch: 1;
+                    border-radius: 14px;
+                    border-width: 0px;
+                    background: Theme.sidebar-rail-bg;
+                    clip: true;
 
-                    HorizontalLayout {
-                        padding-left: Theme.pad-main-h;
-                        padding-right: Theme.pad-main-h;
-                        alignment: space-between;
+                    if root.folders.length == 0 : VerticalLayout {
+                        alignment: center;
+                        spacing: Theme.gap-sm;
+                        padding: 24px;
 
                         Text {
-                            text: root.folders.length + " folders · Drag & drop supported";
+                            text: "No folders added yet.";
                             font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            color: Theme.text-muted;
-                            horizontal-stretch: 0;
-                            vertical-alignment: center;
+                            font-size: Theme.fs-ui;
+                            font-weight: 500;
+                            color: Theme.modal-text;
+                            horizontal-alignment: center;
                         }
 
-                        HorizontalLayout {
-                            horizontal-stretch: 0;
-                            spacing: Theme.gap-sm;
+                        Text {
+                            text: "Drop folders anywhere or add one below.";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            color: Theme.modal-text-muted;
+                            horizontal-alignment: center;
+                        }
+                    }
 
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-                                AppButton {
-                                    label: "Done";
-                                    variant: ButtonVariant.Secondary;
-                                    clicked => { root.close(); }
+                    if root.folders.length > 0 : Flickable {
+                        width: 100%;
+                        height: 100%;
+                        viewport-width: self.width;
+                        viewport-height: rows-col.preferred-height;
+
+                        rows-col := VerticalLayout {
+                            width: parent.width;
+                            padding-left: 12px;
+                            padding-right: 10px;
+                            padding-top: 4px;
+                            padding-bottom: 4px;
+
+                            for folder[idx] in root.folders : Rectangle {
+                                height: 48px;
+                                background: row-touch.has-hover ? Theme.row-hover : transparent;
+
+                                row-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.toggle-folder(folder.id); }
                                 }
-                            }
 
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-                                AppButton {
-                                    label: "Scan";
-                                    variant: ButtonVariant.Primary;
-                                    enabled: !root.is-scanning && root.folders.length > 0;
-                                    clicked => {
-                                        root.close();
-                                        root.start-scan();
+                                HorizontalLayout {
+                                    spacing: Theme.gap-sm + 2px;
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+                                        AppCheckBox {
+                                            accessible-text: "Include " + folder.label;
+                                            checked: folder.enabled;
+                                            toggled => { root.toggle-folder(folder.id); }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+                                        FolderIcon {
+                                            width: 14px;
+                                            height: 14px;
+                                            icon-color: folder.enabled ? Theme.accent : Theme.modal-text-muted;
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        alignment: center;
+                                        spacing: 1px;
+
+                                        Text {
+                                            text: folder.is_cloud ? folder.label + " · Cloud" : folder.label;
+                                            font-family: Theme.font-ui;
+                                            font-size: 12.5px;
+                                            font-weight: 500;
+                                            color: Theme.modal-text;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            text: folder.path;
+                                            font-family: Theme.font-ui;
+                                            font-size: 11px;
+                                            color: Theme.modal-text-muted;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+                                        rm-btn := AppIconButton {
+                                            size: ButtonSize.Xs;
+                                            subtle: true;
+                                            accessible-text: "Remove " + folder.label;
+                                            clicked => { root.remove-folder(folder.id); }
+
+                                            CloseIcon {
+                                                width: 10px;
+                                                height: 10px;
+                                                icon-color: rm-btn.hovered ? Theme.danger : Theme.modal-text-muted;
+                                            }
+                                        }
                                     }
                                 }
+
+                                if idx < root.folders.length - 1 : Rectangle {
+                                    y: parent.height - 1px;
+                                    x: 26px;
+                                    width: parent.width - 26px;
+                                    height: 1px;
+                                    background: Theme.modal-divider;
+                                }
                             }
+                        }
+                    }
+                }
+
+                // Clean footer: Add Folder left, Scan right
+                HorizontalLayout {
+                    height: Theme.modal-btn-h;
+                    vertical-stretch: 0;
+                    alignment: space-between;
+
+                    AppButton {
+                        label: "Add Folder";
+                        variant: ButtonVariant.Secondary;
+                        size: ButtonSize.Md;
+                        has-icon: true;
+                        clicked => { root.add-folder(); }
+
+                        PlusCircleIcon {
+                            width: 14px;
+                            height: 14px;
+                        }
+                    }
+
+                    ModalActionButton {
+                        label: "Scan";
+                        tone: ModalBtnTone.Primary;
+                        enabled: !root.is-scanning && root.folders.length > 0;
+                        clicked => {
+                            root.close();
+                            root.start-scan();
                         }
                     }
                 }

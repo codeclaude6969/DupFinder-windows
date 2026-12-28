@@ -21,15 +21,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--cf-accent)] text-white font-semibold border border-transparent hover:bg-[var(--cf-accent-hover)] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF]',
+    'bg-[var(--cf-accent)] text-white font-semibold border-0 shadow-none hover:bg-[var(--cf-accent-hover)] active:bg-[var(--cf-accent-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[#9CA3AF]',
   secondary:
-    'bg-[var(--cf-surface)] text-[var(--cf-text)] font-medium border border-[var(--cf-hairline)] hover:bg-[var(--cf-hover)] hover:border-[var(--cf-border)] disabled:bg-[var(--cf-rail)] disabled:text-[#9CA3AF]',
+    'bg-[var(--cf-ctrl-fill)] text-[var(--cf-modal-text)] font-medium border-0 shadow-none hover:bg-[var(--cf-ctrl-fill-hover)] active:bg-[var(--cf-ctrl-fill-pressed)] disabled:opacity-45',
   subtle:
-    'bg-transparent text-[var(--cf-text-muted)] font-medium border border-transparent hover:text-[var(--cf-text-strong)] hover:bg-[var(--cf-hover)] disabled:text-[#9CA3AF]',
+    'bg-transparent text-[var(--cf-text-muted)] font-medium border-0 shadow-none hover:text-[var(--cf-modal-text)] hover:bg-[var(--cf-ctrl-fill)] active:bg-[var(--cf-ctrl-fill-pressed)] disabled:opacity-45',
   'soft-danger':
-    'bg-[var(--cf-danger-soft)] text-[var(--cf-danger)] font-semibold border border-[var(--cf-danger-border)] hover:bg-[var(--cf-danger)] hover:border-[var(--cf-danger)] hover:text-white disabled:bg-[var(--cf-rail)] disabled:text-[#9CA3AF] disabled:border-[var(--cf-hairline)]',
+    'bg-[var(--cf-danger-soft)] text-[var(--cf-danger)] font-semibold border-0 shadow-none hover:bg-[var(--cf-danger)] hover:text-white active:bg-[var(--cf-danger-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[#9CA3AF]',
   danger:
-    'bg-[var(--cf-danger)] text-white font-semibold border border-transparent hover:bg-[var(--cf-danger-hover)] disabled:bg-[#E5E7EB] disabled:text-[#9CA3AF]',
+    'bg-[var(--cf-danger)] text-white font-semibold border-0 shadow-none hover:bg-[var(--cf-danger-hover)] active:bg-[var(--cf-danger-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[#9CA3AF]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -50,13 +50,16 @@ export function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
-  const activeRing = active && variant === 'secondary' ? '!border-[var(--cf-accent)]' : '';
+  const activeCls =
+    active && variant === 'secondary'
+      ? '!bg-[var(--cf-accent-soft)] !text-[var(--cf-accent)] !font-semibold'
+      : '';
   const widthCls = fullWidth ? 'w-full justify-between' : 'justify-center';
 
   return (
     <button
       type={type}
-      className={`inline-flex items-center leading-none whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${widthCls} ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${activeRing} ${className}`}
+      className={`inline-flex items-center leading-none whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${widthCls} ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${activeCls} ${className}`}
       {...props}
     >
       <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -97,10 +100,10 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   const style = active
-    ? 'bg-[var(--cf-accent-soft)] text-[var(--cf-accent)] border border-[var(--cf-accent-border)]'
+    ? 'bg-[var(--cf-accent-soft)] text-[var(--cf-accent)] border-0 shadow-none'
     : variant === 'secondary'
-      ? 'bg-[var(--cf-surface)] text-[var(--cf-text-muted)] border border-[var(--cf-hairline)] hover:text-[var(--cf-text-strong)] hover:bg-[var(--cf-hover)] hover:border-[var(--cf-border)]'
-      : 'bg-transparent text-[var(--cf-text-muted)] border border-transparent hover:text-[var(--cf-text-strong)] hover:bg-[var(--cf-hover)]';
+      ? 'bg-[var(--cf-ctrl-fill)] text-[var(--cf-text-muted)] border-0 shadow-none hover:text-[var(--cf-modal-text)] hover:bg-[var(--cf-ctrl-fill-hover)] active:bg-[var(--cf-ctrl-fill-pressed)]'
+      : 'bg-transparent text-[var(--cf-text-muted)] border-0 shadow-none hover:text-[var(--cf-modal-text)] hover:bg-[var(--cf-ctrl-fill)] active:bg-[var(--cf-ctrl-fill-pressed)]';
 
   const radius = circular ? 'rounded-full' : 'rounded-[var(--cf-radius-btn)]';
 

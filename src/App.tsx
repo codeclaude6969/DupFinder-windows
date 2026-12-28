@@ -4,11 +4,9 @@ import { CodeInspectorView } from './components/CodeInspectorView';
 import { StudioModals } from './components/StudioModals';
 import { ToastBanner, ToastBannerState } from './components/ToastBanner';
 import { TopBar } from './components/TopBar';
-import { FolderSelectStage } from './components/wizard/FolderSelectStage';
 import { ResultsStage } from './components/wizard/ResultsStage';
 import { ScanningStage } from './components/wizard/ScanningStage';
 import { WelcomeStage } from './components/wizard/WelcomeStage';
-import { WizardSidebar } from './components/wizard/WizardSidebar';
 import {
   EXTRA_FOLDER_PRESETS,
   INITIAL_FOLDERS,
@@ -24,7 +22,6 @@ import {
   ResultsViewMode,
   ScanConfig,
   ScanFolder,
-  ScanMode,
   ScanProgressState,
   SortOption,
   WizardStage,
@@ -44,7 +41,6 @@ import { countWarningGroups, filterAndSortGroups } from './utils/groupFilter';
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('simulator');
   const [wizardStage, setWizardStage] = useState<WizardStage>('welcome');
-  const [scanMode, setScanMode] = useState<ScanMode>('duplicates');
   const [resultsViewMode, setResultsViewMode] = useState<ResultsViewMode>('grid');
   const [folders, setFolders] = useState<ScanFolder[]>(INITIAL_FOLDERS);
   const [extraIndex, setExtraIndex] = useState(0);
@@ -115,15 +111,6 @@ export default function App() {
     }, 4000);
   };
 
-  const handleSelectMode = (mode: ScanMode) => {
-    setScanMode(mode);
-    setConfig((prev) => ({
-      ...prev,
-      detectExact: true,
-      detectSimilar: mode === 'similar' ? true : prev.detectSimilar,
-    }));
-  };
-
   const handleStartScan = () => {
     clearScanTimers();
     setActiveView('simulator');
@@ -132,8 +119,8 @@ export default function App() {
     const totalEnabledFiles = enabledFolders.reduce((acc, f) => acc + f.estimatedImages, 0);
 
     if (totalEnabledFiles === 0) {
-      setWizardStage('folders');
-      showToast('Select at least one folder', 'Enable a folder or drive before starting a scan.');
+      setWizardStage('welcome');
+      showToast('Select photos or a folder', 'Add a folder or import images before scanning.');
       return;
     }
 
@@ -186,7 +173,7 @@ export default function App() {
 
     const t3 = window.setTimeout(() => {
       setHasCompletedScan(true);
-      setFilterTab(scanMode === 'similar' ? 'similar' : 'all');
+      setFilterTab('all');
       setScanState((prev) => ({
         ...prev,
         phase: 'complete',
@@ -215,10 +202,6 @@ export default function App() {
     setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, enabled: !f.enabled } : f)));
   };
 
-  const handleToggleAllFolders = (enabled: boolean) => {
-    setFolders((prev) => prev.map((f) => ({ ...f, enabled })));
-  };
-
   const handleRemoveFolder = (id: string) => {
     setFolders((prev) => prev.filter((f) => f.id !== id));
   };
@@ -229,25 +212,66 @@ export default function App() {
     setExtraIndex((i) => i + 1);
   };
 
+  const handleSelectFolderFiles = (fileList: FileList) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+    const rel = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath ?? '';
+    const folderName = rel ? rel.split('/')[0] : 'Selected Folder';
+    const imageCount = files.filter((f) => f.type.startsWith('image/')).length || files.length;
+    const newFolder: ScanFolder = {
+      id: `folder-${Date.now()}`,
+      label: folderName,
+      path: folderName,
+      enabled: true,
+      estimatedImages: imageCount,
+      isCloudSynced: false,
+    };
+    setFolders((prev) => (prev.some((f) => f.path === newFolder.path) ? prev : [...prev, newFolder]));
+    showToast('Folder added', `${folderName} · ${imageCount} files queued.`);
+  };
+
+  const handleImportImageFiles = (fileList: FileList) => {
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/') || !f.type);
+    if (files.length === 0) return;
+    const newItems: ScanFolder[] = files.map((file, idx) => ({
+      id: `img-${Date.now()}-${idx}`,
+      label: file.name,
+      path: file.name,
+      enabled: true,
+      estimatedImages: 1,
+      isCloudSynced: false,
+    }));
+    setFolders((prev) => {
+      const existing = new Set(prev.map((f) => f.path));
+      return [...prev, ...newItems.filter((item) => !existing.has(item.path))];
+    });
+    showToast(
+      files.length === 1 ? 'Image added' : `${files.length} images added`,
+      'Ready to scan for duplicates and similar photos.'
+    );
+  };
+
   const handleDropImport = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragOver(false);
     const items = Array.from(e.dataTransfer.files);
-    const droppedName = items[0]?.name;
-    const label = droppedName
-      ? droppedName.replace(/\.[^.]+$/, '') || 'Dropped Folder'
-      : `Imported Folder ${folders.length + 1}`;
-    const newFolder: ScanFolder = {
-      id: `dropped-${Date.now()}`,
-      label,
-      path: `C:\\Users\\Alex\\Pictures\\${label}`,
+    if (items.length === 0) return;
+    const newEntries: ScanFolder[] = items.map((file, idx) => ({
+      id: `dropped-${Date.now()}-${idx}`,
+      label: file.name || `Dropped Item ${folders.length + idx + 1}`,
+      path: file.name || `Dropped Item ${folders.length + idx + 1}`,
       enabled: true,
-      estimatedImages: Math.max(12, items.length * 25),
+      estimatedImages: file.type.startsWith('image/') ? 1 : 25,
       isCloudSynced: false,
-    };
-    setFolders((prev) => (prev.some((f) => f.label === newFolder.label) ? prev : [...prev, newFolder]));
-    if (wizardStage === 'welcome') setWizardStage('folders');
-    showToast('Folder added', `${newFolder.path} queued for scanning.`);
+    }));
+    setFolders((prev) => {
+      const existing = new Set(prev.map((f) => f.path));
+      return [...prev, ...newEntries.filter((item) => !existing.has(item.path))];
+    });
+    showToast(
+      newEntries.length === 1 ? 'Item added' : `${newEntries.length} items added`,
+      'Queued for scanning.'
+    );
   };
 
   const handleToggleMemberSelection = (groupId: string, memberId: string) => {
@@ -409,41 +433,22 @@ export default function App() {
       ) : (
         <main className="flex-1 min-h-0 flex overflow-hidden">
           {wizardStage === 'welcome' || wizardStage === 'folders' ? (
-            <div className="flex-1 min-h-0 flex">
-              <WizardSidebar
-                scanMode={scanMode}
-                hasResults={hasCompletedScan && groups.length > 0}
-                onSelectMode={handleSelectMode}
-                onOpenFoldersStage={() => setWizardStage('folders')}
-                onOpenSettings={() => setShowSettingsModal(true)}
-                onViewResults={() => setWizardStage('results')}
-              />
-              {wizardStage === 'welcome' ? (
-                <WelcomeStage
-                  scanMode={scanMode}
-                  onGetStarted={() => setWizardStage('folders')}
-                />
-              ) : (
-                <FolderSelectStage
-                  scanMode={scanMode}
-                  folders={folders}
-                  extraPresetsAvailable={extraIndex < EXTRA_FOLDER_PRESETS.length}
-                  onToggleFolder={handleToggleFolder}
-                  onToggleAll={handleToggleAllFolders}
-                  onRemoveFolder={handleRemoveFolder}
-                  onAddFolder={handleAddPresetFolder}
-                  onOpenSettings={() => setShowSettingsModal(true)}
-                  onBack={() => setWizardStage('welcome')}
-                  onStartScan={handleStartScan}
-                />
-              )}
-            </div>
+            <WelcomeStage
+              folders={folders}
+              isDragOver={isDragOver}
+              hasResults={hasCompletedScan && groups.length > 0}
+              onSelectFolderFiles={handleSelectFolderFiles}
+              onImportImageFiles={handleImportImageFiles}
+              onRemoveFolder={handleRemoveFolder}
+              onStartScan={handleStartScan}
+              onViewResults={() => setWizardStage('results')}
+            />
           ) : wizardStage === 'scanning' ? (
             <ScanningStage
               scanState={scanState}
               previewItems={scanPreviewItems}
               onCancelScan={handleCancelScan}
-              onBack={() => setWizardStage('folders')}
+              onBack={() => setWizardStage('welcome')}
             />
           ) : (
             <ResultsStage
@@ -486,7 +491,7 @@ export default function App() {
               onKeepOnlyMember={handleKeepOnlyMember}
               onRequestBatchDelete={openScopedRecycleModal}
               onOpenSettings={() => setShowSettingsModal(true)}
-              onBack={() => setWizardStage('folders')}
+              onBack={() => setWizardStage('welcome')}
             />
           )}
         </main>
@@ -517,6 +522,7 @@ export default function App() {
             detectExact: true,
             detectSimilar: true,
             similarityThreshold: 88,
+            useOfflineAi: true,
             skipCloudPlaceholders: true,
             skipReparsePoints: true,
             dedupeHardLinks: true,

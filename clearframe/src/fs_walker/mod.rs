@@ -111,6 +111,12 @@ pub fn collect_image_entries(
                     diagnostics.skipped_cloud_placeholders += 1;
                     continue;
                 }
+                if root_meta.is_file() {
+                    if is_supported_image_path(root) {
+                        candidate_paths.push(root.clone());
+                    }
+                    continue;
+                }
             }
             Err(err) => {
                 diagnostics
@@ -333,6 +339,10 @@ fn read_modified_epoch_secs(path: &Path) -> u64 {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0)
+}
+
+pub fn is_supported_image_path(path: &Path) -> bool {
+    path.file_name().is_some_and(is_supported_image_os)
 }
 
 fn is_supported_image_os(file_name: &OsStr) -> bool {

@@ -33,13 +33,10 @@ export component ZoomableWipeStage inherits Rectangle {
 
     vertical-stretch: 1;
     border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: #262A33;
+    border-width: 0px;
     background: Theme.preview-bg;
     clip: true;
-    drop-shadow-blur: 16px;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-color: Theme.shadow-card;
+    drop-shadow-blur: 0px;
 
     // Right side (full base): REMOVE candidate
     Image {
@@ -312,9 +309,9 @@ export component ZoomableWipeStage inherits Rectangle {
         width: Math.min(310px, root.width * 0.44);
         height: 28px;
         border-radius: Theme.radius-thumb;
-        background: Theme.glass-modal;
-        border-width: 1px;
-        border-color: Theme.hairline;
+        background: Theme.surface-card;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
 
         HorizontalLayout {
             padding-left: 10px;
@@ -353,9 +350,9 @@ export component ZoomableWipeStage inherits Rectangle {
         width: Math.min(310px, root.width * 0.44);
         height: 28px;
         border-radius: Theme.radius-thumb;
-        background: Theme.glass-modal;
-        border-width: 1px;
-        border-color: Theme.hairline;
+        background: Theme.surface-card;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
 
         HorizontalLayout {
             padding-left: 10px;
