@@ -191,8 +191,13 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_import_images(move || {
-            let exts = &["png", "jpg", "jpeg", "jpe", "jfif", "webp", "bmp", "tif", "tiff", "gif"];
-            if let Some(files) = rfd::FileDialog::new().add_filter("Images", exts).pick_files() {
+            let exts = &[
+                "png", "jpg", "jpeg", "jpe", "jfif", "webp", "bmp", "tif", "tiff", "gif",
+            ];
+            if let Some(files) = rfd::FileDialog::new()
+                .add_filter("Images", exts)
+                .pick_files()
+            {
                 if !files.is_empty() {
                     with_state_and_sync(&weak, &state_ref, |guard| {
                         for path in files {
