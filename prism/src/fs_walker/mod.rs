@@ -10,8 +10,8 @@ use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 pub const IMAGE_EXTENSIONS: &[&str] = &[
-    "jpg", "jpeg", "jpe", "jfif", "png", "webp", "avif", "bmp", "tif", "tiff", "gif", "ico",
-    "tga", "qoi", "pnm", "ppm", "pgm", "pbm", "pam", "hdr",
+    "jpg", "jpeg", "jpe", "jfif", "png", "webp", "avif", "bmp", "tif", "tiff", "gif", "ico", "tga",
+    "qoi", "pnm", "ppm", "pgm", "pbm", "pam", "hdr",
 ];
 
 const PROTECTED_SEGMENTS: &[&str] = &[

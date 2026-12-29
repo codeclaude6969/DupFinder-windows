@@ -1,6 +1,6 @@
+use super::controller::{AppState, FilterMode};
 use crate::domain::{DuplicateGroup, GroupMember, ImageEntry, MatchKind, RecycleSupport};
 use std::path::PathBuf;
-use super::controller::{AppState, FilterMode};
 
 fn make_entry(id: u64, name: &str, size_bytes: u64) -> ImageEntry {
     ImageEntry {

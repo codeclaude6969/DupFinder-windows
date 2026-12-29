@@ -51,7 +51,9 @@ fn decode_rgba_buffer_inner(
     let (decoded, orientation) = if file_len > 0 && file_len <= MAX_SINGLE_READ_BYTES {
         let mut raw = Vec::new();
         raw.try_reserve_exact(file_len as usize).ok()?;
-        file.take(MAX_SINGLE_READ_BYTES + 1).read_to_end(&mut raw).ok()?;
+        file.take(MAX_SINGLE_READ_BYTES + 1)
+            .read_to_end(&mut raw)
+            .ok()?;
         if raw.len() as u64 > MAX_SINGLE_READ_BYTES {
             return None;
         }

@@ -158,7 +158,8 @@ impl ImageCache {
 
     fn mark_failed(&mut self, path: PathBuf) {
         if self.failed.len() >= MAX_FAILED_TRACKED {
-            self.failed.retain(|_, ts| ts.elapsed() < FAILED_RETRY_COOLDOWN);
+            self.failed
+                .retain(|_, ts| ts.elapsed() < FAILED_RETRY_COOLDOWN);
         }
         if self.failed.len() < MAX_FAILED_TRACKED || self.failed.contains_key(&path) {
             self.failed.insert(path, Instant::now());
