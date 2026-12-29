@@ -1,0 +1,468 @@
+import "./fonts/PlusJakartaSans-Regular.ttf";
+import "./fonts/PlusJakartaSans-Medium.ttf";
+import "./fonts/PlusJakartaSans-SemiBold.ttf";
+import "./fonts/PlusJakartaSans-Bold.ttf";
+
+import { Theme } from "./theme.slint";
+import { FolderItem } from "./components/folder_panel.slint";
+import {
+    BatchSectionSummary,
+    ComparisonMetadata,
+    GroupMemberItem,
+    GroupSummaryItem,
+} from "./components/group_row.slint";
+import { StudioOverlays } from "./components/overlays.slint";
+import { ResultsStage } from "./components/results_stage.slint";
+import { ScanningStage } from "./components/scanning_stage.slint";
+import { ScanSettingsState } from "./components/settings_modal.slint";
+import { CustomTitleBar } from "./components/titlebar.slint";
+import { WelcomeStage } from "./components/welcome_stage.slint";
+
+export {
+    BatchSectionSummary,
+    FolderItem,
+    GroupSummaryItem,
+    GroupMemberItem,
+    ComparisonMetadata,
+    ScanSettingsState,
+}
+
+export component AppWindow inherits Window {
+    title: "Prism";
+    icon: @image-url("../assets/prism_icon.png");
+    default-font-family: Theme.font-ui;
+    no-frame: true;
+    resize-border-width: 6px;
+    preferred-width: 1200px;
+    preferred-height: 760px;
+    min-width: 960px;
+    min-height: 600px;
+    background: Theme.window-bg;
+
+    // Wizard & Window State
+    in property <string> app-version: "";
+    in-out property <int> screen-stage: 0; // 0: Welcome, 1: SelectFolders, 2: Scanning, 3: Results
+    in-out property <int> scan-mode: 0;    // 0: Duplicates, 1: Similar Photos
+    in-out property <int> results-view-mode: 0; // 0: Grid, 1: Details, 2: Split/Overlay
+    in-out property <bool> is-maximized: false;
+    in-out property <bool> is-drag-over: false;
+
+    // Scan & Progress Telemetry
+    in property <bool> is-scanning: false;
+    in property <bool> has-completed-scan: false;
+    in property <float> scan-progress: 0.0;
+    in property <string> scan-pct-label: "0.00%";
+    in property <string> elapsed-label: "0:00";
+    in property <string> current-scan-folder: "";
+    in property <int> found-image-count: 0;
+    in property <string> found-bytes-label: "0 Byte";
+    in property <string> status-message: "Ready";
+
+    // Results & Batch Totals
+    in property <int> exact-group-count: 0;
+    in property <int> similar-group-count: 0;
+    in property <int> warning-group-count: 0;
+    in property <int> selected-file-count: 0;
+    in property <string> reclaimable-label: "0.0 MB";
+    in property <int> total-images-count: 0;
+    in property <string> total-images-size: "0.0 MB";
+    in property <bool> all-folders-selected: false;
+    in property <bool> any-folder-selected: false;
+    in property <int> selected-folder-count: 0;
+    in property <string> selected-folder-label: "";
+    in property <int> selected-folder-id: -1;
+    in property <bool> selected-folder-is-file: false;
+    in property <bool> all-visible-batch-selected: false;
+    in property <BatchSectionSummary> batch-summary: {
+        all_groups: 0,
+        all_selected_files: 0,
+        all_reclaimable: "0.0 MB",
+        exact_groups: 0,
+        exact_selected_files: 0,
+        exact_reclaimable: "0.0 MB",
+        similar_groups: 0,
+        similar_selected_files: 0,
+        similar_reclaimable: "0.0 MB",
+        checked_groups: 0,
+        checked_selected_files: 0,
+        checked_reclaimable: "0.0 MB",
+    };
+
+    // Models
+    in property <[FolderItem]> folder-items: [];
+    in property <[GroupMemberItem]> scan-preview-items: [];
+    in property <[GroupSummaryItem]> group-items: [];
+    in property <[GroupMemberItem]> active-group-members: [];
+
+    // Active Selection & Inspector State
+    in-out property <int> active-group-index: -1;
+    in property <int> active-group-id: -1;
+    in property <int> active-group-selected-count: 0;
+    in property <string> active-group-reclaimable-label: "0.0 MB";
+    in-out property <int> focused-entry-id: -1;
+    in property <string> active-group-title: "";
+    in property <image> keep-preview;
+    in property <image> candidate-preview;
+    in property <image> large-keep-preview;
+    in property <image> large-candidate-preview;
+    in property <ComparisonMetadata> comparison-meta;
+    in-out property <ScanSettingsState> scan-settings: {
+        detect_exact: true,
+        detect_similar: true,
+        similarity_threshold: 88,
+        use_offline_ai: true,
+        skip_cloud_placeholders: true,
+        skip_reparse_points: true,
+        dedupe_hardlinks: true,
+        exclude_system_paths: true,
+    };
+
+    // Dialog & Overlay State
+    in-out property <bool> show-large-viewer: false;
+    in-out property <int> large-viewer-mode: 0; // 0: Side by Side, 1: Drag Wipe
+    in-out property <int> large-viewer-wipe: 50;
+    in-out property <bool> large-viewer-compare: true;
+    in-out property <float> large-viewer-zoom: 1.0;
+    in-out property <bool> large-viewer-crisp: false;
+    in-out property <length> large-viewer-pan-x: 0px;
+    in-out property <length> large-viewer-pan-y: 0px;
+    in-out property <bool> show-folders-dialog: false;
+    in-out property <bool> show-settings-dialog: false;
+    in-out property <bool> show-confirm-dialog: false;
+    in-out property <int> recycle-scope-code: 0;
+    in-out property <string> confirm-recycle-scope-label: "All duplicate & similar groups";
+    in-out property <int> confirm-recycle-count: 0;
+    in-out property <string> confirm-recycle-label: "0.0 MB";
+    in property <image> confirm-recycle-preview;
+    in-out property <bool> show-single-confirm-dialog: false;
+    in-out property <int> single-recycle-group-id: -1;
+    in-out property <int> single-recycle-entry-id: -1;
+    in-out property <string> single-recycle-name: "";
+    in property <image> single-recycle-preview;
+    in-out property <bool> recycle-override-confirmed: false;
+    in-out property <bool> recycle-skip-non-recyclable: true;
+    in property <bool> has-last-copy-warning: false;
+    in property <int> non-recyclable-count: 0;
+    in-out property <bool> toast-visible: false;
+    in property <string> toast-title: "";
+    in property <string> toast-detail: "";
+    in property <bool> toast-is-error: false;
+    in-out property <int> active-filter-tab: 0;
+    in-out property <string> search-text: "";
+
+    // Window Control Callbacks
+    callback minimize-window();
+    callback toggle-maximize();
+    callback close-window();
+    callback drag-window();
+
+    // Wizard & App Callbacks
+    callback set-screen-stage(int);
+    callback set-scan-mode(int);
+    callback start-scan();
+    callback cancel-scan();
+    callback add-folder();
+    callback import-images();
+    callback toggle-folder(int);
+    callback toggle-all-folders(bool);
+    callback remove-folder(int);
+    callback settings-changed(ScanSettingsState);
+    callback filter-changed(int);
+    callback sort-changed(int);
+    callback search-changed(string);
+    callback clear-filters();
+    callback apply-auto-select(int);
+    callback group-select-action(int, bool);
+    callback keep-only-member(int, int);
+    callback dismiss-group(int);
+    callback select-group(int);
+    callback toggle-group-batch(int);
+    callback toggle-visible-batch(bool);
+    callback clear-batch-groups();
+    callback select-candidate(int);
+    callback toggle-member-selection(int, int);
+    callback prepare-recycle-dialog(int);
+    callback prepare-single-recycle-dialog(int, int);
+    callback confirm-recycle(bool, bool, int);
+    callback confirm-single-recycle(int, int);
+    callback reveal-in-explorer(int, int);
+    callback open-image-file(int, int);
+    callback open-with-app(int, int);
+    callback request-large-pair(int, int, int);
+    callback navigate-step(int, int);
+
+    init => { workspace-focus.focus(); }
+
+    workspace-focus := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.show-single-confirm-dialog) { root.show-single-confirm-dialog = false; return accept; }
+                if (root.show-confirm-dialog) { root.show-confirm-dialog = false; return accept; }
+                if (root.show-settings-dialog) { root.show-settings-dialog = false; return accept; }
+                if (root.show-folders-dialog) { root.show-folders-dialog = false; return accept; }
+                if (root.show-large-viewer) { root.show-large-viewer = false; return accept; }
+            }
+            if (root.screen-stage == 3 && !(root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
+                if (root.show-large-viewer) {
+                    if (event.text == "1") { root.large-viewer-mode = 0; return accept; }
+                    if (event.text == "2") { root.large-viewer-mode = 1; return accept; }
+                    if (event.text == Key.Tab) {
+                        root.large-viewer-mode = root.large-viewer-mode == 0 ? 1 : 0;
+                        return accept;
+                    }
+                    if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                        if (root.large-viewer-mode == 1) {
+                            root.large-viewer-wipe = Math.clamp(
+                                root.large-viewer-wipe + (event.text == Key.RightArrow ? 5 : -5),
+                                0,
+                                100
+                            );
+                        } else {
+                            root.large-viewer-compare = event.text == Key.RightArrow;
+                        }
+                        return accept;
+                    }
+                    if (event.text == "+" || event.text == "=") {
+                        root.large-viewer-zoom = Math.min(8.0, Math.max(1.0, root.large-viewer-zoom) * 1.25);
+                        return accept;
+                    }
+                    if (event.text == "-") {
+                        if (root.large-viewer-zoom <= 1.15) {
+                            root.large-viewer-zoom = 1.0;
+                            root.large-viewer-pan-x = 0px;
+                            root.large-viewer-pan-y = 0px;
+                        } else {
+                            root.large-viewer-pan-x = root.large-viewer-pan-x * 0.8;
+                            root.large-viewer-pan-y = root.large-viewer-pan-y * 0.8;
+                            root.large-viewer-zoom = Math.max(1.0, root.large-viewer-zoom / 1.25);
+                        }
+                        return accept;
+                    }
+                    if (event.text == "0" || event.text == "f" || event.text == "F") {
+                        root.large-viewer-zoom = 1.0;
+                        root.large-viewer-pan-x = 0px;
+                        root.large-viewer-pan-y = 0px;
+                        return accept;
+                    }
+                    if (event.text == "c" || event.text == "C") {
+                        root.large-viewer-crisp = !root.large-viewer-crisp;
+                        return accept;
+                    }
+                    return accept;
+                }
+                if (event.text == Key.UpArrow || event.text == Key.PageUp) { root.navigate-step(-1, 0); return accept; }
+                if (event.text == Key.DownArrow || event.text == Key.PageDown) { root.navigate-step(1, 0); return accept; }
+                if (event.text == Key.Space && root.active-group-id >= 0 && root.focused-entry-id >= 0) {
+                    root.toggle-member-selection(root.active-group-id, root.focused-entry-id);
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.window-bg;
+            border-radius: root.is-maximized ? 0px : Theme.radius-window;
+            border-width: root.is-maximized ? 0px : 1px;
+            border-color: Theme.hairline;
+            clip: true;
+
+            // Stages 0 & 1: Minimal Sidebar-Free Launch Screen
+            if root.screen-stage <= 1 : VerticalLayout {
+                CustomTitleBar {
+                    app-version: root.app-version;
+                    is-maximized: root.is-maximized;
+                    show-brand: true;
+                    folder-count: root.folder-items.length;
+                    open-folders => { root.show-folders-dialog = true; }
+                    open-settings => { root.show-settings-dialog = true; }
+                    minimize-window => { root.minimize-window(); }
+                    toggle-maximize => { root.toggle-maximize(); }
+                    close-window => { root.close-window(); }
+                    drag-window => { root.drag-window(); }
+                }
+
+                WelcomeStage {
+                    selected-count: root.selected-folder-count;
+                    selected-label: root.selected-folder-label;
+                    selected-single-id: root.selected-folder-id;
+                    selected-is-file: root.selected-folder-is-file;
+                    has-results: root.has-completed-scan && (root.exact-group-count + root.similar-group-count) > 0;
+                    add-folder => { root.add-folder(); }
+                    import-images => { root.import-images(); }
+                    remove-folder(fid) => { root.remove-folder(fid); }
+                    open-folders => { root.show-folders-dialog = true; }
+                    start-scan => { root.start-scan(); }
+                    view-results => { root.screen-stage = 3; root.set-screen-stage(3); }
+                }
+            }
+
+            // Stages 2 & 3: Full-Width Soft Blue Shell with TitleBar + Scanning/Results Split Cards
+            if root.screen-stage >= 2 : VerticalLayout {
+                CustomTitleBar {
+                    app-version: root.app-version;
+                    is-maximized: root.is-maximized;
+                    show-brand: true;
+                    folder-count: root.folder-items.length;
+                    open-folders => { root.show-folders-dialog = true; }
+                    open-settings => { root.show-settings-dialog = true; }
+                    minimize-window => { root.minimize-window(); }
+                    toggle-maximize => { root.toggle-maximize(); }
+                    close-window => { root.close-window(); }
+                    drag-window => { root.drag-window(); }
+                }
+
+                if root.screen-stage == 2 : ScanningStage {
+                    is-scanning: root.is-scanning;
+                    scan-progress: root.scan-progress;
+                    progress-pct-label: root.scan-pct-label;
+                    elapsed-label: root.elapsed-label;
+                    current-folder: root.current-scan-folder;
+                    found-images: root.found-image-count;
+                    found-size-label: root.found-bytes-label;
+                    preview-items: root.scan-preview-items;
+                    cancel-scan => { root.cancel-scan(); }
+                    go-back => { root.screen-stage = 0; root.set-screen-stage(0); }
+                }
+
+                if root.screen-stage == 3 : ResultsStage {
+                    is-scanning: root.is-scanning;
+                    has-completed-scan: root.has-completed-scan;
+                    exact-group-count: root.exact-group-count;
+                    similar-group-count: root.similar-group-count;
+                    warning-group-count: root.warning-group-count;
+                    selected-file-count: root.selected-file-count;
+                    reclaimable-label: root.reclaimable-label;
+                    total-images-count: root.total-images-count;
+                    total-images-size: root.total-images-size;
+                    similarity-threshold: root.scan-settings.similarity_threshold;
+                    all-visible-batch-selected: root.all-visible-batch-selected;
+                    batch-summary: root.batch-summary;
+                    group-items: root.group-items;
+                    active-group-members: root.active-group-members;
+                    active-group-index <=> root.active-group-index;
+                    active-group-id: root.active-group-id;
+                    active-group-selected-count: root.active-group-selected-count;
+                    active-group-reclaimable-label: root.active-group-reclaimable-label;
+                    active-group-title: root.active-group-title;
+                    focused-entry-id <=> root.focused-entry-id;
+                    keep-preview: root.keep-preview;
+                    candidate-preview: root.candidate-preview;
+                    comparison-meta: root.comparison-meta;
+                    active-filter-tab <=> root.active-filter-tab;
+                    search-text <=> root.search-text;
+                    results-view-mode <=> root.results-view-mode;
+                    filter-changed(t) => { root.filter-changed(t); }
+                    sort-changed(s) => { root.sort-changed(s); }
+                    search-changed(q) => { root.search-changed(q); }
+                    clear-filters => { root.clear-filters(); }
+                    apply-auto-select(r) => { root.apply-auto-select(r); }
+                    select-group(gid) => { workspace-focus.focus(); root.select-group(gid); }
+                    toggle-group-batch(gid) => { root.toggle-group-batch(gid); }
+                    toggle-visible-batch(sel) => { root.toggle-visible-batch(sel); }
+                    toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+                    select-candidate(eid) => { workspace-focus.focus(); root.select-candidate(eid); }
+                    delete-single-member(gid, eid, fn) => {
+                        root.single-recycle-group-id = gid;
+                        root.single-recycle-entry-id = eid;
+                        root.single-recycle-name = fn;
+                        root.prepare-single-recycle-dialog(gid, eid);
+                        root.show-single-confirm-dialog = true;
+                    }
+                    keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
+                    group-deselect(gid) => { root.group-select-action(gid, false); }
+                    dismiss-group(gid) => { root.dismiss-group(gid); }
+                    reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                    navigate-step(gd, md) => { root.navigate-step(gd, md); }
+                    request-batch-recycle(scope) => {
+                        root.recycle-scope-code = scope;
+                        root.recycle-override-confirmed = false;
+                        root.recycle-skip-non-recyclable = true;
+                        root.prepare-recycle-dialog(scope);
+                        root.show-confirm-dialog = true;
+                    }
+                    open-large-view(is_compare) => {
+                        workspace-focus.focus();
+                        root.large-viewer-mode = 0;
+                        root.large-viewer-wipe = 50;
+                        root.large-viewer-compare = is_compare;
+                        root.large-viewer-zoom = 1.0;
+                        root.large-viewer-crisp = false;
+                        root.large-viewer-pan-x = 0px;
+                        root.large-viewer-pan-y = 0px;
+                        root.request-large-pair(
+                            root.active-group-id,
+                            root.comparison-meta.keep_entry_id,
+                            root.comparison-meta.cand_entry_id
+                        );
+                        root.show-large-viewer = true;
+                    }
+                    open-settings => { root.show-settings-dialog = true; }
+                    add-folder => { root.add-folder(); }
+                    start-scan => { root.start-scan(); }
+                    go-back => { root.screen-stage = 0; root.set-screen-stage(0); }
+                }
+            }
+
+            StudioOverlays {
+                width: 100%;
+                height: 100%;
+                app-version: root.app-version;
+                is-drag-over: root.is-drag-over;
+                is-scanning: root.is-scanning;
+                folder-items: root.folder-items;
+                active-group-index: root.active-group-index;
+                active-group-id: root.active-group-id;
+                comparison-meta: root.comparison-meta;
+                large-keep-preview: root.large-keep-preview;
+                large-candidate-preview: root.large-candidate-preview;
+                scan-settings <=> root.scan-settings;
+                show-large-viewer <=> root.show-large-viewer;
+                large-viewer-mode <=> root.large-viewer-mode;
+                large-viewer-wipe <=> root.large-viewer-wipe;
+                large-viewer-compare <=> root.large-viewer-compare;
+                large-viewer-zoom <=> root.large-viewer-zoom;
+                large-viewer-crisp <=> root.large-viewer-crisp;
+                large-viewer-pan-x <=> root.large-viewer-pan-x;
+                large-viewer-pan-y <=> root.large-viewer-pan-y;
+                show-folders-dialog <=> root.show-folders-dialog;
+                show-settings-dialog <=> root.show-settings-dialog;
+                show-confirm-dialog <=> root.show-confirm-dialog;
+                recycle-scope-code: root.recycle-scope-code;
+                confirm-recycle-scope-label: root.confirm-recycle-scope-label;
+                confirm-recycle-count: root.confirm-recycle-count;
+                confirm-recycle-label: root.confirm-recycle-label;
+                confirm-recycle-preview: root.confirm-recycle-preview;
+                has-last-copy-warning: root.has-last-copy-warning;
+                non-recyclable-count: root.non-recyclable-count;
+                recycle-override-confirmed <=> root.recycle-override-confirmed;
+                recycle-skip-non-recyclable <=> root.recycle-skip-non-recyclable;
+                show-single-confirm-dialog <=> root.show-single-confirm-dialog;
+                single-recycle-group-id <=> root.single-recycle-group-id;
+                single-recycle-entry-id <=> root.single-recycle-entry-id;
+                single-recycle-name <=> root.single-recycle-name;
+                single-recycle-preview: root.single-recycle-preview;
+                toast-visible <=> root.toast-visible;
+                toast-title: root.toast-title;
+                toast-detail: root.toast-detail;
+                toast-is-error: root.toast-is-error;
+                open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
+                open-with-app(gid, eid) => { root.open-with-app(gid, eid); }
+                reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                prepare-single-recycle-dialog(gid, eid) => { root.prepare-single-recycle-dialog(gid, eid); }
+                confirm-recycle(ov, sk, sc) => { root.confirm-recycle(ov, sk, sc); }
+                confirm-single-recycle(gid, eid) => { root.confirm-single-recycle(gid, eid); }
+                settings-changed(s) => { root.settings-changed(s); }
+                add-folder => { root.add-folder(); }
+                toggle-folder(fid) => { root.toggle-folder(fid); }
+                remove-folder(fid) => { root.remove-folder(fid); }
+                start-scan => { root.start-scan(); }
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { RiArrowDownSLine as ChevronDown, RiEqualizerLine as SlidersHorizontal, RiCloseLine as X } from '@remixicon/react';
 import { useEffect, useRef, useState } from 'react';
 import { POPOVER_SURFACE, SURFACE_CARD } from '../../theme/tokens';
 import { AutoSelectRule, DuplicateGroup, SortOption } from '../../types/simulator';
@@ -15,6 +15,7 @@ interface ResultsSidebarProps {
   onSelectGroup: (groupId: string) => void;
   onToggleBatchGroup: (groupId: string) => void;
   onToggleAllVisibleBatch: (selectAll: boolean) => void;
+  onDismissGroup: (groupId: string) => void;
   onBack: () => void;
 }
 
@@ -36,6 +37,7 @@ export function ResultsSidebar({
   onSelectGroup,
   onToggleBatchGroup,
   onToggleAllVisibleBatch,
+  onDismissGroup,
   onBack,
 }: ResultsSidebarProps) {
   const [autoOpen, setAutoOpen] = useState(false);
@@ -194,6 +196,18 @@ export function ResultsSidebar({
                     {selectedInGroup}/{group.members.length} · {formatBytes(groupBytes)}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDismissGroup(group.id);
+                  }}
+                  title="Remove group (keep files safe)"
+                  aria-label={`Remove Group ${idx + 1} from list (keep files safe)`}
+                  className="w-[22px] h-[22px] shrink-0 rounded-[var(--cf-radius-xs)] flex items-center justify-center text-[var(--cf-text-muted)] opacity-0 group-hover:opacity-100 hover:bg-[var(--cf-danger-soft)] hover:text-[var(--cf-danger)] transition-all cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
             );
           })}

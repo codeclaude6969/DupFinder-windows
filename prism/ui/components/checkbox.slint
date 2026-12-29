@@ -1,0 +1,70 @@
+import { Theme } from "../theme.slint";
+import { CheckIcon } from "./icons.slint";
+
+export component AppCheckBox inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <string> label: "";
+    in property <string> accessible-text: "Toggle selection";
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    callback toggled(bool);
+
+    height: Theme.btn-h;
+    horizontal-stretch: root.label == "" ? 0 : 1;
+    min-width: Theme.checkbox-size + 4px;
+    background: transparent;
+
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.label != "" ? root.label : root.accessible-text;
+
+    HorizontalLayout {
+        spacing: root.label == "" ? 0px : Theme.gap-sm + 2px;
+        alignment: root.label == "" ? center : start;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            box := Rectangle {
+                width: Theme.checkbox-size;
+                height: Theme.checkbox-size;
+                border-radius: Theme.checkbox-radius;
+                border-width: 0px;
+                drop-shadow-blur: 0px;
+                background: !root.enabled
+                    ? Theme.ctrl-fill
+                    : root.checked
+                        ? (root.danger ? Theme.danger : Theme.accent)
+                        : (touch.has-hover ? Theme.ctrl-fill-hover : Theme.ctrl-fill);
+
+                animate background { duration: Theme.anim-check; easing: ease-out; }
+
+                if root.checked : CheckIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 10px;
+                    height: 10px;
+                    icon-color: root.enabled ? Theme.on-accent : Theme.text-muted;
+                }
+            }
+        }
+
+        if root.label != "" : Text {
+            text: root.label;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-ui;
+            color: root.enabled ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import { ButtonHTMLAttributes, ReactNode } from 'react';
+import { FOCUS_RING, PRESS_TRANSITION, PRESS_TRANSITION_ICON } from '../../theme/tokens';
 
 export type ButtonVariant =
   | 'primary'
@@ -21,15 +22,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--cf-accent)] text-white font-semibold border-0 shadow-none hover:bg-[var(--cf-accent-hover)] active:bg-[var(--cf-accent-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[#9CA3AF]',
+    'bg-[var(--cf-accent)] text-white font-semibold border-0 shadow-none hover:bg-[var(--cf-accent-hover)] active:bg-[var(--cf-accent-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[var(--cf-text-disabled)]',
   secondary:
     'bg-[var(--cf-ctrl-fill)] text-[var(--cf-modal-text)] font-medium border-0 shadow-none hover:bg-[var(--cf-ctrl-fill-hover)] active:bg-[var(--cf-ctrl-fill-pressed)] disabled:opacity-45',
   subtle:
     'bg-transparent text-[var(--cf-text-muted)] font-medium border-0 shadow-none hover:text-[var(--cf-modal-text)] hover:bg-[var(--cf-ctrl-fill)] active:bg-[var(--cf-ctrl-fill-pressed)] disabled:opacity-45',
   'soft-danger':
-    'bg-[var(--cf-danger-soft)] text-[var(--cf-danger)] font-semibold border-0 shadow-none hover:bg-[var(--cf-danger)] hover:text-white active:bg-[var(--cf-danger-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[#9CA3AF]',
+    'bg-[var(--cf-danger-soft)] text-[var(--cf-danger)] font-semibold border-0 shadow-none hover:bg-[var(--cf-danger)] hover:text-white active:bg-[var(--cf-danger-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[var(--cf-text-disabled)]',
   danger:
-    'bg-[var(--cf-danger)] text-white font-semibold border-0 shadow-none hover:bg-[var(--cf-danger-hover)] active:bg-[var(--cf-danger-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[#9CA3AF]',
+    'bg-[var(--cf-danger)] text-white font-semibold border-0 shadow-none hover:bg-[var(--cf-danger-hover)] active:bg-[var(--cf-danger-pressed)] disabled:bg-[var(--cf-ctrl-fill)] disabled:text-[var(--cf-text-disabled)]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -59,7 +60,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center leading-none whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${widthCls} ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${activeCls} ${className}`}
+      className={`inline-flex items-center leading-none whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed ${PRESS_TRANSITION} ${FOCUS_RING} ${widthCls} ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${activeCls} ${className}`}
       {...props}
     >
       <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -110,7 +111,7 @@ export function IconButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${ICON_SIZE_CLASSES[size]} ${radius} ${style} ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-not-allowed ${PRESS_TRANSITION_ICON} ${FOCUS_RING} ${ICON_SIZE_CLASSES[size]} ${radius} ${style} ${className}`}
       {...props}
     >
       {children}

@@ -1,0 +1,249 @@
+import { Theme } from "../theme.slint";
+import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { SourceIcon } from "./folder_panel.slint";
+import { CloseIcon, FolderIcon, PlayIcon, SimilarNavIcon } from "./icons.slint";
+
+export component WelcomeStage inherits Rectangle {
+    in property <int> selected-count: 0;
+    in property <string> selected-label: "";
+    in property <int> selected-single-id: -1;
+    in property <bool> selected-is-file: false;
+    in property <bool> has-results: false;
+
+    callback add-folder();
+    callback import-images();
+    callback remove-folder(int);
+    callback open-folders();
+    callback start-scan();
+    callback view-results();
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: Theme.surface-card;
+    clip: true;
+
+    // Minimalist illustrated gallery background (airy outer edges, pure white center)
+    Image {
+        source: @image-url("../../assets/import_bg.jpg");
+        width: 100%;
+        height: 100%;
+        image-fit: cover;
+        opacity: 0.92;
+    }
+
+    // Gentle center softening keeps title and buttons razor sharp at any size
+    Rectangle {
+        width: Math.min(540px, root.width - 48px);
+        height: Math.min(360px, root.height - 48px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 36px;
+        border-width: 0px;
+        background: Theme.import-center-veil;
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        padding-left: 40px;
+        padding-right: 40px;
+        padding-top: 24px;
+        padding-bottom: 40px;
+
+        // Clean flat icon mark directly on canvas (no dropzone card)
+        HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 16px;
+                border-width: 0px;
+                drop-shadow-blur: 0px;
+                background: Theme.ctrl-fill;
+
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        alignment: center;
+                        SimilarNavIcon {
+                            width: 24px;
+                            height: 24px;
+                            icon-color: Theme.accent;
+                        }
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+
+            Text {
+                text: "Add photos to scan";
+                font-family: Theme.font-title;
+                font-size: 23px;
+                font-weight: 700;
+                color: Theme.text-strong;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "Finds exact duplicates and similar photos locally.";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-ui;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.gap;
+            padding-top: 6px;
+
+            AppButton {
+                label: "Select Folder";
+                variant: root.selected-count > 0 ? ButtonVariant.Secondary : ButtonVariant.Primary;
+                size: ButtonSize.Md;
+                has-icon: true;
+                clicked => { root.add-folder(); }
+
+                FolderIcon {
+                    width: 14px;
+                    height: 14px;
+                    icon-color: root.selected-count > 0 ? Theme.modal-text : Theme.on-accent;
+                }
+            }
+
+            AppButton {
+                label: "Import Images";
+                variant: ButtonVariant.Secondary;
+                size: ButtonSize.Md;
+                has-icon: true;
+                clicked => { root.import-images(); }
+
+                SimilarNavIcon {
+                    width: 14px;
+                    height: 14px;
+                    icon-color: Theme.modal-text;
+                }
+            }
+        }
+
+        // Compact single-line selection summary (never expands into a messy path stack)
+        if root.selected-count > 0 : HorizontalLayout {
+            alignment: center;
+            padding-top: 10px;
+
+            Rectangle {
+                width: Math.min(400px, root.width - 80px);
+                height: 38px;
+                border-radius: 11px;
+                border-width: 0px;
+                drop-shadow-blur: 0px;
+                background: Theme.sidebar-rail-bg;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 6px;
+                    spacing: 8px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        SourceIcon {
+                            is-file: root.selected-is-file;
+                            icon-size: 13px;
+                            icon-color: Theme.accent;
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.selected-label != ""
+                            ? root.selected-label
+                            : root.selected-count + " items selected";
+                        font-family: Theme.font-ui;
+                        font-size: Theme.fs-small;
+                        font-weight: 500;
+                        color: Theme.text-strong;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        AppButton {
+                            label: "Manage";
+                            variant: ButtonVariant.Subtle;
+                            size: ButtonSize.Xs;
+                            clicked => { root.open-folders(); }
+                        }
+                    }
+
+                    if root.selected-count == 1 && root.selected-single-id >= 0 : VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        rm-btn := AppIconButton {
+                            size: ButtonSize.Xs;
+                            accessible-text: "Remove " + root.selected-label;
+                            subtle: true;
+                            clicked => { root.remove-folder(root.selected-single-id); }
+
+                            CloseIcon {
+                                width: 10px;
+                                height: 10px;
+                                icon-color: rm-btn.hovered ? Theme.danger : Theme.text-muted;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.selected-count > 0 : HorizontalLayout {
+            alignment: center;
+            spacing: Theme.gap;
+            padding-top: 2px;
+
+            AppButton {
+                label: "Start Scan";
+                variant: ButtonVariant.Primary;
+                size: ButtonSize.Md;
+                has-icon: true;
+                clicked => { root.start-scan(); }
+
+                PlayIcon {
+                    width: 10px;
+                    height: 10px;
+                    icon-color: Theme.on-accent;
+                }
+            }
+
+            if root.has-results : AppButton {
+                label: "Last Results";
+                variant: ButtonVariant.Subtle;
+                size: ButtonSize.Md;
+                clicked => { root.view-results(); }
+            }
+        }
+
+        if root.selected-count == 0 && root.has-results : HorizontalLayout {
+            alignment: center;
+            padding-top: 4px;
+
+            AppButton {
+                label: "Last Results";
+                variant: ButtonVariant.Subtle;
+                size: ButtonSize.Md;
+                clicked => { root.view-results(); }
+            }
+        }
+    }
+}

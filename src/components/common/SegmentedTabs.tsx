@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { FOCUS_RING, PRESS_TRANSITION } from '../../theme/tokens';
 
 interface SegmentedTabItem<T extends string> {
   id: T;
@@ -32,7 +33,7 @@ export function SegmentedTabs<T extends string>({
             key={item.id}
             type="button"
             onClick={() => onChange(item.id)}
-            className={`inline-flex items-center justify-center gap-1.5 h-[var(--cf-seg-item-h)] px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] border-0 shadow-none transition-colors duration-100 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${
+            className={`inline-flex items-center justify-center gap-1.5 h-[var(--cf-seg-item-h)] px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] border-0 shadow-none ${PRESS_TRANSITION} whitespace-nowrap cursor-pointer ${FOCUS_RING} ${
               fullWidth ? 'flex-1' : 'shrink-0'
             } ${
               active

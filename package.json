@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "com.mirazkbr.prism",
   "private": true,
-  "version": "0.3.18",
+  "version": "0.3.38",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -12,15 +12,16 @@
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@remixicon/react": "^4.9.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "lucide-react": "^0.546.0",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3",
-    "motion": "^12.23.24"
+    "remixicon": "^4.9.1",
+    "vite": "^8.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

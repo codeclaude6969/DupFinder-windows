@@ -1,10 +1,4 @@
-import {
-  ArrowUpDown,
-  ChevronDown,
-  Image as ImageIcon,
-  Search,
-  X,
-} from 'lucide-react';
+import { RiArrowUpDownLine as ArrowUpDown, RiArrowDownSLine as ChevronDown, RiImageLine as ImageIcon, RiSearchLine as Search, RiCloseLine as X } from '@remixicon/react';
 import {
   DuplicateGroup,
   GroupFilterTab,

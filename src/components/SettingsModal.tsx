@@ -1,6 +1,7 @@
 import { ScanConfig } from '../types/simulator';
 import {
   FlatModal,
+  MirazKbrLogo,
   ModalButton,
   ModalInlineSlider,
   ModalSectionGroup,
@@ -132,6 +133,20 @@ export function SettingsModal({
               }
             />
           </ModalSettingRow>
+        </ModalSectionGroup>
+
+        <ModalSectionGroup label="About">
+          <div className="px-3.5 py-3 flex items-center gap-3">
+            <MirazKbrLogo className="w-7 h-7 text-[var(--cf-text-strong)] shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-[var(--cf-text-strong)] tabular-nums leading-tight">
+                Prism v0.3.38
+              </p>
+              <p className="text-[11px] text-[var(--cf-text-muted)] truncate mt-0.5">
+                Developed by mirazKBR · com.mirazkbr.prism
+              </p>
+            </div>
+          </div>
         </ModalSectionGroup>
       </div>
     </FlatModal>

@@ -1,0 +1,131 @@
+import { Theme } from "../theme.slint";
+import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppCheckBox } from "./checkbox.slint";
+import { EmptyStateBox, SectionHeading } from "./common.slint";
+import { CloseIcon, FolderIcon, SimilarNavIcon } from "./icons.slint";
+
+export struct FolderItem {
+    id: int,
+    label: string,
+    path: string,
+    enabled: bool,
+    is_cloud: bool,
+    is_file: bool,
+}
+
+export component SourceIcon inherits Rectangle {
+    in property <bool> is-file: false;
+    in property <length> icon-size: 14px;
+    in property <color> icon-color: Theme.accent;
+
+    width: root.icon-size;
+    height: root.icon-size;
+    background: transparent;
+
+    if root.is-file : SimilarNavIcon {
+        width: root.icon-size;
+        height: root.icon-size;
+        icon-color: root.icon-color;
+    }
+
+    if !root.is-file : FolderIcon {
+        width: root.icon-size;
+        height: root.icon-size;
+        icon-color: root.icon-color;
+    }
+}
+
+export component FolderPanel inherits VerticalLayout {
+    in property <[FolderItem]> folders: [];
+    callback add-folder();
+    callback toggle-folder(int);
+    callback remove-folder(int);
+
+    spacing: Theme.gap;
+
+    HorizontalLayout {
+        alignment: space-between;
+        SectionHeading {
+            text: "Directories";
+            vertical-alignment: center;
+        }
+
+        AppButton {
+            label: "+ Add Folder";
+            size: ButtonSize.Sm;
+            variant: ButtonVariant.Secondary;
+            clicked => { root.add-folder(); }
+        }
+    }
+
+    if root.folders.length == 0 : EmptyStateBox {
+        height: 76px;
+        message: "Drop folders anywhere or click + Add Folder";
+    }
+
+    for folder in root.folders : Rectangle {
+        height: 54px;
+        border-radius: Theme.radius-modal-ctrl;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
+        background: folder.enabled ? Theme.accent-soft : Theme.modal-ctrl-bg;
+
+        animate background { duration: Theme.anim-check; easing: ease-out; }
+
+        HorizontalLayout {
+            padding-left: Theme.gap + 2px;
+            padding-right: Theme.gap-sm;
+            spacing: Theme.gap-sm;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                AppCheckBox {
+                    accessible-text: "Include " + folder.label + " in scan";
+                    checked: folder.enabled;
+                    toggled => { root.toggle-folder(folder.id); }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                alignment: center;
+                spacing: 2px;
+
+                Text {
+                    text: folder.is_cloud ? folder.label + " · Cloud" : folder.label;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-ui;
+                    font-weight: 600;
+                    color: Theme.modal-text;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: folder.path;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-small;
+                    color: Theme.modal-text-muted;
+                    overflow: elide;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                rm-btn := AppIconButton {
+                    accessible-text: "Remove " + folder.label + " from list";
+                    subtle: true;
+                    clicked => { root.remove-folder(folder.id); }
+
+                    CloseIcon {
+                        width: 12px;
+                        height: 12px;
+                        icon-color: rm-btn.hovered ? Theme.danger : Theme.modal-text-muted;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-import { Folder, Plus, Settings, Trash2 } from 'lucide-react';
+import { RiFolderLine as Folder, RiAddLine as Plus, RiSettings3Line as Settings, RiDeleteBinLine as Trash2 } from '@remixicon/react';
 import { SUBTLE_PANEL, SURFACE_CARD } from '../../theme/tokens';
 import { ScanFolder, ScanMode } from '../../types/simulator';
 import { Button, Checkbox, IconButton } from '../common';
@@ -106,10 +106,10 @@ export function FolderSelectStage({
               type="button"
               disabled={!extraPresetsAvailable}
               onClick={onAddFolder}
-              className="inline-flex items-center gap-2 text-[12px] font-semibold text-[var(--cf-accent)] hover:text-[var(--cf-accent-hover)] disabled:text-[#9CA3AF] cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 text-[12px] font-semibold text-[var(--cf-accent)] hover:text-[var(--cf-accent-hover)] disabled:text-[var(--cf-text-disabled)] cursor-pointer disabled:cursor-not-allowed"
             >
               <span className="w-4 h-4 rounded-full bg-[var(--cf-accent)] text-white inline-flex items-center justify-center">
-                <Plus className="w-3 h-3" strokeWidth={2.5} aria-hidden="true" />
+                <Plus className="w-3 h-3" aria-hidden="true" />
               </span>
               <span>{extraPresetsAvailable ? 'Add Folder' : 'Sample folders added'}</span>
             </button>

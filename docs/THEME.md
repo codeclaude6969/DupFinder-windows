@@ -1,7 +1,7 @@
-# ClearFrame – theme.md (Rust + Slint)
+# Prism – theme.md (Rust + Slint)
 
 Single theme: **Studio Minimal Light — crisp pure white workspace surfaces over a calm alabaster-neutral canvas with whisper-thin hairlines and compact native desktop controls.**
-All visual properties (colors, typography, button sizes, spacing, radii, borders) are defined once in `Theme` (`clearframe/ui/theme.slint`) and mirrored via CSS variables in `src/index.css` + `src/theme/tokens.ts`.
+All visual properties (colors, typography, button sizes, spacing, radii, borders) are defined once in `Theme` (`prism/ui/theme.slint`) and mirrored via CSS variables in `src/index.css` + `src/theme/tokens.ts`.
 
 ---
 
@@ -38,7 +38,7 @@ All visual properties (colors, typography, button sizes, spacing, radii, borders
 
 ## 3. Compact Sizing & Typography Tokens
 
-- **Fonts:** `Inter` (`10px`–`12.5px` tabular UI/meta) and `Space Grotesk` (`16px`–`21px` 600 stage titles) in Slint; `Plus Jakarta Sans` + `DM Sans` in the web simulator.
+- **Fonts:** `Plus Jakarta Sans` (bundled 4-weight static TTFs: `Regular` 400, `Medium` 500, `SemiBold` 600, `Bold` 700 embedded directly inside `prism.exe` via `EmbedFiles` — zero dependency on system fonts or the web simulator). Mirrored in the web simulator with `Plus Jakarta Sans` + `DM Sans`.
 - **Buttons (`AppButton` / `AppIconButton`):**
   - `ButtonSize.Xs`: `btn-h-xs: 24px`, `btn-pad-xs: 9px`, `icon-btn-xs: 24px`
   - `ButtonSize.Sm` (default): `btn-h-sm: 28px`, `btn-pad-sm: 11px`, `icon-btn-sm: 28px`

@@ -27,15 +27,8 @@ import {
   WizardStage,
   WorkspaceView,
 } from './types/simulator';
-import {
-  computeBatchSectionStats,
-  groupMatchesBatchScope,
-  recycleScopedGroups,
-} from './utils/batchHelpers';
-import {
-  applyAutoSelectRule,
-  formatBytes,
-} from './utils/format';
+import { computeBatchSectionStats, dismissGroupFromList, groupMatchesBatchScope, recycleScopedGroups } from './utils/batchHelpers';
+import { applyAutoSelectRule, formatBytes } from './utils/format';
 import { countWarningGroups, filterAndSortGroups } from './utils/groupFilter';
 
 export default function App() {
@@ -225,6 +218,7 @@ export default function App() {
       enabled: true,
       estimatedImages: imageCount,
       isCloudSynced: false,
+      isFile: false,
     };
     setFolders((prev) => (prev.some((f) => f.path === newFolder.path) ? prev : [...prev, newFolder]));
     showToast('Folder added', `${folderName} · ${imageCount} files queued.`);
@@ -240,6 +234,7 @@ export default function App() {
       enabled: true,
       estimatedImages: 1,
       isCloudSynced: false,
+      isFile: true,
     }));
     setFolders((prev) => {
       const existing = new Set(prev.map((f) => f.path));
@@ -256,14 +251,14 @@ export default function App() {
     setIsDragOver(false);
     const items = Array.from(e.dataTransfer.files);
     if (items.length === 0) return;
-    const newEntries: ScanFolder[] = items.map((file, idx) => ({
-      id: `dropped-${Date.now()}-${idx}`,
-      label: file.name || `Dropped Item ${folders.length + idx + 1}`,
-      path: file.name || `Dropped Item ${folders.length + idx + 1}`,
-      enabled: true,
-      estimatedImages: file.type.startsWith('image/') ? 1 : 25,
-      isCloudSynced: false,
-    }));
+    const isImg = (f: File) =>
+      f.type.startsWith('image/') ||
+      /\.(png|jpe?g|jpe|jfif|webp|avif|bmp|tiff?|gif|ico|tga|qoi|p[nbgp]m|pam|hdr)$/i.test(f.name);
+    const newEntries: ScanFolder[] = items.map((file, idx) => {
+      const label = file.name || `Dropped Item ${folders.length + idx + 1}`;
+      const isFile = isImg(file);
+      return { id: `dropped-${Date.now()}-${idx}`, label, path: label, enabled: true, estimatedImages: isFile ? 1 : 25, isCloudSynced: false, isFile };
+    });
     setFolders((prev) => {
       const existing = new Set(prev.map((f) => f.path));
       return [...prev, ...newEntries.filter((item) => !existing.has(item.path))];
@@ -327,6 +322,14 @@ export default function App() {
       }
       return next;
     });
+  };
+  const handleDismissGroup = (groupId: string) => {
+    const res = dismissGroupFromList(groups, visibleGroups, groupId, activeGroup?.id ?? null);
+    if (!res.removed) return;
+    setGroups(res.nextGroups);
+    setBatchSelectedIds((prev) => { const n = new Set(prev); n.delete(groupId); return n; });
+    if (activeGroup?.id === groupId) { setActiveGroupId(res.nextActiveGroupId); setActiveMemberId(res.nextActiveMemberId); }
+    showToast('Group removed from list', 'Your photos remain safe on disk.');
   };
 
   const openScopedRecycleModal = (scope: BatchRecycleScope) => {
@@ -408,7 +411,7 @@ export default function App() {
         setIsDragOver(false);
       }}
       onDrop={handleDropImport}
-      className="relative min-h-screen h-screen bg-[#F5F6F8] text-[#0B0F19] flex flex-col overflow-hidden"
+      className="relative min-h-screen h-screen bg-[var(--cf-canvas)] text-[var(--cf-text-strong)] flex flex-col overflow-hidden"
     >
       <TopBar
         activeView={activeView}
@@ -435,11 +438,11 @@ export default function App() {
           {wizardStage === 'welcome' || wizardStage === 'folders' ? (
             <WelcomeStage
               folders={folders}
-              isDragOver={isDragOver}
               hasResults={hasCompletedScan && groups.length > 0}
               onSelectFolderFiles={handleSelectFolderFiles}
               onImportImageFiles={handleImportImageFiles}
               onRemoveFolder={handleRemoveFolder}
+              onOpenFolders={() => setShowFoldersModal(true)}
               onStartScan={handleStartScan}
               onViewResults={() => setWizardStage('results')}
             />
@@ -489,6 +492,7 @@ export default function App() {
               onSelectCandidate={setActiveMemberId}
               onToggleMemberSelection={handleToggleMemberSelection}
               onKeepOnlyMember={handleKeepOnlyMember}
+              onDismissGroup={handleDismissGroup}
               onRequestBatchDelete={openScopedRecycleModal}
               onOpenSettings={() => setShowSettingsModal(true)}
               onBack={() => setWizardStage('welcome')}

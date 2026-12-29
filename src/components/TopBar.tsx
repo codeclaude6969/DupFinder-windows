@@ -1,4 +1,4 @@
-import { Play, Square } from 'lucide-react';
+import { RiPlayFill as Play, RiStopFill as Square } from '@remixicon/react';
 import { WorkspaceView } from '../types/simulator';
 import { Button } from './common';
 
@@ -24,46 +24,19 @@ export function TopBar({
   ];
 
   return (
-    <header className="h-14 bg-white border-b border-[#E8EAEF] px-6 flex items-center justify-between gap-8 shrink-0">
-      {/* Zone 1: Geometric Brand Mark + Single-Line Wordmark */}
+    <header className="h-14 bg-[var(--cf-surface)] border-b border-[var(--cf-hairline)] px-6 flex items-center justify-between gap-8 shrink-0">
+      {/* Zone 1: Transparent Prism App Icon + Single-Line Wordmark */}
       <div className="flex items-center gap-2.5 shrink-0">
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className="shrink-0"
-        >
-          <rect
-            x="3"
-            y="6"
-            width="13"
-            height="13"
-            rx="3.2"
-            stroke="#9CA3AF"
-            strokeWidth="1.75"
-          />
-          <rect
-            x="8"
-            y="3"
-            width="13"
-            height="13"
-            rx="3.2"
-            fill="#EFF4FF"
-            stroke="#2563EB"
-            strokeWidth="1.85"
-          />
-          <path
-            d="M11 12.2L13.4 9.5L15.6 11.7L17.1 10.2L18.8 12.2"
-            stroke="#2563EB"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <img
+          src="/assets/prism_icon.png"
+          alt="Prism"
+          width={24}
+          height={24}
+          referrerPolicy="no-referrer"
+          className="w-6 h-6 object-contain shrink-0 select-none"
+        />
         <span className="text-[15px] font-bold tracking-tight text-[var(--cf-text-strong)] whitespace-nowrap font-[var(--font-display)] tabular-nums">
-          ClearFrame 0.3.18
+          Prism 0.3.38
         </span>
       </div>
 

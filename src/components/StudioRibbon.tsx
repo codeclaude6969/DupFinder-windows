@@ -1,4 +1,4 @@
-import { ChevronDown, FolderOpen, RotateCcw, Settings, Sparkles, Trash2 } from 'lucide-react';
+import { RiArrowDownSLine as ChevronDown, RiFolderOpenLine as FolderOpen, RiRestartLine as RotateCcw, RiSettings3Line as Settings, RiSparklingLine as Sparkles, RiDeleteBinLine as Trash2 } from '@remixicon/react';
 import { AutoSelectRule } from '../types/simulator';
 import { formatBytes } from '../utils/format';
 import { Button, IconButton } from './common';

@@ -1,4 +1,4 @@
-import { Check, RotateCcw, X } from 'lucide-react';
+import { RiCheckLine as Check, RiRestartLine as RotateCcw, RiCloseLine as X } from '@remixicon/react';
 import { useEffect, useState } from 'react';
 import { TOAST_SURFACE } from '../theme/tokens';
 
@@ -74,14 +74,14 @@ export function ToastBanner({
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-auto ${TOAST_SURFACE} min-w-[290px] max-w-[440px] px-3.5 py-2.5 flex items-center gap-3 transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`pointer-events-auto ${TOAST_SURFACE} min-w-[290px] max-w-[440px] px-3.5 py-2.5 flex items-center gap-3 transition-[opacity,transform] duration-[var(--cf-dur-enter)] ease-[var(--cf-ease-out)] ${
             toastShown
               ? 'opacity-100 translate-y-0 scale-100'
               : 'opacity-0 translate-y-4 scale-[0.96]'
           }`}
         >
           <span
-            className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 text-[#1C1C1E]"
+            className="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0 text-[var(--cf-toast-bg)]"
             style={{
               backgroundColor: isDanger
                 ? 'var(--cf-toast-danger)'
@@ -89,9 +89,9 @@ export function ToastBanner({
             }}
           >
             {isDanger ? (
-              <X className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             ) : (
-              <Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" />
+              <Check className="w-3.5 h-3.5" aria-hidden="true" />
             )}
           </span>
 
@@ -132,7 +132,7 @@ export function ToastBanner({
         <button
           type="button"
           onClick={onRestore}
-          className={`pointer-events-auto ${TOAST_SURFACE} h-8 px-3.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-[opacity,transform] duration-[220ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`pointer-events-auto ${TOAST_SURFACE} h-8 px-3.5 rounded-full text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-[opacity,transform] duration-[var(--cf-dur-pill)] ease-[var(--cf-ease-out)] ${
             pillShown
               ? 'opacity-100 translate-y-0 scale-100'
               : 'opacity-0 translate-y-3 scale-[0.96]'

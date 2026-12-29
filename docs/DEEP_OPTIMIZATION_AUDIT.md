@@ -1,6 +1,6 @@
-# ClearFrame Deep Full-Project Optimization Audit
+# Prism Deep Full-Project Optimization Audit
 
-Full-codebase performance, memory, allocation, concurrency, and UI responsiveness audit across `clearframe/src/`, `clearframe/ui/`, `clearframe/Cargo.toml`, and `.github/workflows/rust-ci.yml`.
+Full-codebase performance, memory, allocation, concurrency, and UI responsiveness audit across `prism/src/`, `prism/ui/`, `prism/Cargo.toml`, and `.github/workflows/rust-ci.yml`.
 This report covers **newly discovered remaining optimization opportunities** after Bottlenecks #1–#7 (tracked in `docs/PERFORMANCE_BOTTLENECKS.md`).
 
 ---
@@ -25,19 +25,19 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-01: Synchronous UI-Thread Re-Grouping & Disk Cache I/O on Settings/Slider Changes
 - **Locations:**
-  - `clearframe/src/main.rs:206-253` (`on_settings_changed`, lines `231-233`)
-  - `clearframe/src/app/controller.rs:139-147` (`AppState::regroup_from_cache`)
-  - `clearframe/src/hashing/mod.rs:90-131` (`regroup_cached_entries`)
-  - `clearframe/ui/components/common.slint:111-114` (`LabeledRangeSlider` fires `value-changed` on every drag step)
+  - `prism/src/main.rs:206-253` (`on_settings_changed`, lines `231-233`)
+  - `prism/src/app/controller.rs:139-147` (`AppState::regroup_from_cache`)
+  - `prism/src/hashing/mod.rs:90-131` (`regroup_cached_entries`)
+  - `prism/ui/components/common.slint:111-114` (`LabeledRangeSlider` fires `value-changed` on every drag step)
 - **Problem:**
   1. When `perceptual_ready == true`, dragging the Similarity Threshold slider from `88%` to `70%` emits `settings-changed` **18 times**. Each tick executes `guard.regroup_from_cache()` **synchronously on the Slint UI thread** while holding `Mutex<AppState>`.
-  2. Inside `regroup_cached_entries`, ClearFrame rebuilds exact groups, builds and queries 4 BK-Trees, calls `populate_matched_entry_metadata` (Win32 `File::open` + `GetFileInformationByHandle` syscalls), AND executes `SignatureCache::load_default()` (`hashing/mod.rs:123`)—reading and parsing the entire `%LOCALAPPDATA%\ClearFrame\signature_cache.bin` from disk on every single slider tick!
+  2. Inside `regroup_cached_entries`, Prism rebuilds exact groups, builds and queries 4 BK-Trees, calls `populate_matched_entry_metadata` (Win32 `File::open` + `GetFileInformationByHandle` syscalls), AND executes `SignatureCache::load_default()` (`hashing/mod.rs:123`)—reading and parsing the entire `%LOCALAPPDATA%\Prism\signature_cache.bin` from disk on every single slider tick!
 - **Fix Plan:**
   1. Route **all** `cluster_changed` regroup operations through a debounced (~120 ms) background `spawn_background_regroup` with a monotonic `regroup_gen: AtomicU64` + `cancel_flag` so stale slider ticks cancel immediately.
   2. Remove `SignatureCache::load_default()` / `save_default()` from `regroup_cached_entries` when `compute_missing_perceptual_signatures` computed `0` new signatures (zero disk I/O during threshold drags).
 
 ### OPT-02: Full-Res Thumbnail Decoding, Single-Thread Worker Blocking & Cache-Wipe Cliff
-- **Locations:** `clearframe/src/app/image_cache.rs:14-15, 136-149, 177-272`
+- **Locations:** `prism/src/app/image_cache.rs:14-15, 136-149, 177-272`
 - **Problem:**
   1. **No EXIF Thumbnail Fast Path for UI Thumbnails (`image_cache.rs:244-260`):** `decode_scaled_rgba_buffer` calls `ImageReader::decode()` at full 12–48 MP camera resolution even when `max_dim == THUMB_MAX_DIM (220)`, then runs `normalized.thumbnail(220, 220)` (Lanczos3 over up to 72 MB RAM).
   2. **Single-Core Serial Worker (`image_cache.rs:177-223`):** One worker thread decodes all thumbnails and previews sequentially; a single 50 MB TIFF/PNG stalls all thumbnails behind it.
@@ -51,9 +51,9 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-03: Full Model Reconstruction & `DuplicateGroup` Deep-Clone on Every UI Action
 - **Locations:**
-  - `clearframe/src/app/presenter.rs:27-193` (`sync_window_from_state`, line `118`: `ag.clone()`)
-  - `clearframe/src/main.rs:258-327` (`on_filter_changed`, `on_search_changed`, `on_apply_auto_select`, `on_select_group`, `on_select_candidate`, `on_toggle_member_selection`)
-  - `clearframe/src/app/controller.rs:149-177, 196-209` (`filtered_groups`, `summary_counts`)
+  - `prism/src/app/presenter.rs:27-193` (`sync_window_from_state`, line `118`: `ag.clone()`)
+  - `prism/src/main.rs:258-327` (`on_filter_changed`, `on_search_changed`, `on_apply_auto_select`, `on_select_group`, `on_select_candidate`, `on_toggle_member_selection`)
+  - `prism/src/app/controller.rs:149-177, 196-209` (`filtered_groups`, `summary_counts`)
 - **Problem:**
   1. Every click on a candidate copy (`on_select_candidate`), every checkbox toggle (`on_toggle_member_selection`), and every search keystroke (`on_search_changed`) calls `sync_window_from_state`, which rebuilds `folder_items`, `group_items`, and `active_group_members` `VecModel`s from scratch.
   2. Replacing `window.set_group_items(...)` and `window.set_active_group_members(...)` forces Slint `ListView` to tear down/recreate delegates and can reset scroll offsets when toggling a single checkbox.
@@ -74,8 +74,8 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-04: Redundant 64×64 Pass, 160+ KiB Stack Arrays, Heap `to_vec()` & Per-Pixel Trig
 - **Locations:**
-  - `clearframe/src/hashing/perceptual.rs:104-116, 139-269, 351-353`
-  - `clearframe/src/hashing/vision_ai.rs:28-76, 164-293, 318-339`
+  - `prism/src/hashing/perceptual.rs:104-116, 139-269, 351-353`
+  - `prism/src/hashing/vision_ai.rs:28-76, 164-293, 318-339`
 - **Problem:**
   1. **Double 64×64 Pass:** `perceptual.rs:104` produces a 64×64 `RgbImage`, then:
      - `downsample_to_32x32_luma` (`perceptual.rs:250`) calls `downsample_to_64x64_rgb_image` **again**, hitting `rgb.clone()` (`12 KiB` alloc/copy).
@@ -90,7 +90,7 @@ This report covers **newly discovered remaining optimization opportunities** aft
   4. Switch `sr`/`sg`/`sb` downsampling accumulators from `[f64; 4096]` to `[u32; 4096]`.
 
 ### OPT-05: `SignatureCache` Heap Churn During Save/Lookup & Unbounded Stale Entries
-- **Locations:** `clearframe/src/hashing/cache.rs:60-65, 94, 145, 163-165, 172-223, 328-347`
+- **Locations:** `prism/src/hashing/cache.rs:60-65, 94, 145, 163-165, 172-223, 328-347`
 - **Problem:**
   1. **`write_i8_slice` Allocates `Vec<u8>` 4× Per Entry (`cache.rs:344-347`):** Saving 50,000 cached images triggers **200,000 tiny `Vec<u8>` heap allocations** (`write_binary` lines `216-219`).
   2. **Double Path Key Construction (`cache.rs:94, 145, 328-342`):** Both `apply_to_entries` and `upsert_from_entries` allocate and `.to_lowercase()` `cache_path_key(&entry.path)` for every image (`2N` string heap allocs).
@@ -104,10 +104,10 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-06: Pointer-Based `BkTree` Allocations, Unique-Size `Vec` Churn, SipHash & Redundant Scoring
 - **Locations:**
-  - `clearframe/src/hashing/bktree.rs:8-12, 52-80`
-  - `clearframe/src/hashing/cluster.rs:50-75, 100-105`
-  - `clearframe/src/hashing/exact.rs:33-42, 59-77, 91-103, 145`
-  - `clearframe/src/hashing/hybrid.rs:67-89`
+  - `prism/src/hashing/bktree.rs:8-12, 52-80`
+  - `prism/src/hashing/cluster.rs:50-75, 100-105`
+  - `prism/src/hashing/exact.rs:33-42, 59-77, 91-103, 145`
+  - `prism/src/hashing/hybrid.rs:67-89`
 - **Problem:**
   1. **4 Pointer-Heavy `BkTree`s (`bktree.rs:8-12`, `cluster.rs:50-53`):** Each `BkNode` owns a `children: Vec<(u8, BkNode)>`. For `N = 20,000` images, 4 trees perform up to **~80,000 heap `Vec` allocations** with pointer-chasing recursion that defeats CPU cache prefetching.
   2. **Unique-Size Heap `Vec` Waste (`exact.rs:33-42`):** `by_size: HashMap<u64, Vec<usize>>` allocates a heap `Vec<usize>` for **every unique file size** (~85–95% of photos!) only to drop singletons on line `40`. Same occurs in `by_partial` and `by_full`.
@@ -124,9 +124,9 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-07: Sequential Multi-Root Walk & Per-JPEG `128 KiB` Buffer Re-Allocation
 - **Locations:**
-  - `clearframe/src/fs_walker/mod.rs:90-192, 205, 236`
-  - `clearframe/src/hashing/exif_orient.rs:24-36, 196`
-  - `clearframe/src/hashing/perceptual.rs:68-96`
+  - `prism/src/fs_walker/mod.rs:90-192, 205, 236`
+  - `prism/src/hashing/exif_orient.rs:24-36, 196`
+  - `prism/src/hashing/perceptual.rs:68-96`
 - **Problem:**
   1. `fs_walker` iterates `for root in &clean_roots` sequentially; multiple drives/folders do not overlap I/O.
   2. Inside `par_iter()` (`fs_walker/mod.rs:205`), `is_protected_path(&path)` re-scans all path components per image even though `root` and `process_read_dir` already pruned protected directories; when `!skip_reparse_points`, `fs::canonicalize(&path)` (`236`) issues an extra Win32 path-resolution syscall per file.
@@ -138,9 +138,9 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-08: `ImageEntry` Struct Bloat & Duplicated Heap Strings in RAM
 - **Locations:**
-  - `clearframe/src/domain/types.rs:88-105` (`ImageEntry`)
-  - `clearframe/src/hashing/exact.rs:150`, `clearframe/src/hashing/cluster.rs:146`
-  - `clearframe/src/app/controller.rs:28-29`
+  - `prism/src/domain/types.rs:88-105` (`ImageEntry`)
+  - `prism/src/hashing/exact.rs:150`, `prism/src/hashing/cluster.rs:146`
+  - `prism/src/app/controller.rs:28-29`
 - **Problem:**
   1. Every `ImageEntry` stores `format_label: String` (a separate heap allocation just for `"JPG"`/`"PNG"`) and `file_name: String` (duplicating the tail of `path: PathBuf`).
   2. `AppState.cached_entries` retains all `N` entries (`~300+ B` + heap strings each), and `find_exact_groups` / `cluster_similar_hybrid` clone entire `ImageEntry` values into every `GroupMember` (`exact.rs:150`, `cluster.rs:146`).
@@ -154,13 +154,13 @@ This report covers **newly discovered remaining optimization opportunities** aft
 
 ### OPT-09: Slint UI Binding & Release Build Micro-Optimizations
 - **Locations:**
-  - `clearframe/ui/components/folder_panel.slint:44` (`for folder in root.folders` inside `ScrollView` rather than `ListView`)
-  - `clearframe/ui/components/common.slint:111-114` (`LabeledRangeSlider` fires callback on every drag pixel)
-  - `clearframe/Cargo.toml:34-37` (`[profile.release]`)
+  - `prism/ui/components/folder_panel.slint:44` (`for folder in root.folders` inside `ScrollView` rather than `ListView`)
+  - `prism/ui/components/common.slint:111-114` (`LabeledRangeSlider` fires callback on every drag pixel)
+  - `prism/Cargo.toml:34-37` (`[profile.release]`)
 - **Problem & Fix:**
   1. **`FolderPanel` Virtualization (`folder_panel.slint:44`):** Switching `ScrollView { FolderPanel }` to a `ListView` prevents eager instantiation if dozens/hundreds of folders are queued.
   2. **Slider Drag Throttling (`common.slint:111`):** Guard `if Math.round(val) != root.value` before emitting `value-changed` (already partly helped by `int` rounding, but Slint fires `changed(float)` continuously on sub-integer mouse moves) and debounce in Rust (`OPT-01`).
-  3. **Release Binary (`Cargo.toml:34-37`):** Consider `panic = "abort"` in `[profile.release]` to strip Windows unwind tables and shrink `clearframe.exe` (keep `lto = "thin"`, `codegen-units = 1`, `strip = true`).
+  3. **Release Binary (`Cargo.toml:34-37`):** Consider `panic = "abort"` in `[profile.release]` to strip Windows unwind tables and shrink `prism.exe` (keep `lto = "thin"`, `codegen-units = 1`, `strip = true`).
 
 ---
 

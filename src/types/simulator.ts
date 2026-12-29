@@ -27,6 +27,7 @@ export interface ScanFolder {
   label: string;
   enabled: boolean;
   isCloudSynced?: boolean;
+  isFile?: boolean;
   estimatedImages: number;
 }
 

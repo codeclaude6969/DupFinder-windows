@@ -7,7 +7,7 @@ export interface SourceFileEntry {
 
 export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
   {
-    path: 'clearframe/ui/theme.slint',
+    path: 'prism/ui/theme.slint',
     role: 'Soft periwinkle-blue & pure white Light Theme design tokens',
     language: 'slint',
     code: `export global Theme {
@@ -25,12 +25,12 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/ui/app.slint',
+    path: 'prism/ui/app.slint',
     role: 'Frameless 4-stage guided AppWindow (Welcome, SelectFolders, Scanning, Results)',
     language: 'slint',
     code: `export component AppWindow inherits Window {
-    title: "ClearFrame";
-    icon: @image-url("../assets/clearframe_icon.png");
+    title: "Prism";
+    icon: @image-url("../assets/prism_icon.png");
     no-frame: true;
     resize-border-width: 6px;
     preferred-width: 1200px;
@@ -43,7 +43,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/ui/components/studio_stage.slint',
+    path: 'prism/ui/components/studio_stage.slint',
     role: 'Light-theme Gallery Split/Overlay wipe comparison stage + Horizontal Visual Copies Filmstrip',
     language: 'slint',
     code: `export component StudioStagePane inherits VerticalLayout {
@@ -56,7 +56,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/ui/components/folders_modal.slint',
+    path: 'prism/ui/components/folders_modal.slint',
     role: 'Dedicated Folders popup modal with drag & drop support and directory toggles',
     language: 'slint',
     code: `export component FolderModal inherits Rectangle {
@@ -71,7 +71,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/ui/components/settings_modal.slint',
+    path: 'prism/ui/components/settings_modal.slint',
     role: 'Unified Settings popup modal (Detection, Hybrid AI, 1–100% threshold & Safety)',
     language: 'slint',
     code: `export struct ScanSettingsState {
@@ -86,7 +86,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/ui/components/inspector_pane.slint',
+    path: 'prism/ui/components/inspector_pane.slint',
     role: 'Right Metadata Diff & Recycle Bin Safety Inspector',
     language: 'slint',
     code: `export component InspectorPane inherits SurfaceCard {
@@ -101,7 +101,7 @@ export const SLINT_SOURCE_FILES: SourceFileEntry[] = [
 
 export const RUST_SOURCE_FILES: SourceFileEntry[] = [
   {
-    path: 'clearframe/src/main.rs',
+    path: 'prism/src/main.rs',
     role: 'Slint bootstrap, native winit_030 drag-and-drop import & background callbacks',
     language: 'rust',
     code: `fn wire_drag_and_drop(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
@@ -121,7 +121,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/src/hashing/exact.rs',
+    path: 'prism/src/hashing/exact.rs',
     role: '4-stage exact duplicate pipeline: Size -> Head+Tail BLAKE3 -> Full BLAKE3 + EXIF dims',
     language: 'rust',
     code: `fn hash_partial_or_small(path: &Path, size_bytes: u64) -> (Option<[u8; 32]>, Option<[u8; 32]>) {
@@ -134,7 +134,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/src/hashing/vision_ai.rs',
+    path: 'prism/src/hashing/vision_ai.rs',
     role: 'Pure-Rust offline Vision AI (Sobel HOG edges, 4×4 luma, opponent chroma, hue palette, mirror-symmetric LSH)',
     language: 'rust',
     code: `pub fn extract_vision_descriptor(img: &DynamicImage) -> VisionDescriptor {
@@ -143,7 +143,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/src/hashing/hybrid.rs',
+    path: 'prism/src/hashing/hybrid.rs',
     role: '5-signal Hybrid Model combining 4 BK-Tree perceptual hashes + Offline Vision AI + mirror & flat-image guards',
     language: 'rust',
     code: `pub fn score_hybrid_pair(
@@ -156,7 +156,7 @@ export const RUST_SOURCE_FILES: SourceFileEntry[] = [
 }`,
   },
   {
-    path: 'clearframe/src/safety/mod.rs',
+    path: 'prism/src/safety/mod.rs',
     role: 'Pre-deletion file revalidation, UNC/removable Recycle Bin guard, last-copy guard & trash::delete',
     language: 'rust',
     code: `if !revalidate_member(&member) {

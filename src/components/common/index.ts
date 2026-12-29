@@ -12,5 +12,7 @@ export {
   ModalSectionGroup,
   ModalSettingRow,
 } from './ModalUI';
+export { MirazKbrLogo } from './MirazKbrLogo';
 export { SafeImage } from './SafeImage';
 export { SegmentedTabs } from './SegmentedTabs';
+export { SourceIcon } from './SourceIcon';

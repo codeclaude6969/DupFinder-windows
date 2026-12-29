@@ -1,0 +1,40 @@
+name: Setup static dav1d for AVIF (Windows x64)
+description: Installs and caches static libdav1d (x64-windows-static-md) and pkg-config so prism.exe stays standalone with zero external DLLs.
+
+runs:
+  using: composite
+  steps:
+    - name: Install pkgconfiglite
+      shell: pwsh
+      run: |
+        if (-not (Get-Command "pkg-config" -ErrorAction SilentlyContinue)) {
+          choco install pkgconfiglite --no-progress -y
+        }
+
+    - name: Cache vcpkg static dav1d
+      id: cache-dav1d
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.VCPKG_INSTALLATION_ROOT }}\installed\x64-windows-static-md
+        key: vcpkg-dav1d-x64-static-md-v1
+
+    - name: Install static dav1d via vcpkg
+      if: steps.cache-dav1d.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        $pc = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows-static-md\lib\pkgconfig\dav1d.pc"
+        if (-not (Test-Path $pc)) {
+          vcpkg install dav1d:x64-windows-static-md
+        }
+
+    - name: Export static dav1d pkg-config environment
+      shell: pwsh
+      run: |
+        $base = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows-static-md\lib"
+        $pc = "$base\pkgconfig"
+        if (-not (Test-Path "$pc\dav1d.pc")) {
+          throw "Expected dav1d.pc not found at $pc\dav1d.pc"
+        }
+        "PKG_CONFIG_PATH=$pc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "SYSTEM_DEPS_DAV1D_SEARCH_NATIVE=$base" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "VCPKGRS_DYNAMIC=0" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append

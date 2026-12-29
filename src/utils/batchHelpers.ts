@@ -96,3 +96,50 @@ export function recycleScopedGroups(
 
   return { nextGroups, movedRecords };
 }
+
+export function dismissGroupFromList(
+  allGroups: DuplicateGroup[],
+  visibleGroups: DuplicateGroup[],
+  groupId: string,
+  activeGroupId: string | null
+): {
+  nextGroups: DuplicateGroup[];
+  nextActiveGroupId: string | null;
+  nextActiveMemberId: string | null;
+  removed: boolean;
+} {
+  const nextGroups = allGroups.filter((g) => g.id !== groupId);
+  if (nextGroups.length === allGroups.length) {
+    return {
+      nextGroups: allGroups,
+      nextActiveGroupId: activeGroupId,
+      nextActiveMemberId: null,
+      removed: false,
+    };
+  }
+  if (activeGroupId !== groupId) {
+    return {
+      nextGroups,
+      nextActiveGroupId: activeGroupId,
+      nextActiveMemberId: null,
+      removed: true,
+    };
+  }
+  const prevIdx = visibleGroups.findIndex((g) => g.id === groupId);
+  const remaining = visibleGroups.filter((g) => g.id !== groupId);
+  const nextActive =
+    remaining.length > 0
+      ? remaining[Math.min(Math.max(prevIdx, 0), remaining.length - 1)]
+      : null;
+  const nextMember =
+    nextActive?.members.find((m) => m.selectedForRemoval) ??
+    nextActive?.members[1] ??
+    nextActive?.members[0] ??
+    null;
+  return {
+    nextGroups,
+    nextActiveGroupId: nextActive?.id ?? null,
+    nextActiveMemberId: nextMember?.id ?? null,
+    removed: true,
+  };
+}

@@ -58,11 +58,18 @@ export function ScanningStage({
         {/* Thin flat macOS progress bar */}
         <div className="h-[6px] w-full rounded-full bg-[var(--cf-ctrl-fill)] overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all duration-200 ease-out ${
+            className={`relative h-full rounded-full overflow-hidden transition-all duration-[var(--cf-dur-modal)] ease-[var(--cf-ease-out)] ${
               isScanning ? 'bg-[var(--cf-accent)]' : 'bg-[var(--cf-modal-switch-off)]'
             }`}
             style={{ width: `${pct}%` }}
-          />
+          >
+            {isScanning && (
+              <div
+                aria-hidden="true"
+                className="cf-progress-sheen absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+              />
+            )}
+          </div>
         </div>
 
         {/* Quiet single-line path + stats */}
@@ -79,7 +86,7 @@ export function ScanningStage({
 
       {/* Subtle borderless live thumbnail strip */}
       {previewItems.length > 0 && (
-        <div className="w-full max-w-[640px] rounded-[12px] bg-[#FAFAFB] p-2 flex items-center justify-center gap-2 overflow-hidden">
+        <div className="w-full max-w-[640px] rounded-[var(--cf-radius-modal-ctrl)] bg-[var(--cf-rail)] p-2 flex items-center justify-center gap-2 overflow-hidden">
           {previewItems.slice(0, 8).map((item) => (
             <div
               key={item.id}

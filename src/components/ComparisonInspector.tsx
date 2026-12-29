@@ -1,4 +1,4 @@
-import { ChevronDown, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { RiArrowDownSLine as ChevronDown, RiImageLine as ImageIcon, RiDeleteBinLine as Trash2 } from '@remixicon/react';
 import { SURFACE_CARD } from '../theme/tokens';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
 import { formatBytes } from '../utils/format';

@@ -1,4 +1,4 @@
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { RiAlertLine as AlertTriangle, RiShieldCheckLine as ShieldCheck } from '@remixicon/react';
 import { ReactNode } from 'react';
 
 type AlertTone = 'warning' | 'danger' | 'safe';
@@ -11,13 +11,13 @@ interface AlertCalloutProps {
 }
 
 const TONE_STYLES: Record<AlertTone, string> = {
-  warning: 'bg-[#FFFBEB] text-[#92400E]',
-  danger: 'bg-[var(--cf-danger-soft)] text-[#991B1B]',
-  safe: 'bg-[#F0FDF4] text-[#166534]',
+  warning: 'bg-[var(--cf-status-warn-bg)] text-[var(--cf-status-warn-text)]',
+  danger: 'bg-[var(--cf-danger-soft)] text-[var(--cf-status-danger-text)]',
+  safe: 'bg-[var(--cf-status-safe-bg)] text-[var(--cf-status-safe-text)]',
 };
 
 const ICON_COLORS: Record<AlertTone, string> = {
-  warning: 'text-[#B45309]',
+  warning: 'text-[var(--cf-status-warn)]',
   danger: 'text-[var(--cf-danger)]',
   safe: 'text-[var(--cf-emerald)]',
 };

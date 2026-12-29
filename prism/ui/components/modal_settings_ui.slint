@@ -1,0 +1,286 @@
+import { Theme } from "../theme.slint";
+import { AppIconButton, ButtonSize } from "./button.slint";
+import { CloseIcon } from "./icons.slint";
+
+export component ModalHeader inherits Rectangle {
+    in property <string> title;
+    in property <bool> show-close: true;
+    callback close-clicked();
+
+    height: 30px;
+    vertical-stretch: 0;
+    background: transparent;
+
+    Text {
+        width: 100%;
+        height: 100%;
+        text: root.title;
+        font-family: Theme.font-title;
+        font-size: 18px;
+        font-weight: 700;
+        color: Theme.modal-text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    if root.show-close : close-btn := AppIconButton {
+        x: parent.width - self.width;
+        y: (parent.height - self.height) / 2;
+        size: ButtonSize.Xs;
+        circular: true;
+        subtle: true;
+        accessible-text: "Close modal";
+        clicked => { root.close-clicked(); }
+
+        CloseIcon {
+            width: 11px;
+            height: 11px;
+            icon-color: close-btn.hovered ? Theme.modal-text : Theme.modal-text-muted;
+        }
+    }
+}
+
+export component ModalSectionGroup inherits VerticalLayout {
+    in property <string> label: "";
+
+    spacing: 6px;
+    vertical-stretch: 0;
+
+    if root.label != "" : Text {
+        text: root.label;
+        font-family: Theme.font-ui;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        color: Theme.modal-text-muted;
+    }
+
+    Rectangle {
+        preferred-height: group-col.preferred-height;
+        min-height: group-col.preferred-height;
+        border-radius: 14px;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
+        background: Theme.sidebar-rail-bg;
+        clip: true;
+
+        group-col := VerticalLayout {
+            width: 100%;
+            padding-left: 14px;
+            padding-right: 14px;
+            @children
+        }
+    }
+}
+
+export component ModalSettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description: "";
+    in property <bool> divider-bottom: true;
+    in property <bool> enabled: true;
+    in property <bool> indented: false;
+
+    min-height: Math.max(root.description != "" ? 46px : 38px, row-layout.preferred-height);
+    preferred-height: Math.max(root.description != "" ? 46px : 38px, row-layout.preferred-height);
+    vertical-stretch: 0;
+    background: transparent;
+
+    row-layout := HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: root.indented ? 14px : 0px;
+        padding-top: 7px;
+        padding-bottom: 7px;
+        spacing: Theme.gap;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 1px;
+
+            Text {
+                text: root.title;
+                font-family: Theme.font-ui;
+                font-size: 12.5px;
+                font-weight: 500;
+                color: root.enabled ? Theme.modal-text : Theme.modal-text-muted;
+                wrap: word-wrap;
+            }
+
+            if root.description != "" : Text {
+                text: root.description;
+                font-family: Theme.font-ui;
+                font-size: 11px;
+                color: Theme.modal-text-muted;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            @children
+        }
+    }
+
+    if root.divider-bottom : Rectangle {
+        x: root.indented ? 14px : 0px;
+        y: parent.height - 1px;
+        width: parent.width - (root.indented ? 14px : 0px);
+        height: 1px;
+        background: Theme.modal-divider;
+    }
+}
+
+export component ModalSwitch inherits Rectangle {
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    in property <bool> danger: false;
+    in property <string> accessible-text: "";
+    callback toggled(bool);
+
+    width: Theme.switch-w;
+    height: Theme.switch-h;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: Theme.switch-h / 2;
+    border-width: 0px;
+    drop-shadow-blur: 0px;
+    background: !root.enabled
+        ? Theme.ctrl-fill
+        : root.checked
+            ? (root.danger ? Theme.danger : Theme.accent)
+            : Theme.modal-switch-off;
+
+    animate background { duration: Theme.anim-std; easing: ease-out; }
+
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.accessible-text;
+
+    Rectangle {
+        width: Theme.switch-knob;
+        height: Theme.switch-knob;
+        border-radius: Theme.switch-knob / 2;
+        y: (parent.height - self.height) / 2;
+        x: root.checked ? (parent.width - self.width - 2px) : 2px;
+        background: Theme.modal-bg;
+        border-width: 0px;
+        drop-shadow-blur: 0px;
+
+        animate x { duration: Theme.anim-std; easing: ease-out; }
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+export component ModalInlineSlider inherits Rectangle {
+    in property <string> label;
+    in property <int> minimum: 1;
+    in property <int> maximum: 100;
+    in property <bool> enabled: true;
+    in property <bool> divider-bottom: false;
+    in-out property <int> value: 88;
+    callback value-changed(int);
+
+    height: 54px;
+    preferred-height: 54px;
+    min-height: 54px;
+    vertical-stretch: 0;
+    background: transparent;
+
+    accessible-role: slider;
+    accessible-label: root.label;
+
+    VerticalLayout {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        spacing: 5px;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: space-between;
+
+            Text {
+                text: root.label;
+                font-family: Theme.font-ui;
+                font-size: 12.5px;
+                font-weight: 500;
+                color: root.enabled ? Theme.modal-text : Theme.modal-text-muted;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.value + "%";
+                font-family: Theme.font-ui;
+                font-size: 12px;
+                font-weight: 600;
+                color: root.enabled ? Theme.accent : Theme.modal-text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        track-area := TouchArea {
+            property <float> ratio: Math.clamp((root.value - root.minimum) / Math.max(1, root.maximum - root.minimum), 0.0, 1.0);
+
+            height: 20px;
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+
+            pointer-event(ev) => {
+                if (root.enabled && ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    root.value = Math.round(root.minimum + Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum));
+                    root.value-changed(root.value);
+                }
+            }
+
+            moved => {
+                if (root.enabled && self.pressed) {
+                    root.value = Math.round(root.minimum + Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum));
+                    root.value-changed(root.value);
+                }
+            }
+
+            Rectangle {
+                height: 4px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 2px;
+                background: Theme.ctrl-fill-pressed;
+
+                Rectangle {
+                    x: 0px;
+                    height: 100%;
+                    width: parent.width * track-area.ratio;
+                    border-radius: 2px;
+                    background: root.enabled ? Theme.accent : Theme.ctrl-border;
+                }
+            }
+
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                x: Math.clamp(parent.width * track-area.ratio - self.width / 2, 0px, parent.width - self.width);
+                y: (parent.height - self.height) / 2;
+                background: Theme.modal-bg;
+                border-width: 1px;
+                border-color: Theme.ctrl-border;
+                drop-shadow-blur: 0px;
+            }
+        }
+    }
+
+    if root.divider-bottom : Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.modal-divider;
+    }
+}

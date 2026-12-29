@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="p-left" x1="124" y1="28" x2="62" y2="206" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#38BDF8" />
+      <stop offset="1" stop-color="#007AFF" />
+    </linearGradient>
+    <linearGradient id="p-right" x1="124" y1="28" x2="188" y2="206" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#818CF8" />
+      <stop offset="1" stop-color="#312E81" />
+    </linearGradient>
+    <linearGradient id="p-base" x1="124" y1="154" x2="124" y2="208" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0284C7" />
+      <stop offset="1" stop-color="#1E40AF" />
+    </linearGradient>
+    <linearGradient id="p-glint" x1="124" y1="30" x2="88" y2="178" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.82" />
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08" />
+    </linearGradient>
+    <linearGradient id="r-cyan" x1="150" y1="120" x2="242" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0EA5E9" stop-opacity="0.85" />
+      <stop offset="1" stop-color="#0EA5E9" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="r-violet" x1="158" y1="138" x2="242" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366F1" stop-opacity="0.85" />
+      <stop offset="1" stop-color="#6366F1" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="r-pink" x1="168" y1="156" x2="242" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EC4899" stop-opacity="0.8" />
+      <stop offset="1" stop-color="#EC4899" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="r-in" x1="22" y1="146" x2="90" y2="126" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7DD3FC" stop-opacity="0" />
+      <stop offset="1" stop-color="#7DD3FC" stop-opacity="0.72" />
+    </linearGradient>
+  </defs>
+  <ellipse cx="125" cy="220" rx="72" ry="7" fill="#0F172A" fill-opacity="0.16" />
+  <polygon points="22,141 90,120 92,128 22,148" fill="url(#r-in)" />
+  <polygon points="148,117 242,90 242,108 156,131" fill="url(#r-cyan)" />
+  <polygon points="156,131 242,113 242,133 164,146" fill="url(#r-violet)" />
+  <polygon points="164,146 242,138 242,158 172,161" fill="url(#r-pink)" />
+  <polygon points="124,28 36,205 124,154" fill="url(#p-left)" stroke="#38BDF8" stroke-width="6" stroke-linejoin="round" />
+  <polygon points="124,28 212,205 124,154" fill="url(#p-right)" stroke="#6366F1" stroke-width="6" stroke-linejoin="round" />
+  <polygon points="36,205 212,205 124,154" fill="url(#p-base)" stroke="#1D4ED8" stroke-width="6" stroke-linejoin="round" />
+  <polygon points="124,34 80,176 124,154" fill="url(#p-glint)" />
+  <path d="M124 32V154M124 154L40 202M124 154L208 202" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2.2" stroke-linecap="round" />
+</svg>

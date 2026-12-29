@@ -1,4 +1,4 @@
-name: ClearFrame Windows CI & Release
+name: Prism Windows CI & Release
 
 on:
   push:
@@ -26,20 +26,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Locate ClearFrame Cargo project
+      - name: Locate Prism Cargo project
         id: locate
         shell: pwsh
         run: |
-          if (Test-Path "clearframe/Cargo.toml") {
-            $rel = "clearframe"
+          if (Test-Path "prism/Cargo.toml") {
+            $rel = "prism"
           } elseif (Test-Path "Cargo.toml") {
             $rel = "."
           } else {
             $found = Get-ChildItem -Recurse -Filter "Cargo.toml" -File |
-              Where-Object { (Get-Content $_.FullName -Raw) -match 'name\s*=\s*"clearframe"' } |
+              Where-Object { (Get-Content $_.FullName -Raw) -match 'name\s*=\s*"prism"' } |
               Select-Object -First 1
             if (-not $found) {
-              throw "Could not find Cargo.toml for clearframe in repository."
+              throw "Could not find Cargo.toml for prism in repository."
             }
             $rootUri = [System.Uri]((Resolve-Path ".").Path.TrimEnd('\') + '\')
             $dirUri = [System.Uri]($found.Directory.FullName.TrimEnd('\') + '\')
@@ -52,7 +52,7 @@ jobs:
               throw "Missing required project file: $checkPath"
             }
           }
-          Write-Host "Using ClearFrame directory: $rel"
+          Write-Host "Using Prism directory: $rel"
           "project_dir=$rel" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Install Rust stable toolchain
@@ -60,10 +60,13 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Setup static dav1d for AVIF decoding
+        uses: ./.github/actions/setup-avif-windows
+
       - name: Cache Cargo dependencies and build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          key: clearframe-windows
+          key: prism-windows
           workspaces: ${{ steps.locate.outputs.project_dir }}
 
       - name: Check Rust formatting
@@ -78,7 +81,7 @@ jobs:
         working-directory: ${{ steps.locate.outputs.project_dir }}
         run: cargo test --verbose
 
-      - name: Build release binary (clearframe.exe)
+      - name: Build release binary (prism.exe)
         working-directory: ${{ steps.locate.outputs.project_dir }}
         shell: pwsh
         run: |
@@ -87,44 +90,85 @@ jobs:
           } else {
             cargo build --release
           }
-          if (-not (Test-Path "target/release/clearframe.exe")) {
-            throw "Expected binary target/release/clearframe.exe was not produced"
+          if (-not (Test-Path "target/release/prism.exe")) {
+            throw "Expected binary target/release/prism.exe was not produced"
           }
 
-      - name: Read authoritative version and package Windows zip
+      - name: Read authoritative version and package Portable + Setup releases
         id: package
         working-directory: ${{ steps.locate.outputs.project_dir }}
         shell: pwsh
         run: |
           $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
-          $pkg = $meta.packages | Where-Object { $_.name -eq "clearframe" } | Select-Object -First 1
-          if (-not $pkg) { throw "Package 'clearframe' not found in Cargo.toml" }
+          $pkg = $meta.packages | Where-Object { $_.name -eq "prism" } | Select-Object -First 1
+          if (-not $pkg) { throw "Package 'prism' not found in Cargo.toml" }
           $ver = $pkg.version
           if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$ver") {
             throw "Git tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version v$ver"
           }
-          $distDir = "dist-release"
-          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-          Copy-Item "target/release/clearframe.exe" "$distDir/clearframe.exe"
-          $zipName = "clearframe-v$ver-windows-x64.zip"
-          Compress-Archive -Path "$distDir/clearframe.exe" -DestinationPath $zipName -Force
-          $hash = (Get-FileHash -Path $zipName -Algorithm SHA256).Hash.ToLower()
-          "$hash  $zipName" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii
-          "app_version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "zip_name=$zipName" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-      - name: Upload Windows build artifact
+          $distDir = "dist-release"
+          $stageDir = "dist-stage"
+          Remove-Item -Recurse -Force $distDir, $stageDir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $distDir, $stageDir | Out-Null
+
+          $portableExe = "prism-v$ver-windows-x64-portable.exe"
+          $portableZip = "prism-v$ver-windows-x64-portable.zip"
+          $setupExe = "prism-v$ver-windows-x64-setup.exe"
+
+          # Clean portable artifacts: ONLY the stripped prism.exe
+          Copy-Item "target/release/prism.exe" "$stageDir/prism.exe"
+          Copy-Item "target/release/prism.exe" "$distDir/$portableExe"
+          Compress-Archive -Path "$stageDir/prism.exe" -DestinationPath "$distDir/$portableZip" -Force
+
+          # Free open-source Inno Setup 6 installer (contains ONLY prism.exe)
+          $iscc = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler (ISCC.exe) could not be located."
+          }
+
+          $absDist = (Resolve-Path $distDir).Path
+          & $iscc "/DAppVersion=$ver" "/DOutputDir=$absDist" "installer\prism.iss"
+          if (-not (Test-Path "$distDir/$setupExe")) {
+            throw "Expected setup installer $distDir/$setupExe was not produced"
+          }
+
+          $checksumLines = @()
+          foreach ($file in @($portableExe, $portableZip, $setupExe)) {
+            $hash = (Get-FileHash -Path "$distDir/$file" -Algorithm SHA256).Hash.ToLower()
+            $checksumLines += "$hash  $file"
+          }
+          $checksumLines | Out-File -FilePath "$distDir/SHA256SUMS.txt" -Encoding ascii
+
+          Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
+          "app_version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "portable_exe=$portableExe" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "portable_zip=$portableZip" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "setup_exe=$setupExe" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Upload Windows build artifacts (Portable + Setup)
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.package.outputs.zip_name }}
+          name: prism-v${{ steps.package.outputs.app_version }}-windows-x64
           path: |
-            ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
-            ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
+            ${{ steps.locate.outputs.project_dir }}/dist-release/${{ steps.package.outputs.portable_exe }}
+            ${{ steps.locate.outputs.project_dir }}/dist-release/${{ steps.package.outputs.portable_zip }}
+            ${{ steps.locate.outputs.project_dir }}/dist-release/${{ steps.package.outputs.setup_exe }}
+            ${{ steps.locate.outputs.project_dir }}/dist-release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish GitHub Release on build success
-        if: success() && github.event_name != 'pull_request'
+        if: >-
+          success() &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -132,10 +176,12 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: v${{ steps.package.outputs.app_version }}
           target_commitish: ${{ github.sha }}
-          name: ClearFrame v${{ steps.package.outputs.app_version }}
+          name: Prism v${{ steps.package.outputs.app_version }}
           files: |
-            ${{ steps.locate.outputs.project_dir }}/${{ steps.package.outputs.zip_name }}
-            ${{ steps.locate.outputs.project_dir }}/SHA256SUMS.txt
+            ${{ steps.locate.outputs.project_dir }}/dist-release/${{ steps.package.outputs.portable_exe }}
+            ${{ steps.locate.outputs.project_dir }}/dist-release/${{ steps.package.outputs.portable_zip }}
+            ${{ steps.locate.outputs.project_dir }}/dist-release/${{ steps.package.outputs.setup_exe }}
+            ${{ steps.locate.outputs.project_dir }}/dist-release/SHA256SUMS.txt
           draft: false
           prerelease: false
           overwrite_files: true

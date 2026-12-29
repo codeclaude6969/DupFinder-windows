@@ -1,4 +1,4 @@
-import { Files, FolderOpen, Image as ImageIcon, Settings } from 'lucide-react';
+import { RiFileCopyLine as Files, RiFolderOpenLine as FolderOpen, RiImageLine as ImageIcon, RiSettings3Line as Settings } from '@remixicon/react';
 import { ScanMode } from '../../types/simulator';
 
 interface WizardSidebarProps {
@@ -37,7 +37,7 @@ export function WizardSidebar({
           </svg>
         </div>
         <div className="min-w-0 leading-tight">
-          <div className="text-[14px] font-bold text-[#0B0F19] truncate">ClearFrame</div>
+          <div className="text-[14px] font-bold text-[#0B0F19] truncate">Prism</div>
           <div className="text-[11px] font-medium text-[#6B7280] truncate">Photo Finder</div>
         </div>
       </div>

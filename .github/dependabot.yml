@@ -1,0 +1,68 @@
+# Free, built-in GitHub Dependabot configuration for Prism.
+# Keeps all open-source Rust engines, web preview packages, and CI actions up to date
+# via grouped pull requests — zero paid services, zero unverified breaking upgrades.
+
+version: 2
+updates:
+  # Rust & Slint desktop engines (prism/Cargo.toml)
+  - package-ecosystem: "cargo"
+    directory: "/prism"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(engines)"
+    labels:
+      - "dependencies"
+      - "rust-engines"
+    groups:
+      slint-engine:
+        patterns:
+          - "slint"
+          - "slint-build"
+      rust-compatible-engines:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Web UI preview packages (package.json)
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:15"
+      timezone: "UTC"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(web)"
+    labels:
+      - "dependencies"
+      - "web-preview"
+    groups:
+      web-compatible-packages:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions CI & release tooling
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "04:30"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+      - "ci"
+    groups:
+      github-actions-updates:
+        patterns:
+          - "*"

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, FolderOpen, Trash2 } from 'lucide-react';
+import { RiArrowLeftSLine as ChevronLeft, RiArrowRightSLine as ChevronRight, RiFolderOpenLine as FolderOpen, RiDeleteBinLine as Trash2 } from '@remixicon/react';
 import { CSSProperties, MouseEvent, RefObject, WheelEvent } from 'react';
 import { ImageMember } from '../../types/simulator';
 import { formatBytes } from '../../utils/format';

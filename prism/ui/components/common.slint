@@ -1,0 +1,273 @@
+import { Theme } from "../theme.slint";
+
+export component AppCard inherits Rectangle {
+    background: Theme.surface-card;
+    border-radius: Theme.radius-card;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    clip: true;
+}
+
+export component AppPopoverSurface inherits Rectangle {
+    background: Theme.modal-ctrl-bg;
+    border-radius: Theme.radius-modal-ctrl;
+    border-width: Theme.modal-border-w;
+    drop-shadow-blur: Theme.modal-shadow-blur;
+}
+
+export component AppSegmentedShell inherits Rectangle {
+    height: Theme.seg-bar-h;
+    vertical-stretch: 0;
+    border-radius: Theme.radius-btn + 1px;
+    border-width: 0px;
+    drop-shadow-blur: 0px;
+    background: Theme.ctrl-fill;
+
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        @children
+    }
+}
+
+export component GlassBarSurface inherits Rectangle {
+    background: Theme.surface-card;
+    border-radius: Theme.radius-card;
+    border-width: Theme.border-w;
+    border-color: Theme.hairline;
+    drop-shadow-blur: 0px;
+}
+
+export component GlassModalSurface inherits Rectangle {
+    background: Theme.modal-bg;
+    border-radius: Theme.radius-modal;
+    border-width: Theme.modal-border-w;
+    drop-shadow-blur: Theme.modal-shadow-blur;
+}
+
+export component HairlineDivider inherits Rectangle {
+    height: Theme.border-w;
+    vertical-stretch: 0;
+    background: Theme.hairline;
+}
+
+export component SectionHeading inherits Text {
+    font-family: Theme.font-ui;
+    font-size: Theme.fs-ui;
+    font-weight: 600;
+    color: Theme.text-strong;
+}
+
+export component EmptyStateBox inherits Rectangle {
+    in property <string> title: "";
+    in property <string> message;
+
+    background: Theme.surface-card;
+    border-radius: Theme.radius-card;
+    border-width: 0px;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.gap-sm;
+        padding: Theme.pad-main-h;
+
+        if root.title != "" : Text {
+            text: root.title;
+            font-family: Theme.font-title;
+            font-size: Theme.fs-title;
+            font-weight: 600;
+            color: Theme.text-strong;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: root.message;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-ui;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+
+        @children
+    }
+}
+
+export enum AlertTone {
+    Info,
+    Danger,
+}
+
+export component AlertBanner inherits Rectangle {
+    in property <AlertTone> tone: AlertTone.Info;
+    in property <string> message;
+
+    background: root.tone == AlertTone.Danger ? Theme.danger-soft : Theme.accent-soft;
+    border-radius: Theme.radius-modal-ctrl;
+    border-width: 0px;
+    drop-shadow-blur: 0px;
+
+    VerticalLayout {
+        padding: Theme.gap + 2px;
+        spacing: Theme.gap-sm;
+
+        Text {
+            text: root.message;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-small;
+            font-weight: 600;
+            color: root.tone == AlertTone.Danger ? Theme.danger : Theme.accent;
+            wrap: word-wrap;
+        }
+
+        @children
+    }
+}
+
+export component LabeledRangeSlider inherits Rectangle {
+    in property <string> label;
+    in property <int> minimum: 1;
+    in property <int> maximum: 100;
+    in property <bool> enabled: true;
+    in-out property <int> value: 88;
+    callback value-changed(int);
+
+    height: 48px;
+    background: transparent;
+
+    accessible-role: slider;
+    accessible-label: root.label;
+
+    VerticalLayout {
+        spacing: Theme.gap-xs;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: space-between;
+            Text {
+                text: root.label;
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                font-weight: 500;
+                color: root.enabled ? Theme.modal-text : Theme.modal-text-muted;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.value + "%";
+                font-family: Theme.font-ui;
+                font-size: Theme.fs-small;
+                font-weight: 600;
+                color: root.enabled ? Theme.accent : Theme.modal-text-muted;
+                vertical-alignment: center;
+            }
+        }
+
+        track-area := TouchArea {
+            property <float> ratio: Math.clamp((root.value - root.minimum) / Math.max(1, root.maximum - root.minimum), 0.0, 1.0);
+
+            height: 22px;
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+
+            pointer-event(ev) => {
+                if (root.enabled && ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    root.value = Math.round(root.minimum + Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum));
+                    root.value-changed(root.value);
+                }
+            }
+
+            moved => {
+                if (root.enabled && self.pressed) {
+                    root.value = Math.round(root.minimum + Math.clamp(self.mouse-x / Math.max(1px, self.width), 0.0, 1.0) * (root.maximum - root.minimum));
+                    root.value-changed(root.value);
+                }
+            }
+
+            Rectangle {
+                height: 4px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 2px;
+                background: Theme.ctrl-fill-pressed;
+
+                Rectangle {
+                    x: 0px;
+                    height: 100%;
+                    width: parent.width * track-area.ratio;
+                    border-radius: 2px;
+                    background: root.enabled ? Theme.accent : Theme.ctrl-border;
+                }
+            }
+
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                x: Math.clamp(parent.width * track-area.ratio - self.width / 2, 0px, parent.width - self.width);
+                y: (parent.height - self.height) / 2;
+                background: Theme.modal-bg;
+                border-width: 1px;
+                border-color: (track-area.has-hover || track-area.pressed) ? Theme.accent : Theme.ctrl-border;
+                drop-shadow-blur: 0px;
+
+                animate border-color { duration: Theme.anim-fast; easing: ease-out; }
+            }
+        }
+    }
+}
+
+export component DragDropOverlay inherits Rectangle {
+    in property <bool> visible-overlay: false;
+
+    width: 100%;
+    height: 100%;
+    background: Theme.drop-scrim;
+    opacity: root.visible-overlay ? 1.0 : 0.0;
+    visible: self.opacity > 0.01;
+
+    animate opacity { duration: Theme.anim-overlay; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+
+    Rectangle {
+        x: 12px;
+        y: 12px;
+        width: parent.width - 24px;
+        height: parent.height - 24px;
+        border-radius: 18px;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: transparent;
+    }
+
+    GlassModalSurface {
+        width: 340px;
+        height: 132px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + (root.visible-overlay ? 0px : 10px);
+
+        animate y { duration: Theme.anim-pop; easing: cubic-bezier(0.16, 1, 0.3, 1); }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            padding: 24px;
+
+            Text {
+                text: "Drop to add";
+                font-family: Theme.font-title;
+                font-size: 20px;
+                font-weight: 700;
+                color: Theme.accent;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "Release to add photos or folders.";
+                font-family: Theme.font-ui;
+                font-size: Theme.modal-fs-body;
+                color: Theme.modal-text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

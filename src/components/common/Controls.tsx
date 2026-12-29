@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { RiCheckLine as Check } from '@remixicon/react';
 import { ChangeEvent } from 'react';
 
 interface CheckboxProps {
@@ -49,7 +49,7 @@ export function Checkbox({
               : 'bg-[var(--cf-ctrl-fill)] hover:bg-[var(--cf-ctrl-fill-hover)]'
           }`}
         >
-          {checked && <Check className="w-2.5 h-2.5" strokeWidth={3} aria-hidden="true" />}
+          {checked && <Check className="w-2.5 h-2.5" aria-hidden="true" />}
         </span>
       </span>
       {label && (
@@ -104,7 +104,7 @@ export function Switch({
         }`}
       >
         <span
-          className={`absolute top-[2px] left-[2px] w-[var(--cf-switch-knob)] h-[var(--cf-switch-knob)] rounded-full bg-white border-0 shadow-none transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`absolute top-[2px] left-[2px] w-[var(--cf-switch-knob)] h-[var(--cf-switch-knob)] rounded-full bg-[var(--cf-surface)] border-0 shadow-none transition-transform duration-[var(--cf-dur-std)] ease-[var(--cf-ease-out)] ${
             checked ? 'translate-x-4' : 'translate-x-0'
           }`}
         />

@@ -1,13 +1,4 @@
-import {
-  Columns2,
-  Image as ImageIcon,
-  Layers,
-  Link2,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
-} from 'lucide-react';
+import { RiLayoutColumnLine as Columns2, RiImageLine as ImageIcon, RiStackLine as Layers, RiLink as Link2, RiLayoutLeftLine as PanelLeftClose, RiLayoutLeft2Line as PanelLeftOpen, RiLayoutRightLine as PanelRightClose, RiLayoutRight2Line as PanelRightOpen } from '@remixicon/react';
 import { useState } from 'react';
 import { SURFACE_CARD } from '../theme/tokens';
 import { DuplicateGroup, ImageMember } from '../types/simulator';
@@ -52,7 +43,7 @@ export function StudioStagePane({
       {showGroupsSidebar ? (
         <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
       ) : (
-        <PanelLeftOpen className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
+        <PanelLeftOpen className="w-4 h-4 text-[var(--cf-accent-brand)]" aria-hidden="true" />
       )}
     </IconButton>
   );
@@ -69,7 +60,7 @@ export function StudioStagePane({
       {showDetailsSidebar ? (
         <PanelRightClose className="w-4 h-4" aria-hidden="true" />
       ) : (
-        <PanelRightOpen className="w-4 h-4 text-[#2563EB]" aria-hidden="true" />
+        <PanelRightOpen className="w-4 h-4 text-[var(--cf-accent-brand)]" aria-hidden="true" />
       )}
     </IconButton>
   );
@@ -83,11 +74,11 @@ export function StudioStagePane({
             {detailsToggleBtn}
           </div>
           <div className="flex-1 flex flex-col items-center justify-center text-center p-6">
-            <ImageIcon className="w-10 h-10 text-[#98A2B3] mb-2.5" aria-hidden="true" />
-            <p className="text-[14px] font-semibold text-[#0B0F19]">
+            <ImageIcon className="w-10 h-10 text-[var(--cf-icon-muted)] mb-2.5" aria-hidden="true" />
+            <p className="text-[14px] font-semibold text-[var(--cf-text-strong)]">
               No Duplicate Group Selected
             </p>
-            <p className="text-[12px] text-[#667085] mt-1">
+            <p className="text-[12px] text-[var(--cf-text-muted)] mt-1">
               Select a group from the queue to compare images
             </p>
           </div>
@@ -128,12 +119,12 @@ export function StudioStagePane({
     {
       member: primaryKeep,
       role: primaryKeep.selectedForRemoval ? 'Remove' : 'Keep',
-      roleColor: primaryKeep.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#15803D]',
+      roleColor: primaryKeep.selectedForRemoval ? 'text-[var(--cf-status-danger-ink)]' : 'text-[var(--cf-status-safe-ink)]',
     },
     {
       member: candidate,
       role: candidate.selectedForRemoval ? 'Remove' : 'Compare',
-      roleColor: candidate.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#2563EB]',
+      roleColor: candidate.selectedForRemoval ? 'text-[var(--cf-status-danger-ink)]' : 'text-[var(--cf-accent-brand)]',
     },
   ];
 
@@ -144,7 +135,7 @@ export function StudioStagePane({
         <div className="flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0 flex items-center gap-2.5">
             {groupsToggleBtn}
-            <h2 className="text-[15px] font-bold text-[#0B0F19] truncate">
+            <h2 className="text-[15px] font-bold text-[var(--cf-text-strong)] truncate">
               {group.title}
             </h2>
             <span className="text-[12px] font-semibold text-[var(--cf-accent)] tabular-nums shrink-0">
@@ -173,14 +164,14 @@ export function StudioStagePane({
                   <span className={`text-[12px] font-bold shrink-0 ${roleColor}`}>
                     {role}
                   </span>
-                  <span className="text-[13px] font-semibold text-[#0B0F19] truncate flex-1">
+                  <span className="text-[13px] font-semibold text-[var(--cf-text-strong)] truncate flex-1">
                     {member.fileName}
                   </span>
-                  <span className="text-[12px] font-mono text-[#667085] tabular-nums shrink-0">
+                  <span className="text-[12px] font-mono text-[var(--cf-text-muted)] tabular-nums shrink-0">
                     {member.width}×{member.height}
                   </span>
                 </div>
-                <div className="flex-1 min-h-0 rounded-[12px] bg-[#F8F9FB] p-3 flex items-center justify-center overflow-hidden">
+                <div className="flex-1 min-h-0 rounded-[12px] bg-[var(--cf-surface-subtle)] p-3 flex items-center justify-center overflow-hidden">
                   <SafeImage
                     src={member.imageUrl}
                     alt={`${role}: ${member.fileName}`}
@@ -193,7 +184,7 @@ export function StudioStagePane({
           </div>
         ) : (
           <div className="flex-1 min-h-0 flex flex-col gap-3">
-            <div className="relative flex-1 min-h-0 rounded-[12px] overflow-hidden bg-[#F8F9FB]">
+            <div className="relative flex-1 min-h-0 rounded-[12px] overflow-hidden bg-[var(--cf-surface-subtle)]">
               <div className="absolute inset-0 p-3">
                 <SafeImage
                   src={candidate.imageUrl}
@@ -212,20 +203,20 @@ export function StudioStagePane({
                 />
               </div>
               <div
-                className="absolute top-0 bottom-0 w-0.5 bg-[#2563EB] pointer-events-none flex items-center justify-center"
+                className="absolute top-0 bottom-0 w-0.5 bg-[var(--cf-accent-brand)] pointer-events-none flex items-center justify-center"
                 style={{ left: `${wipePercent}%` }}
               >
-                <span className="w-3 h-7 rounded-full bg-[#2563EB] border-2 border-white shadow-sm" />
+                <span className="w-3 h-7 rounded-full bg-[var(--cf-accent-brand)] border-2 border-[var(--cf-surface)] shadow-sm" />
               </div>
-              <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-[7px] bg-white/95 border border-[#E6E8EE] shadow-sm text-[12px] font-semibold text-[#15803D]">
+              <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-[7px] bg-[var(--cf-surface)]/95 border border-[var(--cf-hairline)] shadow-sm text-[12px] font-semibold text-[var(--cf-status-safe-ink)]">
                 Keep: {primaryKeep.fileName}
               </div>
-              <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-[7px] bg-white/95 border border-[#E6E8EE] shadow-sm text-[12px] font-semibold text-[#DC2626]">
+              <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-[7px] bg-[var(--cf-surface)]/95 border border-[var(--cf-hairline)] shadow-sm text-[12px] font-semibold text-[var(--cf-status-danger-ink)]">
                 Compare: {candidate.fileName}
               </div>
             </div>
 
-            <div className="flex items-center gap-3 text-[12px] text-[#475467] shrink-0 px-0.5">
+            <div className="flex items-center gap-3 text-[12px] text-[var(--cf-text-subtle)] shrink-0 px-0.5">
               <span className="font-medium whitespace-nowrap">Overlay wipe</span>
               <input
                 type="range"
@@ -236,7 +227,7 @@ export function StudioStagePane({
                 aria-label="Overlay comparison wipe slider"
                 className="cf-slider flex-1"
               />
-              <span className="font-mono tabular-nums w-10 text-right text-[#0B0F19] font-semibold">
+              <span className="font-mono tabular-nums w-10 text-right text-[var(--cf-text-strong)] font-semibold">
                 {wipePercent}%
               </span>
             </div>
@@ -264,10 +255,10 @@ export function StudioStagePane({
       {/* Clean Horizontal Visual Copies Filmstrip */}
       <div className={`h-[196px] shrink-0 p-3.5 flex flex-col gap-2.5 ${SURFACE_CARD}`}>
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <span className="text-[13px] font-bold text-[#0B0F19] tabular-nums">
+          <span className="text-[13px] font-bold text-[var(--cf-text-strong)] tabular-nums">
             Copies in Group ({group.members.length})
           </span>
-          <span className="text-[12px] text-[#667085]">
+          <span className="text-[12px] text-[var(--cf-text-muted)]">
             Click card to inspect · Toggle checkbox to queue for Recycle Bin
           </span>
         </div>
@@ -281,13 +272,13 @@ export function StudioStagePane({
                 onClick={() => onSelectCandidate(member.id)}
                 className={`w-[208px] shrink-0 rounded-[11px] p-2 flex flex-col gap-2 cursor-pointer transition-colors border ${
                   isFocused
-                    ? 'bg-[#EFF6FF] border-[#2563EB]'
+                    ? 'bg-[var(--cf-accent-brand-soft)] border-[var(--cf-accent-brand)]'
                     : member.selectedForRemoval
-                      ? 'bg-white border-[#FECACA] hover:bg-[#FEF2F2]/40'
-                      : 'bg-white border-[#E6E8EE] hover:bg-[#F8F9FB]'
+                      ? 'bg-[var(--cf-surface)] border-[var(--cf-status-danger-border)] hover:bg-[var(--cf-status-danger-tint)]/40'
+                      : 'bg-[var(--cf-surface)] border-[var(--cf-hairline)] hover:bg-[var(--cf-surface-subtle)]'
                 }`}
               >
-                <div className="h-[80px] rounded-[7px] overflow-hidden bg-[#F8F9FB]">
+                <div className="h-[80px] rounded-[7px] overflow-hidden bg-[var(--cf-surface-subtle)]">
                   <SafeImage
                     src={member.imageUrl}
                     alt={member.fileName}
@@ -306,18 +297,18 @@ export function StudioStagePane({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[12px] font-semibold text-[#0B0F19] truncate">
+                      <span className="text-[12px] font-semibold text-[var(--cf-text-strong)] truncate">
                         {member.fileName}
                       </span>
                       <span
                         className={`text-[11px] font-bold shrink-0 ${
-                          member.selectedForRemoval ? 'text-[#DC2626]' : 'text-[#15803D]'
+                          member.selectedForRemoval ? 'text-[var(--cf-status-danger-ink)]' : 'text-[var(--cf-status-safe-ink)]'
                         }`}
                       >
                         {member.selectedForRemoval ? 'Remove' : 'Keep'}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[#667085] tabular-nums truncate flex items-center gap-1">
+                    <div className="mt-0.5 text-[11px] text-[var(--cf-text-muted)] tabular-nums truncate flex items-center gap-1">
                       <span>
                         {member.width}×{member.height}
                       </span>
@@ -328,10 +319,10 @@ export function StudioStagePane({
                           : formatBytes(member.sizeBytes)}
                       </span>
                       {member.isHardLinkSibling && (
-                        <Link2 className="w-3 h-3 text-[#2563EB] shrink-0" aria-hidden="true" />
+                        <Link2 className="w-3 h-3 text-[var(--cf-accent-brand)] shrink-0" aria-hidden="true" />
                       )}
                       {member.recycleSupport !== 'supported' && (
-                        <span className="text-[#B45309] font-semibold">· UNC</span>
+                        <span className="text-[var(--cf-status-warn)] font-semibold">· UNC</span>
                       )}
                     </div>
                   </div>

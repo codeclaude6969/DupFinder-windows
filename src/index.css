@@ -2,12 +2,12 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-sans: "DM Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  /* Palette tokens (synced with clearframe/ui/theme.slint) */
+  /* Palette tokens (synced with prism/ui/theme.slint) */
   --cf-canvas: #f5f6f8;
   --cf-rail: #fafafb;
   --cf-surface: #ffffff;
@@ -19,7 +19,7 @@
   --cf-text-strong: #0b0f19;
   --cf-text: #1f2937;
   --cf-text-muted: #6b7280;
-  /* macOS minimal accents (synced with clearframe/ui/theme.slint) */
+  /* macOS minimal accents (synced with prism/ui/theme.slint) */
   --cf-accent: #007aff;
   --cf-accent-hover: #0066d6;
   --cf-accent-pressed: #0055b3;
@@ -72,6 +72,42 @@
   --cf-radius-modal-ctrl: 12px;
   --cf-radius-modal-media: 16px;
 
+  /* Status, overlay, scrim & subtle UI tokens (single source of truth) */
+  --cf-text-disabled: #9ca3af;
+  --cf-text-subtle: #475467;
+  --cf-icon-muted: #98a2b3;
+  --cf-border-hover: #d1d5df;
+  --cf-scrollbar-hover: #9ca3af;
+  --cf-surface-subtle: #f8f9fb;
+  --cf-drop-scrim: #007aff18;
+  --cf-import-veil-start: rgba(255, 255, 255, 0.92);
+  --cf-import-veil-end: rgba(255, 255, 255, 0);
+  --cf-status-safe: #10b981;
+  --cf-status-safe-bg: #f0fdf4;
+  --cf-status-safe-text: #166534;
+  --cf-status-safe-ink: #15803d;
+  --cf-status-warn: #b45309;
+  --cf-status-warn-bg: #fffbeb;
+  --cf-status-warn-text: #92400e;
+  --cf-status-danger-text: #991b1b;
+  --cf-status-danger-ink: #dc2626;
+  --cf-status-danger-border: #fecaca;
+  --cf-status-danger-tint: #fef2f2;
+  --cf-accent-brand: #2563eb;
+  --cf-accent-brand-soft: #eff6ff;
+  --cf-accent-mark-bg: #eff4ff;
+
+  /* Centralized motion tokens */
+  --cf-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --cf-dur-fast: 120ms;
+  --cf-dur-std: 150ms;
+  --cf-dur-overlay: 160ms;
+  --cf-dur-modal: 200ms;
+  --cf-dur-pill: 220ms;
+  --cf-dur-enter: 240ms;
+  --cf-radius-group: 14px;
+  --cf-radius-modal-overlay: 18px;
+
   /* Modern flat HUD toast tokens (0 border, 0 shadow) */
   --cf-toast-bg: #1c1c1e;
   --cf-toast-text: #ffffff;
@@ -120,10 +156,10 @@ input[type='range'].cf-slider::-webkit-slider-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #ffffff;
+  background: var(--cf-surface);
   border: 1px solid var(--cf-ctrl-border);
   box-shadow: none;
-  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), border-color 120ms ease-out;
+  transition: transform var(--cf-dur-fast) var(--cf-ease-out), border-color var(--cf-dur-fast) ease-out;
 }
 
 input[type='range'].cf-slider::-webkit-slider-thumb:hover {
@@ -135,7 +171,7 @@ input[type='range'].cf-slider::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #ffffff;
+  background: var(--cf-surface);
   border: 1px solid var(--cf-ctrl-border);
   box-shadow: none;
 }
@@ -156,5 +192,88 @@ input[type='range'].cf-slider::-moz-range-thumb {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: var(--cf-scrollbar-hover);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@keyframes cf-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cf-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cf-enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cf-progress-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.cf-fade-in {
+  animation: cf-fade-in var(--cf-dur-overlay) var(--cf-ease-out) both;
+}
+
+.cf-modal-in {
+  animation: cf-modal-in var(--cf-dur-modal) var(--cf-ease-out) both;
+}
+
+.cf-enter-up {
+  animation: cf-enter-up var(--cf-dur-enter) var(--cf-ease-out) both;
+}
+
+.cf-progress-sheen {
+  animation: cf-progress-sheen 1.5s linear infinite;
+}
+
+.cf-import-veil {
+  background: radial-gradient(
+    circle at center,
+    var(--cf-import-veil-start) 38%,
+    var(--cf-import-veil-end) 78%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .cf-fade-in,
+  .cf-modal-in,
+  .cf-enter-up,
+  .cf-progress-sheen {
+    animation: none !important;
+  }
 }

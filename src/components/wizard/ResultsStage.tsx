@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, LayoutGrid, List, MoreHorizontal, Search, Trash2, X } from 'lucide-react';
+import { RiArrowDownSLine as ChevronDown, RiEyeLine as Eye, RiGridLine as LayoutGrid, RiListCheck as List, RiMoreFill as MoreHorizontal, RiSearchLine as Search, RiDeleteBinLine as Trash2, RiCloseLine as X } from '@remixicon/react';
 import { useEffect, useRef, useState } from 'react';
 import { INPUT_FIELD, POPOVER_SURFACE, SURFACE_CARD } from '../../theme/tokens';
 import {
@@ -49,6 +49,7 @@ interface ResultsStageProps {
   onSelectCandidate: (memberId: string) => void;
   onToggleMemberSelection: (groupId: string, memberId: string) => void;
   onKeepOnlyMember: (groupId: string, memberId: string) => void;
+  onDismissGroup: (groupId: string) => void;
   onRequestBatchDelete: (scope: BatchRecycleScope) => void;
   onOpenSettings: () => void;
   onBack: () => void;
@@ -86,6 +87,7 @@ export function ResultsStage({
   onSelectCandidate,
   onToggleMemberSelection,
   onKeepOnlyMember,
+  onDismissGroup,
   onRequestBatchDelete,
   onOpenSettings,
   onBack,
@@ -142,6 +144,7 @@ export function ResultsStage({
           onSelectGroup={onSelectGroup}
           onToggleBatchGroup={onToggleBatchGroup}
           onToggleAllVisibleBatch={onToggleAllVisibleBatch}
+          onDismissGroup={onDismissGroup}
           onBack={onBack}
         />
 
@@ -202,7 +205,7 @@ export function ResultsStage({
                     </IconButton>
 
                     {groupMenuOpen && (
-                      <div className={`absolute right-0 top-8 z-30 w-44 ${POPOVER_SURFACE} p-1`}>
+                      <div className={`absolute right-0 top-8 z-30 w-52 ${POPOVER_SURFACE} p-1`}>
                         <button
                           type="button"
                           onClick={() => {
@@ -223,6 +226,16 @@ export function ResultsStage({
                           className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
                         >
                           Keep best quality
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGroupMenuOpen(false);
+                            onDismissGroup(activeGroup.id);
+                          }}
+                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+                        >
+                          Remove group (keep files)
                         </button>
                         <button
                           type="button"

@@ -1,4 +1,4 @@
-import { Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { RiDeleteBinLine as Trash2, RiCloseLine as X, RiZoomInLine as ZoomIn, RiZoomOutLine as ZoomOut } from '@remixicon/react';
 import { CSSProperties, MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from 'react';
 import { useSmoothZoom } from '../../hooks/useSmoothZoom';
 import { DuplicateGroup, ImageMember } from '../../types/simulator';

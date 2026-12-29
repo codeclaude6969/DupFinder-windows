@@ -1,4 +1,4 @@
-import { Check, Maximize2, MoreHorizontal, Trash2 } from 'lucide-react';
+import { RiCheckLine as Check, RiFullscreenLine as Maximize2, RiMoreFill as MoreHorizontal, RiDeleteBinLine as Trash2 } from '@remixicon/react';
 import { useEffect, useRef, useState } from 'react';
 import { POPOVER_SURFACE } from '../../theme/tokens';
 import { DuplicateGroup, ImageMember } from '../../types/simulator';
@@ -56,7 +56,7 @@ export function ResultsGridView({
                   : 'bg-white/85 text-transparent group-hover:bg-white'
               }`}
             >
-              <Check className="w-2.5 h-2.5" strokeWidth={3} aria-hidden="true" />
+              <Check className="w-2.5 h-2.5" aria-hidden="true" />
             </button>
 
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">

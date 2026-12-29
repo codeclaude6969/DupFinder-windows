@@ -1,4 +1,4 @@
-import { Check, Copy } from 'lucide-react';
+import { RiCheckLine as Check, RiFileCopyLine as Copy } from '@remixicon/react';
 import { useState } from 'react';
 import { SourceFileEntry } from '../data/sourceSnapshot';
 import { SURFACE_CARD } from '../theme/tokens';
@@ -30,8 +30,8 @@ export function CodeInspectorView({
     <main className="flex-1 p-6 max-w-6xl w-full mx-auto flex flex-col gap-4 overflow-hidden">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-lg font-bold text-[#0B0F19]">{title}</h1>
-          <p className="text-xs text-[#475467] mt-0.5">{subtitle}</p>
+          <h1 className="text-lg font-bold text-[var(--cf-text-strong)]">{title}</h1>
+          <p className="text-xs text-[var(--cf-text-subtle)] mt-0.5">{subtitle}</p>
         </div>
       </div>
 
@@ -46,14 +46,14 @@ export function CodeInspectorView({
                 onClick={() => setSelectedPath(file.path)}
                 className={`text-left p-2.5 rounded-[9px] transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#EFF6FF] text-[#0B0F19] ring-1 ring-[#2563EB]/30'
-                    : 'bg-white hover:bg-[#F8F9FB] text-[#475467]'
+                    ? 'bg-[var(--cf-accent-brand-soft)] text-[var(--cf-text-strong)] ring-1 ring-[var(--cf-accent-brand)]/30'
+                    : 'bg-[var(--cf-surface)] hover:bg-[var(--cf-surface-subtle)] text-[var(--cf-text-subtle)]'
                 }`}
               >
-                <div className="text-xs font-mono font-semibold text-[#0B0F19] truncate">
+                <div className="text-xs font-mono font-semibold text-[var(--cf-text-strong)] truncate">
                   {file.path}
                 </div>
-                <div className="text-[11px] text-[#667085] mt-0.5 leading-snug">
+                <div className="text-[11px] text-[var(--cf-text-muted)] mt-0.5 leading-snug">
                   {file.role}
                 </div>
               </button>
@@ -63,34 +63,34 @@ export function CodeInspectorView({
 
         {activeFile && (
           <div className={`${SURFACE_CARD} flex flex-col overflow-hidden`}>
-            <div className="px-4 py-3 border-b border-[#E6E8EE] bg-[#F8F9FB] flex items-center justify-between gap-4">
+            <div className="px-4 py-3 border-b border-[var(--cf-hairline)] bg-[var(--cf-surface-subtle)] flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="text-xs font-mono font-semibold text-[#0B0F19] truncate">
+                <div className="text-xs font-mono font-semibold text-[var(--cf-text-strong)] truncate">
                   {activeFile.path}
                 </div>
-                <div className="text-[11px] text-[#667085] truncate">
+                <div className="text-[11px] text-[var(--cf-text-muted)] truncate">
                   {activeFile.role}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white border border-[#E6E8EE] rounded-[8px] text-[#0B0F19] hover:bg-[#F8F9FB] hover:border-[#D1D5DF] transition-colors shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[var(--cf-surface)] border border-[var(--cf-hairline)] rounded-[8px] text-[var(--cf-text-strong)] hover:bg-[var(--cf-surface-subtle)] hover:border-[var(--cf-border-hover)] transition-colors shrink-0 cursor-pointer"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#15803D]" aria-hidden="true" />
+                    <Check className="w-3.5 h-3.5 text-[var(--cf-status-safe-ink)]" aria-hidden="true" />
                     Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-[#475467]" aria-hidden="true" />
+                    <Copy className="w-3.5 h-3.5 text-[var(--cf-text-subtle)]" aria-hidden="true" />
                     Copy
                   </>
                 )}
               </button>
             </div>
-            <pre className="flex-1 p-4 overflow-auto text-xs font-mono leading-relaxed text-[#0B0F19] bg-white">
+            <pre className="flex-1 p-4 overflow-auto text-xs font-mono leading-relaxed text-[var(--cf-text-strong)] bg-[var(--cf-surface)]">
               <code>{activeFile.code}</code>
             </pre>
           </div>

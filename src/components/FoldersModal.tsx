@@ -1,4 +1,5 @@
-import { Folder, Plus, X } from 'lucide-react';
+import { RiAddLine as Plus, RiCloseLine as X } from '@remixicon/react';
+import { MODAL_GROUP_SURFACE } from '../theme/tokens';
 import { ScanFolder } from '../types/simulator';
 import {
   Button,
@@ -6,6 +7,7 @@ import {
   FlatModal,
   IconButton,
   ModalButton,
+  SourceIcon,
 } from './common';
 
 interface FoldersModalProps {
@@ -36,7 +38,7 @@ export function FoldersModal({
   return (
     <FlatModal
       isOpen={isOpen}
-      title="Scan Folders"
+      title="Scan Sources"
       titleId="folders-modal-title"
       onClose={onClose}
       maxWidthClass="max-w-[480px]"
@@ -65,14 +67,14 @@ export function FoldersModal({
         </>
       }
     >
-      <div className="rounded-[14px] bg-[#FAFAFB] max-h-[300px] overflow-y-auto px-3 py-1">
+      <div className={`${MODAL_GROUP_SURFACE} max-h-[300px] overflow-y-auto px-3 py-1`}>
         {folders.length === 0 ? (
           <div className="py-10 text-center flex flex-col gap-1">
             <span className="text-[12.5px] font-medium text-[var(--cf-modal-text)]">
-              No folders added yet.
+              No folders or images added yet.
             </span>
             <span className="text-[12px] text-[var(--cf-modal-text-muted)]">
-              Drop folders anywhere or add one below.
+              Drop photos or folders anywhere, or add one below.
             </span>
           </div>
         ) : (
@@ -87,11 +89,11 @@ export function FoldersModal({
                 onChange={() => onToggleFolder(folder.id)}
                 ariaLabel={`Include ${folder.label}`}
               />
-              <Folder
+              <SourceIcon
+                isFile={folder.isFile}
                 className={`w-3.5 h-3.5 shrink-0 ${
                   folder.enabled ? 'text-[var(--cf-accent)]' : 'text-[var(--cf-modal-text-muted)]'
                 }`}
-                aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
                 <div className="text-[12.5px] font-medium text-[var(--cf-modal-text)] truncate leading-tight">

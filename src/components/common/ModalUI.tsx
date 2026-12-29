@@ -1,6 +1,15 @@
 import { ReactNode } from 'react';
-import { X } from 'lucide-react';
-import { MODAL_DIVIDER, MODAL_FIELD, MODAL_MEDIA, MODAL_SCRIM, MODAL_SURFACE } from '../../theme/tokens';
+import { RiCloseLine as X } from '@remixicon/react';
+import {
+  FOCUS_RING,
+  MODAL_DIVIDER,
+  MODAL_FIELD,
+  MODAL_GROUP_SURFACE,
+  MODAL_MEDIA,
+  MODAL_SCRIM,
+  MODAL_SURFACE,
+  PRESS_TRANSITION,
+} from '../../theme/tokens';
 
 interface FlatModalProps {
   isOpen: boolean;
@@ -30,11 +39,11 @@ export function FlatModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className={MODAL_SCRIM}
+      className={`${MODAL_SCRIM} cf-fade-in`}
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} ${MODAL_SURFACE} p-6 flex flex-col max-h-[90vh] overflow-hidden`}
+        className={`w-full ${maxWidthClass} ${MODAL_SURFACE} cf-modal-in p-6 flex flex-col max-h-[90vh] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative flex items-center justify-center mb-5 shrink-0 min-h-[32px]">
@@ -49,7 +58,7 @@ export function FlatModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-0 bg-transparent text-[var(--cf-modal-text-muted)] hover:text-[var(--cf-modal-text)] hover:bg-[var(--cf-ctrl-fill)] inline-flex items-center justify-center cursor-pointer transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)]"
+              className={`absolute right-0 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full border-0 bg-transparent text-[var(--cf-modal-text-muted)] hover:text-[var(--cf-modal-text)] hover:bg-[var(--cf-ctrl-fill)] inline-flex items-center justify-center cursor-pointer transition-colors duration-[var(--cf-dur-fast)] ${FOCUS_RING}`}
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -139,7 +148,7 @@ export function ModalButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`h-[var(--cf-modal-btn-h)] px-[18px] rounded-[var(--cf-radius-modal-ctrl)] border-0 shadow-none text-[13px] font-semibold inline-flex items-center justify-center whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cf-accent)] ${MODAL_BTN_CLASSES[tone]}`}
+      className={`h-[var(--cf-modal-btn-h)] px-[18px] rounded-[var(--cf-radius-modal-ctrl)] border-0 shadow-none text-[13px] font-semibold inline-flex items-center justify-center whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${PRESS_TRANSITION} ${FOCUS_RING} ${MODAL_BTN_CLASSES[tone]}`}
     >
       {children}
     </button>
@@ -189,7 +198,7 @@ export function ModalSectionGroup({ label, children }: ModalSectionGroupProps) {
           {label}
         </div>
       )}
-      <div className="rounded-[14px] bg-[#FAFAFB] px-3.5 flex flex-col">
+      <div className={`${MODAL_GROUP_SURFACE} px-3.5 flex flex-col`}>
         {children}
       </div>
     </div>
