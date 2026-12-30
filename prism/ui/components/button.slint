@@ -171,7 +171,6 @@ export component AppIconButton inherits Rectangle {
     if root.badge-count > 0 : Rectangle {
         x: parent.width - self.width + 5px;
         y: -5px;
-        min-width: Theme.badge-size;
         width: Math.max(Theme.badge-size, badge-txt.preferred-width + 6px);
         height: Theme.badge-size;
         border-radius: Theme.badge-size / 2;
