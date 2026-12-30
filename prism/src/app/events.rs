@@ -169,7 +169,9 @@ pub fn wire_batch_and_recycle_callbacks(window: &AppWindow, state: &Arc<Mutex<Ap
             if group_id < 0 {
                 return;
             }
-            let removed = state_ref.lock().is_ok_and(|mut g| g.dismiss_group(group_id as u64));
+            let removed = state_ref
+                .lock()
+                .is_ok_and(|mut g| g.dismiss_group(group_id as u64));
             if removed {
                 if let Some(win) = weak.upgrade() {
                     let fb = RecycleFeedback {
