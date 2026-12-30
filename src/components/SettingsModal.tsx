@@ -140,7 +140,7 @@ export function SettingsModal({
             <MirazKbrLogo className="w-7 h-7 text-[var(--cf-text-strong)] shrink-0" />
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-[var(--cf-text-strong)] tabular-nums leading-tight">
-                Prism v0.3.43
+                Prism v0.3.45
               </p>
               <p className="text-[11px] text-[var(--cf-text-muted)] truncate mt-0.5">
                 Developed by mirazKBR · com.mirazkbr.prism

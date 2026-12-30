@@ -24,57 +24,57 @@ const ARC_TILES: { id: number; className: string }[] = [
   {
     id: 0,
     className:
-      'left-[170px] top-[425px] rotate-0 bg-[linear-gradient(135deg,#D9CDE0,#A79AA8)] shadow-[0_0_34px_6px_rgba(201,169,201,0.45)]',
+      'left-[170px] top-[425px] rotate-0 bg-[linear-gradient(135deg,#9BC2F2,#5A8ED6)] shadow-[0_0_34px_6px_rgba(111,167,235,0.45)]',
   },
   {
     id: 1,
     className:
-      'left-[187px] top-[320px] -rotate-[72deg] bg-[linear-gradient(135deg,#FFA51F,#F26A00)] shadow-[0_0_34px_6px_rgba(255,138,0,0.45)]',
+      'left-[187px] top-[320px] -rotate-[72deg] bg-[linear-gradient(135deg,#FFA53B,#E65A00)] shadow-[0_0_34px_6px_rgba(255,120,31,0.45)]',
   },
   {
     id: 2,
     className:
-      'left-[235px] top-[225px] -rotate-[54deg] bg-[linear-gradient(135deg,#F6B3EE,#DB7FD6)] shadow-[0_0_34px_6px_rgba(232,121,217,0.45)]',
+      'left-[235px] top-[225px] -rotate-[54deg] bg-[linear-gradient(135deg,#FF6EC7,#D4208C)] shadow-[0_0_34px_6px_rgba(240,56,168,0.45)]',
   },
   {
     id: 3,
     className:
-      'left-[310px] top-[150px] -rotate-[36deg] bg-[linear-gradient(135deg,#27C4E8,#0C8FB8)] shadow-[0_0_34px_6px_rgba(16,175,224,0.45)]',
+      'left-[310px] top-[150px] -rotate-[36deg] bg-[linear-gradient(135deg,#48C4F5,#0D78C9)] shadow-[0_0_34px_6px_rgba(30,160,235,0.45)]',
   },
   {
     id: 4,
     className:
-      'left-[405px] top-[102px] -rotate-[18deg] bg-[linear-gradient(135deg,#4A4A4E,#222226)] shadow-[0_0_34px_6px_rgba(119,119,127,0.45)]',
+      'left-[405px] top-[102px] -rotate-[18deg] bg-[linear-gradient(135deg,#BA1E1A,#4D0504)] shadow-[0_0_34px_6px_rgba(166,22,20,0.45)]',
   },
   {
     id: 5,
     className:
-      'left-[510px] top-[85px] rotate-0 bg-[linear-gradient(135deg,#C79CFF,#7A55F0)] shadow-[0_0_34px_6px_rgba(124,77,255,0.45)]',
+      'left-[510px] top-[85px] rotate-0 bg-[linear-gradient(135deg,#B86BFF,#7416D1)] shadow-[0_0_34px_6px_rgba(155,48,255,0.45)]',
   },
   {
     id: 6,
     className:
-      'left-[615px] top-[102px] rotate-[18deg] bg-[linear-gradient(135deg,#F4F2F1,#BDB9B8)] shadow-[0_0_34px_6px_rgba(183,178,180,0.45)]',
+      'left-[615px] top-[102px] rotate-[18deg] bg-[linear-gradient(135deg,#8CD9FA,#3AAAE0)] shadow-[0_0_34px_6px_rgba(95,196,245,0.45)]',
   },
   {
     id: 7,
     className:
-      'left-[710px] top-[150px] rotate-[36deg] bg-[linear-gradient(135deg,#FF5A14,#C92400)] shadow-[0_0_34px_6px_rgba(255,74,10,0.45)]',
+      'left-[710px] top-[150px] rotate-[36deg] bg-[linear-gradient(135deg,#FF6A45,#E02B14)] shadow-[0_0_34px_6px_rgba(255,72,36,0.45)]',
   },
   {
     id: 8,
     className:
-      'left-[785px] top-[225px] rotate-[54deg] bg-[linear-gradient(135deg,#2D55E8,#12248C)] shadow-[0_0_34px_6px_rgba(45,85,232,0.45)]',
+      'left-[785px] top-[225px] rotate-[54deg] bg-[linear-gradient(135deg,#3576EB,#0E349E)] shadow-[0_0_34px_6px_rgba(26,90,224,0.45)]',
   },
   {
     id: 9,
     className:
-      'left-[833px] top-[320px] rotate-[72deg] bg-[linear-gradient(135deg,#35E08A,#0C9C5A)] shadow-[0_0_34px_6px_rgba(18,210,119,0.45)]',
+      'left-[833px] top-[320px] rotate-[72deg] bg-[linear-gradient(135deg,#3575E6,#113C9E)] shadow-[0_0_34px_6px_rgba(34,96,216,0.45)]',
   },
   {
     id: 10,
     className:
-      'left-[850px] top-[425px] rotate-0 bg-[linear-gradient(135deg,#7A1008,#240302)] shadow-[0_0_34px_6px_rgba(224,38,26,0.45)]',
+      'left-[850px] top-[425px] rotate-0 bg-[linear-gradient(135deg,#E84D52,#A81C22)] shadow-[0_0_34px_6px_rgba(212,45,53,0.45)]',
   },
 ];
 
@@ -175,7 +175,7 @@ export function WelcomeStage({
             className={`absolute w-[80px] h-[80px] rounded-[20px] overflow-hidden ${tile.className}`}
           >
             <img
-              src={`/assets/tiles/${tile.id}.svg`}
+              src={`/assets/tiles/${tile.id}.jpg`}
               alt=""
               aria-hidden="true"
               className="w-full h-full object-cover pointer-events-none"
