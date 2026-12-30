@@ -1,11 +1,9 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, AppSegmentTab, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppSegmentedShell, HairlineDivider } from "./common.slint";
 import { ComparisonMetadata } from "./group_row.slint";
-import { CloseIcon, ZoomInIcon, ZoomOutIcon } from "./icons.slint";
 import { ZoomableComparePane } from "./large_viewer_canvas.slint";
 import { LargeViewerHudBar } from "./large_viewer_hud.slint";
 import { ZoomableWipeStage } from "./large_viewer_wipe.slint";
+import { ResultBtn, ResultSegItem, ResultSegTrack } from "./result_primitives.slint";
 
 export component LargeImageViewer inherits Rectangle {
     in property <bool> visible-viewer: false;
@@ -13,7 +11,7 @@ export component LargeImageViewer inherits Rectangle {
     in property <ComparisonMetadata> meta;
     in property <image> keep-preview;
     in property <image> candidate-preview;
-    in-out property <int> compare-mode: 0; // 0: Side by Side, 1: Drag Wipe
+    in-out property <int> compare-mode: 0; // 0: Side by side, 1: Drag wipe
     in-out property <int> wipe-percent: 50;
     in-out property <bool> viewing-compare: true;
     in-out property <float> zoom-scale: 1.0;
@@ -30,265 +28,208 @@ export component LargeImageViewer inherits Rectangle {
     callback open-external(int, int);
     callback open-with(int, int);
     callback reveal-in-folder(int, int);
+    callback keep-only-member(int, int);
     callback request-single-recycle(int, int, string);
 
     if root.visible-viewer : Rectangle {
         width: 100%;
         height: 100%;
-        background: Theme.window-bg;
+        background: Theme.res-viewer-bg;
 
         TouchArea {}
 
         VerticalLayout {
-            // Minimal flat top toolbar (only essential controls)
-            Rectangle {
-                height: 44px;
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 14px;
+            padding-bottom: 14px;
+            spacing: 12px;
+
+            // Top row: Side by side | Drag wipe | 99% match   ...   −  Fit  +  Crisp  Done
+            HorizontalLayout {
+                height: 30px;
                 vertical-stretch: 0;
-                background: Theme.surface-card;
+                spacing: 12px;
 
-                VerticalLayout {
-                    HorizontalLayout {
-                        vertical-stretch: 1;
-                        padding-left: Theme.pad-main-h;
-                        padding-right: Theme.pad-main-h;
-                        spacing: Theme.gap;
+                ResultSegTrack {
+                    ResultSegItem {
+                        label: "Side by side";
+                        active: root.compare-mode == 0;
+                        clicked => { root.compare-mode = 0; }
+                    }
+                    ResultSegItem {
+                        label: "Drag wipe";
+                        active: root.compare-mode == 1;
+                        clicked => { root.compare-mode = 1; }
+                    }
+                }
 
-                        // Left: 2-way compare toggle + match percentage
-                        HorizontalLayout {
-                            horizontal-stretch: 1;
-                            spacing: Theme.gap;
+                Text {
+                    text: root.meta.cand_similarity;
+                    font-family: Theme.font-ui;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.res-accent;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
 
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 8px;
 
-                                AppSegmentedShell {
-                                    width: 192px;
-
-                                    AppSegmentTab {
-                                        label: "Side by Side";
-                                        active: root.compare-mode == 0;
-                                        active-color: Theme.accent;
-                                        clicked => { root.compare-mode = 0; }
-                                    }
-
-                                    AppSegmentTab {
-                                        label: "Drag Wipe";
-                                        active: root.compare-mode == 1;
-                                        active-color: Theme.accent;
-                                        clicked => { root.compare-mode = 1; }
-                                    }
-                                }
-                            }
-
-                            Text {
-                                text: root.meta.cand_similarity;
-                                font-family: Theme.font-ui;
-                                font-size: Theme.fs-small;
-                                font-weight: 600;
-                                color: Theme.accent;
-                                horizontal-stretch: 0;
-                                vertical-alignment: center;
-                            }
-
-                            Rectangle { horizontal-stretch: 1; }
-                        }
-
-                        // Center: Minimal zoom controls
-                        VerticalLayout {
-                            horizontal-stretch: 0;
-                            alignment: center;
-                            HorizontalLayout {
-                                spacing: Theme.gap-xs;
-
-                                AppIconButton {
-                                    size: ButtonSize.Sm;
-                                    accessible-text: "Zoom out";
-                                    clicked => {
-                                        if (root.zoom-scale <= 1.15) {
-                                            root.zoom-scale = 1.0;
-                                            root.pan-x = 0px;
-                                            root.pan-y = 0px;
-                                        } else {
-                                            root.pan-x = root.pan-x * 0.8;
-                                            root.pan-y = root.pan-y * 0.8;
-                                            root.zoom-scale = Math.max(1.0, root.zoom-scale / 1.25);
-                                        }
-                                    }
-                                    ZoomOutIcon { icon-color: Theme.text; }
-                                }
-
-                                AppButton {
-                                    label: root.is-fit ? "Fit" : (root.display-zoom-pct + "%");
-                                    size: ButtonSize.Sm;
-                                    variant: root.is-fit ? ButtonVariant.Secondary : ButtonVariant.Primary;
-                                    clicked => {
-                                        root.zoom-scale = 1.0;
-                                        root.pan-x = 0px;
-                                        root.pan-y = 0px;
-                                    }
-                                }
-
-                                AppIconButton {
-                                    size: ButtonSize.Sm;
-                                    accessible-text: "Zoom in";
-                                    clicked => {
-                                        root.zoom-scale = Math.min(8.0, Math.max(1.0, root.zoom-scale) * 1.25);
-                                    }
-                                    ZoomInIcon { icon-color: Theme.text; }
-                                }
-
-                                AppButton {
-                                    label: "Crisp";
-                                    size: ButtonSize.Sm;
-                                    variant: root.crisp-pixels ? ButtonVariant.Primary : ButtonVariant.Secondary;
-                                    clicked => {
-                                        root.crisp-pixels = !root.crisp-pixels;
-                                    }
-                                }
-                            }
-                        }
-
-                        // Right: Clean close button
-                        HorizontalLayout {
-                            horizontal-stretch: 1;
-                            alignment: end;
-
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-
-                                AppIconButton {
-                                    size: ButtonSize.Sm;
-                                    accessible-text: "Close compare viewer";
-                                    clicked => { root.close(); }
-                                    CloseIcon { icon-color: Theme.text; }
-                                }
+                    ResultBtn {
+                        label: "−";
+                        clicked => {
+                            if (root.zoom-scale <= 1.15) {
+                                root.zoom-scale = 1.0;
+                                root.pan-x = 0px;
+                                root.pan-y = 0px;
+                            } else {
+                                root.pan-x = root.pan-x * 0.8;
+                                root.pan-y = root.pan-y * 0.8;
+                                root.zoom-scale = Math.max(1.0, root.zoom-scale / 1.25);
                             }
                         }
                     }
 
-                    HairlineDivider {}
+                    ResultBtn {
+                        label: root.is-fit ? "Fit" : (root.display-zoom-pct + "%");
+                        active: !root.is-fit;
+                        clicked => {
+                            root.zoom-scale = 1.0;
+                            root.pan-x = 0px;
+                            root.pan-y = 0px;
+                        }
+                    }
+
+                    ResultBtn {
+                        label: "+";
+                        clicked => {
+                            root.zoom-scale = Math.min(8.0, Math.max(1.0, root.zoom-scale) * 1.25);
+                        }
+                    }
+
+                    ResultBtn {
+                        label: "Crisp";
+                        active: root.crisp-pixels;
+                        clicked => {
+                            root.crisp-pixels = !root.crisp-pixels;
+                        }
+                    }
+
+                    ResultBtn {
+                        label: "Done";
+                        clicked => { root.close(); }
+                    }
                 }
             }
 
-            // Main Comparison Canvas
-            VerticalLayout {
+            // Mode 0: Equal 50/50 Side-by-Side panes
+            if root.compare-mode == 0 : Rectangle {
                 vertical-stretch: 1;
-                padding-left: Theme.pad-main-h;
-                padding-right: Theme.pad-main-h;
-                padding-top: Theme.pad-main-top;
-                padding-bottom: Theme.pad-main-bottom;
-                spacing: Theme.gap;
+                background: transparent;
 
-                // Mode 0: Strict mathematical 50% / 50% Side-by-Side split
-                if root.compare-mode == 0 : Rectangle {
-                    vertical-stretch: 1;
-                    background: transparent;
+                property <length> pane-w: Math.max(0px, (self.width - 12px) / 2);
 
-                    property <length> pane-w: Math.max(0px, (self.width - Theme.gap-preview) / 2);
-
-                    ZoomableComparePane {
-                        x: 0px;
-                        y: 0px;
-                        width: parent.pane-w;
-                        height: parent.height;
-                        role-label: "KEEP";
-                        role-color: Theme.accent;
-                        file-name: root.meta.keep_name;
-                        res-label: root.meta.keep_resolution;
-                        res-tone: root.meta.keep_res_tone;
-                        size-label: root.meta.keep_size;
-                        size-tone: root.meta.keep_size_tone;
-                        preview: root.keep-preview;
-                        has-entry: root.meta.keep_entry_id >= 0;
-                        is-danger-action: false;
-                        zoom-scale <=> root.zoom-scale;
-                        crisp-pixels <=> root.crisp-pixels;
-                        pan-x <=> root.pan-x;
-                        pan-y <=> root.pan-y;
-                        activate-target => { root.viewing-compare = false; }
-                        reveal-folder => {
-                            root.reveal-in-folder(root.active-group-id, root.meta.keep_entry_id);
-                        }
-                        delete-image => {
-                            root.request-single-recycle(
-                                root.active-group-id,
-                                root.meta.keep_entry_id,
-                                root.meta.keep_name
-                            );
-                        }
-                    }
-
-                    ZoomableComparePane {
-                        x: parent.pane-w + Theme.gap-preview;
-                        y: 0px;
-                        width: parent.pane-w;
-                        height: parent.height;
-                        role-label: "REMOVE";
-                        role-color: Theme.danger;
-                        file-name: root.meta.cand_name;
-                        res-label: root.meta.cand_resolution;
-                        res-tone: root.meta.cand_res_tone;
-                        size-label: root.meta.cand_size;
-                        size-tone: root.meta.cand_size_tone;
-                        preview: root.candidate-preview;
-                        has-entry: root.meta.cand_entry_id >= 0;
-                        is-danger-action: true;
-                        zoom-scale <=> root.zoom-scale;
-                        crisp-pixels <=> root.crisp-pixels;
-                        pan-x <=> root.pan-x;
-                        pan-y <=> root.pan-y;
-                        activate-target => { root.viewing-compare = true; }
-                        reveal-folder => {
-                            root.reveal-in-folder(root.active-group-id, root.meta.cand_entry_id);
-                        }
-                        delete-image => {
-                            root.request-single-recycle(
-                                root.active-group-id,
-                                root.meta.cand_entry_id,
-                                root.meta.cand_name
-                            );
-                        }
-                    }
-                }
-
-                // Mode 1: Same-Position Interactive Drag Wipe
-                if root.compare-mode == 1 : ZoomableWipeStage {
-                    keep-preview: root.keep-preview;
-                    candidate-preview: root.candidate-preview;
-                    meta: root.meta;
-                    wipe-percent <=> root.wipe-percent;
+                ZoomableComparePane {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.pane-w;
+                    height: parent.height;
+                    role-label: "Keep";
+                    role-color: Theme.res-accent;
+                    file-name: root.meta.keep_name;
+                    res-label: root.meta.keep_resolution;
+                    res-tone: root.meta.keep_res_tone;
+                    size-label: root.meta.keep_size;
+                    size-tone: root.meta.keep_size_tone;
+                    preview: root.keep-preview;
+                    has-entry: root.meta.keep_entry_id >= 0;
+                    is-danger-action: false;
+                    action-label: "Delete";
                     zoom-scale <=> root.zoom-scale;
                     crisp-pixels <=> root.crisp-pixels;
                     pan-x <=> root.pan-x;
                     pan-y <=> root.pan-y;
-                }
-
-                LargeViewerHudBar {
-                    compare-mode: root.compare-mode;
-                    has-keep: root.meta.keep_entry_id >= 0;
-                    has-cand: root.meta.cand_entry_id >= 0;
-                    current-dir: root.current-dir;
-                    current-modified: root.current-modified;
-                    wipe-percent <=> root.wipe-percent;
-                    zoom-scale <=> root.zoom-scale;
-                    pan-x <=> root.pan-x;
-                    pan-y <=> root.pan-y;
-                    delete-keep => {
+                    activate-target => { root.viewing-compare = false; }
+                    reveal-folder => {
+                        root.reveal-in-folder(root.active-group-id, root.meta.keep_entry_id);
+                    }
+                    delete-image => {
                         root.request-single-recycle(
                             root.active-group-id,
                             root.meta.keep_entry_id,
                             root.meta.keep_name
                         );
                     }
-                    delete-cand => {
-                        root.request-single-recycle(
-                            root.active-group-id,
-                            root.meta.cand_entry_id,
-                            root.meta.cand_name
-                        );
+                }
+
+                ZoomableComparePane {
+                    x: parent.pane-w + 12px;
+                    y: 0px;
+                    width: parent.pane-w;
+                    height: parent.height;
+                    role-label: "Remove";
+                    role-color: Theme.res-remove;
+                    file-name: root.meta.cand_name;
+                    res-label: root.meta.cand_resolution;
+                    res-tone: root.meta.cand_res_tone;
+                    size-label: root.meta.cand_size;
+                    size-tone: root.meta.cand_size_tone;
+                    preview: root.candidate-preview;
+                    has-entry: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
+                    is-danger-action: true;
+                    action-label: "Keep instead";
+                    zoom-scale <=> root.zoom-scale;
+                    crisp-pixels <=> root.crisp-pixels;
+                    pan-x <=> root.pan-x;
+                    pan-y <=> root.pan-y;
+                    activate-target => { root.viewing-compare = true; }
+                    reveal-folder => {
+                        root.reveal-in-folder(root.active-group-id, root.meta.cand_entry_id);
                     }
+                    delete-image => {
+                        root.keep-only-member(root.active-group-id, root.meta.cand_entry_id);
+                    }
+                }
+            }
+
+            // Mode 1: Same-Position Interactive Drag Wipe
+            if root.compare-mode == 1 : ZoomableWipeStage {
+                keep-preview: root.keep-preview;
+                candidate-preview: root.candidate-preview;
+                meta: root.meta;
+                wipe-percent <=> root.wipe-percent;
+                zoom-scale <=> root.zoom-scale;
+                crisp-pixels <=> root.crisp-pixels;
+                pan-x <=> root.pan-x;
+                pan-y <=> root.pan-y;
+            }
+
+            LargeViewerHudBar {
+                compare-mode: root.compare-mode;
+                has-keep: root.meta.keep_entry_id >= 0;
+                has-cand: root.meta.cand_entry_id >= 0;
+                current-dir: root.current-dir;
+                current-modified: root.current-modified;
+                wipe-percent <=> root.wipe-percent;
+                zoom-scale <=> root.zoom-scale;
+                pan-x <=> root.pan-x;
+                pan-y <=> root.pan-y;
+                delete-keep => {
+                    root.request-single-recycle(
+                        root.active-group-id,
+                        root.meta.keep_entry_id,
+                        root.meta.keep_name
+                    );
+                }
+                delete-cand => {
+                    root.request-single-recycle(
+                        root.active-group-id,
+                        root.meta.cand_entry_id,
+                        root.meta.cand_name
+                    );
                 }
             }
         }

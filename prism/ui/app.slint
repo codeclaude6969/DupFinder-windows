@@ -12,10 +12,10 @@ import {
     GroupSummaryItem,
 } from "./components/group_row.slint";
 import { StudioOverlays } from "./components/overlays.slint";
+import { ControlBar } from "./components/result_primitives.slint";
 import { ResultsStage } from "./components/results_stage.slint";
 import { ScanningStage } from "./components/scanning_stage.slint";
 import { ScanSettingsState } from "./components/settings_modal.slint";
-import { CustomTitleBar } from "./components/titlebar.slint";
 import { WelcomeStage } from "./components/welcome_stage.slint";
 
 export {
@@ -33,11 +33,11 @@ export component AppWindow inherits Window {
     default-font-family: Theme.font-ui;
     no-frame: true;
     resize-border-width: 6px;
-    preferred-width: 1100px;
-    preferred-height: 720px;
-    min-width: 960px;
-    min-height: 600px;
-    background: root.screen-stage <= 1 ? Theme.launch-bg : Theme.window-bg;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 1100px;
+    min-height: 720px;
+    background: root.screen-stage <= 1 ? Theme.launch-bg : Theme.res-surface;
 
     // Wizard & Window State
     in property <string> app-version: "";
@@ -266,10 +266,10 @@ export component AppWindow inherits Window {
         Rectangle {
             width: 100%;
             height: 100%;
-            background: root.screen-stage <= 1 ? Theme.launch-bg : Theme.window-bg;
+            background: root.screen-stage <= 1 ? Theme.launch-bg : Theme.res-surface;
             border-radius: root.is-maximized ? 0px : Theme.radius-window;
             border-width: root.is-maximized ? 0px : 1px;
-            border-color: Theme.hairline;
+            border-color: Theme.res-line;
             clip: true;
 
             // Stages 0 & 1: Frameless Prism Launch Screen (pinned nav, window buttons, 11-tile arc)
@@ -295,15 +295,14 @@ export component AppWindow inherits Window {
                 drag-window => { root.drag-window(); }
             }
 
-            // Stages 2 & 3: Full-Width Soft Blue Shell with TitleBar + Scanning/Results Split Cards
+            // Stages 2 & 3: Shared 68px ControlBar + Scanning / Results views
             if root.screen-stage >= 2 : VerticalLayout {
-                CustomTitleBar {
-                    app-version: root.app-version;
+                ControlBar {
                     is-maximized: root.is-maximized;
-                    show-brand: true;
-                    folder-count: root.folder-items.length;
-                    open-folders => { root.show-folders-dialog = true; }
-                    open-settings => { root.show-settings-dialog = true; }
+                    active-nav: root.show-settings-dialog ? 2 : 0;
+                    nav-scan => { root.screen-stage = 0; root.set-screen-stage(0); }
+                    nav-history => { root.show-folders-dialog = true; }
+                    nav-settings => { root.show-settings-dialog = true; }
                     minimize-window => { root.minimize-window(); }
                     toggle-maximize => { root.toggle-maximize(); }
                     close-window => { root.close-window(); }
@@ -448,6 +447,7 @@ export component AppWindow inherits Window {
                 open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
                 open-with-app(gid, eid) => { root.open-with-app(gid, eid); }
                 reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
                 prepare-single-recycle-dialog(gid, eid) => { root.prepare-single-recycle-dialog(gid, eid); }
                 confirm-recycle(ov, sk, sc) => { root.confirm-recycle(ov, sk, sc); }
                 confirm-single-recycle(gid, eid) => { root.confirm-single-recycle(gid, eid); }

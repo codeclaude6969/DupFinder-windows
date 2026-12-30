@@ -8,6 +8,8 @@ export component LaunchWinButton inherits Rectangle {
 
     width: 44px;
     height: 44px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
     border-radius: 12px;
     background: root.is-close
         ? (ta.pressed ? Theme.launch-danger-pressed : (ta.has-hover ? Theme.launch-danger : transparent))
@@ -34,11 +36,16 @@ export component LaunchWinButton inherits Rectangle {
 
 export component LaunchNavItem inherits Rectangle {
     in property <string> label;
+    in property <bool> active: false;
     callback clicked();
 
     height: 44px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
     border-radius: 12px;
-    background: ta.pressed ? Theme.launch-hover-wash : transparent;
+    background: root.active
+        ? Theme.launch-hover-wash
+        : (ta.pressed ? Theme.launch-press-wash : (ta.has-hover ? Theme.launch-hover-wash : transparent));
 
     animate background { duration: Theme.anim-press; easing: ease-out; }
 
@@ -55,7 +62,7 @@ export component LaunchNavItem inherits Rectangle {
             font-family: Theme.font-ui;
             font-size: 14px;
             font-weight: 400;
-            color: ta.has-hover ? Theme.launch-text : Theme.launch-text-nav;
+            color: (root.active || ta.has-hover) ? Theme.launch-text : Theme.launch-text-nav;
             vertical-alignment: center;
         }
     }

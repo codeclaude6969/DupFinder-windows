@@ -1,8 +1,9 @@
-import { RiArrowLeftSLine as ChevronLeft, RiArrowRightSLine as ChevronRight, RiFolderOpenLine as FolderOpen, RiDeleteBinLine as Trash2 } from '@remixicon/react';
+import { RiArrowLeftSLine as ChevronLeft, RiArrowRightSLine as ChevronRight, RiFolderLine as Folder } from '@remixicon/react';
 import { CSSProperties, MouseEvent, RefObject, WheelEvent } from 'react';
 import { ImageMember } from '../../types/simulator';
 import { formatBytes } from '../../utils/format';
-import { Button, IconButton, SafeImage } from '../common';
+import { SafeImage } from '../common';
+import { ResultTag } from './ResultsControlBar';
 
 interface CompareZoomPaneProps {
   member: ImageMember;
@@ -25,8 +26,6 @@ interface CompareZoomPaneProps {
 export function CompareZoomPane({
   member,
   role,
-  resTone,
-  sizeTone,
   isFit,
   zoomPct,
   useCrisp,
@@ -39,59 +38,10 @@ export function CompareZoomPane({
   onDoubleClickZoom,
   onStartPan,
 }: CompareZoomPaneProps) {
-  const isKeep = role === 'keep';
-  const hasHighlight = resTone !== 0 || sizeTone !== 0;
-  const isBetter = resTone === 1 || sizeTone === 1;
-  const isWorse = resTone === -1 || sizeTone === -1;
+  const isRemove = role === 'remove';
 
   return (
     <div className="min-w-0 min-h-0 flex flex-col gap-2">
-      <div className="h-9 px-3 rounded-[var(--cf-radius-btn)] bg-[var(--cf-surface)] border-0 shadow-none flex items-center gap-2">
-        <span
-          className={`text-[10.5px] font-bold tracking-wider shrink-0 ${
-            isKeep ? 'text-[var(--cf-accent)]' : 'text-[var(--cf-danger)]'
-          }`}
-        >
-          {isKeep ? 'KEEP' : 'REMOVE'}
-        </span>
-
-        <span className="text-[12px] font-semibold text-[var(--cf-text-strong)] truncate flex-1 min-w-0">
-          {member.fileName}
-        </span>
-
-        <span
-          className={`text-[11px] tabular-nums shrink-0 whitespace-nowrap ${
-            hasHighlight ? 'font-semibold' : 'font-medium'
-          } ${
-            isBetter
-              ? 'text-[var(--cf-accent)]'
-              : isWorse
-                ? 'text-[var(--cf-danger)]'
-                : 'text-[var(--cf-text-muted)]'
-          }`}
-        >
-          {member.width}×{member.height} · {formatBytes(member.sizeBytes)}
-        </span>
-
-        <IconButton
-          size="xs"
-          aria-label={`Reveal ${member.fileName} in folder`}
-          title="Reveal in folder"
-          onClick={onRevealFolder}
-        >
-          <FolderOpen className="w-3.5 h-3.5 text-[var(--cf-text-muted)]" aria-hidden="true" />
-        </IconButton>
-
-        <Button
-          size="xs"
-          variant={isKeep ? 'soft-danger' : 'danger'}
-          onClick={onDelete}
-          icon={<Trash2 className="w-3 h-3" aria-hidden="true" />}
-        >
-          Delete
-        </Button>
-      </div>
-
       <div
         onWheel={onWheelZoom}
         onDoubleClick={onDoubleClickZoom}
@@ -99,7 +49,7 @@ export function CompareZoomPane({
           onSelect();
           onStartPan(e);
         }}
-        className={`relative flex-1 min-h-0 rounded-[var(--cf-radius-card)] border-0 shadow-none bg-[var(--cf-preview-bg)] overflow-hidden flex items-center justify-center select-none ${
+        className={`relative flex-1 min-h-0 rounded-[14px] bg-[var(--cf-res-viewer)] overflow-hidden flex items-center justify-center select-none ${
           isFit ? 'cursor-default' : isDraggingPan ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -111,10 +61,36 @@ export function CompareZoomPane({
         />
 
         {!isFit && (
-          <div className="absolute right-2.5 bottom-2.5 px-2 h-[22px] rounded-[var(--cf-radius-xs)] bg-[var(--cf-toast-bg)] border-0 text-[11px] font-semibold text-[var(--cf-toast-text)] tabular-nums flex items-center pointer-events-none">
+          <div className="absolute right-2.5 bottom-2.5 px-2 h-[22px] rounded-[6px] bg-[var(--cf-toast-bg)] text-[11px] font-semibold text-white tabular-nums flex items-center pointer-events-none">
             {useCrisp ? `${zoomPct}% · Crisp` : `${zoomPct}%`}
           </div>
         )}
+      </div>
+
+      {/* Bottom info row matching Full-screen_compare screenshot */}
+      <div className="h-[30px] flex items-center gap-2 min-w-0 shrink-0">
+        <ResultTag isRemove={isRemove} />
+        <span className="text-[13px] font-semibold text-[var(--cf-res-text)] truncate flex-1 min-w-0">
+          {member.fileName}
+        </span>
+        <span className="text-[12px] text-[var(--cf-res-text-muted)] tabular-nums whitespace-nowrap shrink-0">
+          {member.width}×{member.height} · {formatBytes(member.sizeBytes)}
+        </span>
+        <button
+          type="button"
+          onClick={onRevealFolder}
+          aria-label={`Reveal ${member.fileName} in folder`}
+          className="w-[30px] h-[30px] rounded-[8px] bg-[var(--cf-res-fill)] hover:bg-[var(--cf-res-fill-hover)] text-[var(--cf-res-icon)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+        >
+          <Folder className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={onDelete}
+          className="h-[30px] px-3 rounded-[8px] bg-[var(--cf-res-fill)] hover:bg-[var(--cf-res-fill-hover)] text-[13px] font-medium text-[var(--cf-res-text)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        >
+          {isRemove ? 'Keep instead' : 'Delete'}
+        </button>
       </div>
     </div>
   );
@@ -165,7 +141,7 @@ export function CompareWipeCanvas({
           onStartPan(e);
         }
       }}
-      className={`relative flex-1 min-h-0 rounded-[var(--cf-radius-card)] border-0 shadow-none bg-[var(--cf-preview-bg)] overflow-hidden select-none ${
+      className={`relative flex-1 min-h-0 rounded-[14px] bg-[var(--cf-res-viewer)] overflow-hidden select-none ${
         isFit ? 'cursor-ew-resize' : isDraggingPan ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
@@ -193,12 +169,12 @@ export function CompareWipeCanvas({
         style={{ left: `${wipePercent}%` }}
         className="absolute top-0 bottom-0 -translate-x-1/2 w-9 flex items-center justify-center cursor-ew-resize z-10"
       >
-        <div className="w-[2px] h-full bg-[var(--cf-accent)]" />
+        <div className="w-[2px] h-full bg-[var(--cf-res-accent)]" />
         <div
-          className={`absolute w-8 h-8 rounded-full border-2 border-[var(--cf-accent)] flex items-center justify-center transition-colors ${
+          className={`absolute w-8 h-8 rounded-full border-2 border-[var(--cf-res-accent)] flex items-center justify-center transition-colors ${
             isDraggingWipe
-              ? 'bg-[var(--cf-accent)] text-white'
-              : 'bg-[var(--cf-surface)] text-[var(--cf-accent)]'
+              ? 'bg-[var(--cf-res-accent)] text-white'
+              : 'bg-white text-[var(--cf-res-accent)]'
           }`}
         >
           <ChevronLeft className="w-3.5 h-3.5 -mr-0.5" aria-hidden="true" />
@@ -206,24 +182,22 @@ export function CompareWipeCanvas({
         </div>
       </div>
 
-      <div className="absolute top-3 left-3.5 max-w-[44%] h-7 px-2.5 rounded-[var(--cf-radius-xs)] bg-[var(--cf-surface)] border-0 flex items-center gap-1.5 pointer-events-none">
-        <span className="text-[10.5px] font-bold tracking-wider text-[var(--cf-accent)]">KEEP</span>
-        <span className="text-[11px] text-[var(--cf-text)] truncate tabular-nums">
-          {keepMember.fileName} · {keepMember.width}×{keepMember.height} ·{' '}
-          {formatBytes(keepMember.sizeBytes)}
+      <div className="absolute top-3 left-3.5 max-w-[44%] h-7 px-2.5 rounded-[8px] bg-white/95 flex items-center gap-1.5 pointer-events-none">
+        <ResultTag isRemove={false} />
+        <span className="text-[11px] text-[var(--cf-res-text)] truncate tabular-nums">
+          {keepMember.fileName} · {keepMember.width}×{keepMember.height} · {formatBytes(keepMember.sizeBytes)}
         </span>
       </div>
 
-      <div className="absolute top-3 right-3.5 max-w-[44%] h-7 px-2.5 rounded-[var(--cf-radius-xs)] bg-[var(--cf-surface)] border-0 flex items-center gap-1.5 pointer-events-none">
-        <span className="text-[10.5px] font-bold tracking-wider text-[var(--cf-danger)]">REMOVE</span>
-        <span className="text-[11px] text-[var(--cf-text)] truncate tabular-nums">
-          {candMember.fileName} · {candMember.width}×{candMember.height} ·{' '}
-          {formatBytes(candMember.sizeBytes)}
+      <div className="absolute top-3 right-3.5 max-w-[44%] h-7 px-2.5 rounded-[8px] bg-white/95 flex items-center gap-1.5 pointer-events-none">
+        <ResultTag isRemove />
+        <span className="text-[11px] text-[var(--cf-res-text)] truncate tabular-nums">
+          {candMember.fileName} · {candMember.width}×{candMember.height} · {formatBytes(candMember.sizeBytes)}
         </span>
       </div>
 
       {!isFit && (
-        <div className="absolute right-3 bottom-3 px-2 h-[22px] rounded-[var(--cf-radius-xs)] bg-[var(--cf-toast-bg)] border-0 text-[11px] font-semibold text-[var(--cf-toast-text)] tabular-nums flex items-center pointer-events-none">
+        <div className="absolute right-3 bottom-3 px-2 h-[22px] rounded-[6px] bg-[var(--cf-toast-bg)] text-[11px] font-semibold text-white tabular-nums flex items-center pointer-events-none">
           {useCrisp ? `${zoomPct}% · Crisp` : `${zoomPct}%`}
         </div>
       )}

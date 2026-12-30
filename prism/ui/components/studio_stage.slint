@@ -1,26 +1,28 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, AppSegmentTab, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppSegmentedShell, EmptyStateBox } from "./common.slint";
+import { AppButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { EmptyStateBox } from "./common.slint";
 import { CopiesStrip } from "./copies_strip.slint";
 import { ComparisonMetadata, GroupMemberItem } from "./group_row.slint";
-import {
-    FolderIcon,
-    MaximizeViewIcon,
-} from "./icons.slint";
+import { FolderIcon, MaximizeViewIcon } from "./icons.slint";
 import { OverlayWipeView } from "./overlay_wipe.slint";
+import {
+    ResultBtn,
+    ResultIconBtn,
+    ResultSegItem,
+    ResultSegTrack,
+    ResultTag,
+} from "./result_primitives.slint";
+import { GroupPager } from "./results_footer.slint";
 
 component ComparePreviewColumn inherits VerticalLayout {
-    in property <string> role-label;
-    in property <color> role-color;
+    in property <bool> is-remove: false;
     in property <string> file-name;
     in property <string> res-label;
-    in property <int> res-tone: 0;
     in property <string> size-label;
-    in property <int> size-tone: 0;
-    in property <bool> show-folder-icon: false;
     in property <string> action-label: "";
     in property <bool> action-enabled: true;
     in property <image> preview;
+    callback reveal-folder();
     callback card-action();
     callback open-large();
 
@@ -28,15 +30,14 @@ component ComparePreviewColumn inherits VerticalLayout {
     vertical-stretch: 1;
     preferred-width: 0px;
     min-width: 0px;
-    spacing: Theme.gap-sm;
+    spacing: 8px;
 
+    // Dark viewer pane (#161618, radius 14)
     preview-card := Rectangle {
         vertical-stretch: 1;
-        border-radius: Theme.radius-card;
-        border-width: 0px;
-        background: Theme.preview-bg;
+        border-radius: 14px;
+        background: Theme.res-viewer;
         clip: true;
-        drop-shadow-blur: 0px;
 
         Image {
             source: root.preview;
@@ -53,49 +54,56 @@ component ComparePreviewColumn inherits VerticalLayout {
         if root.preview.width == 0 : Text {
             text: "Loading preview...";
             font-family: Theme.font-ui;
-            font-size: Theme.fs-small;
+            font-size: 13px;
             color: Theme.toast-muted;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
 
-        expand-btn := AppIconButton {
-            visible: card-touch.has-hover || expand-btn.hovered;
-            size: ButtonSize.Xs;
-            x: parent.width - self.width - Theme.pad-sm;
-            y: Theme.pad-sm;
-            accessible-text: "Open large compare view";
-            clicked => { root.open-large(); }
+        Rectangle {
+            visible: card-touch.has-hover || exp-touch.has-hover;
+            x: parent.width - self.width - 10px;
+            y: 10px;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: exp-touch.has-hover ? Theme.res-accent : #FFFFFFE6;
 
             MaximizeViewIcon {
-                icon-color: Theme.text;
+                x: 8px;
+                y: 8px;
+                width: 14px;
+                height: 14px;
+                icon-color: exp-touch.has-hover ? #FFFFFF : Theme.res-text;
+            }
+
+            exp-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-large(); }
             }
         }
     }
 
-    // Minimal single-line metadata + quiet action
+    // Bottom info row: Tag · name · dim · size · folder icon · Delete / Keep instead
     HorizontalLayout {
-        height: 28px;
+        height: 30px;
         vertical-stretch: 0;
         spacing: 8px;
 
-        Text {
-            text: root.role-label;
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-micro;
-            font-weight: 700;
-            letter-spacing: Theme.ls-label;
-            color: root.role-color;
+        VerticalLayout {
             horizontal-stretch: 0;
-            vertical-alignment: center;
+            alignment: center;
+            ResultTag {
+                is-remove: root.is-remove;
+            }
         }
 
         Text {
             text: root.file-name;
             font-family: Theme.font-ui;
-            font-size: Theme.fs-small;
+            font-size: 13px;
             font-weight: 600;
-            color: Theme.text-strong;
+            color: Theme.res-text;
             overflow: elide;
             horizontal-stretch: 1;
             preferred-width: 0px;
@@ -104,44 +112,30 @@ component ComparePreviewColumn inherits VerticalLayout {
         }
 
         Text {
-            text: root.res-label + " · " + root.size-label;
+            text: (root.res-label != "" && root.res-label != "0×0" ? (root.res-label + " · ") : "") + root.size-label;
             font-family: Theme.font-ui;
-            font-size: Theme.fs-label;
-            font-weight: (root.res-tone != 0 || root.size-tone != 0) ? 600 : 500;
-            color: (root.res-tone == 1 || root.size-tone == 1)
-                ? Theme.accent
-                : ((root.res-tone == -1 || root.size-tone == -1) ? Theme.danger : Theme.text-muted);
+            font-size: 12px;
+            font-weight: 400;
+            color: Theme.res-text-muted;
             horizontal-stretch: 0;
             vertical-alignment: center;
         }
 
-        if root.show-folder-icon : VerticalLayout {
-            horizontal-stretch: 0;
-            alignment: center;
-            AppIconButton {
-                size: ButtonSize.Xs;
-                subtle: true;
-                enabled: root.action-enabled;
-                accessible-text: "Reveal in folder";
-                clicked => { root.card-action(); }
-                FolderIcon {
-                    width: 12px;
-                    height: 12px;
-                    icon-color: Theme.text-muted;
-                }
+        ResultIconBtn {
+            enabled: root.action-enabled;
+            accessible-text: "Reveal in folder";
+            clicked => { root.reveal-folder(); }
+            FolderIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: Theme.res-icon;
             }
         }
 
-        if !root.show-folder-icon && root.action-label != "" : VerticalLayout {
-            horizontal-stretch: 0;
-            alignment: center;
-            AppButton {
-                label: root.action-label;
-                size: ButtonSize.Xs;
-                variant: ButtonVariant.Secondary;
-                enabled: root.action-enabled;
-                clicked => { root.card-action(); }
-            }
+        if root.action-label != "" : ResultBtn {
+            label: root.action-label;
+            enabled: root.action-enabled;
+            clicked => { root.card-action(); }
         }
     }
 }
@@ -185,11 +179,7 @@ export component StudioStagePane inherits VerticalLayout {
     callback clear-filters();
 
     horizontal-stretch: 1;
-    padding-left: Theme.pad-main-h;
-    padding-right: Theme.pad-main-h;
-    padding-top: Theme.pad-main-top;
-    padding-bottom: Theme.pad-main-bottom;
-    spacing: Theme.gap;
+    spacing: 12px;
 
     if !root.has-selection : EmptyStateBox {
         vertical-stretch: 1;
@@ -262,130 +252,107 @@ export component StudioStagePane inherits VerticalLayout {
 
     if root.has-selection : VerticalLayout {
         vertical-stretch: 1;
-        spacing: Theme.gap;
+        spacing: 12px;
 
-        // Clean Stage Header: Title · Dimension & Size · Match | Split / Overlay
+        // Split Compare Header: "Group X of Y · N% match" | ‹ › | Split / Overlay
         HorizontalLayout {
-            height: Theme.seg-bar-h;
+            height: 30px;
             vertical-stretch: 0;
-            spacing: Theme.gap;
+            spacing: 10px;
 
             HorizontalLayout {
                 horizontal-stretch: 1;
                 min-width: 0px;
-                spacing: Theme.gap-sm + 2px;
+                spacing: 6px;
+                alignment: start;
 
                 Text {
-                    text: root.group-title;
+                    text: "Group " + (root.active-group-index >= 0 ? (root.active-group-index + 1) : 0) + " of " + root.total-group-count;
                     font-family: Theme.font-title;
-                    font-size: Theme.fs-ui;
-                    font-weight: 600;
-                    color: Theme.text-strong;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                    min-width: 0px;
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Theme.res-text;
                     vertical-alignment: center;
                 }
 
-                if root.meta.keep_resolution != "" && root.meta.keep_resolution != "0×0" : Text {
-                    text: root.meta.keep_resolution + " · " + root.meta.keep_size;
+                if root.meta.cand_similarity != "" : Text {
+                    text: "·";
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    font-weight: (root.meta.keep_res_tone != 0 || root.meta.keep_size_tone != 0) ? 600 : 500;
-                    color: (root.meta.keep_res_tone == 1 || root.meta.keep_size_tone == 1)
-                        ? Theme.accent
-                        : Theme.text-muted;
-                    horizontal-stretch: 0;
+                    font-size: 16px;
+                    font-weight: 400;
+                    color: Theme.res-text-muted;
                     vertical-alignment: center;
                 }
 
-                if root.meta.cand_entry_id >= 0
-                    && root.meta.cand_entry_id != root.meta.keep_entry_id
-                    && (root.meta.cand_resolution != root.meta.keep_resolution || root.meta.cand_size != root.meta.keep_size) : Text {
-                    text: "vs " + root.meta.cand_resolution + " · " + root.meta.cand_size;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    font-weight: (root.meta.cand_res_tone != 0 || root.meta.cand_size_tone != 0) ? 600 : 500;
-                    color: (root.meta.cand_res_tone == -1 || root.meta.cand_size_tone == -1)
-                        ? Theme.danger
-                        : Theme.text-muted;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-
-                Text {
+                if root.meta.cand_similarity != "" : Text {
                     text: root.meta.cand_similarity;
                     font-family: Theme.font-ui;
-                    font-size: Theme.fs-small;
-                    font-weight: 600;
-                    color: Theme.accent;
-                    horizontal-stretch: 0;
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Theme.res-accent;
                     vertical-alignment: center;
                 }
             }
 
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
+            if root.total-group-count > 0 : GroupPager {
+                active-index: root.active-group-index;
+                total-count: root.total-group-count;
+                navigate(d) => { root.navigate-group(d); }
+            }
 
-                AppSegmentedShell {
-                    width: 128px;
-
-                    AppSegmentTab {
-                        label: "Split";
-                        active: !root.overlay-mode;
-                        clicked => { root.overlay-mode = false; }
-                    }
-                    AppSegmentTab {
-                        label: "Overlay";
-                        active: root.overlay-mode;
-                        clicked => { root.overlay-mode = true; }
-                    }
+            ResultSegTrack {
+                ResultSegItem {
+                    label: "Split";
+                    active: !root.overlay-mode;
+                    clicked => { root.overlay-mode = false; }
+                }
+                ResultSegItem {
+                    label: "Overlay";
+                    active: root.overlay-mode;
+                    clicked => { root.overlay-mode = true; }
                 }
             }
         }
 
-        // Strict mathematical 50% / 50% Comparison View
+        // Two equal dark viewer panes (gap 12)
         if !root.overlay-mode : Rectangle {
             vertical-stretch: 1;
             background: transparent;
 
-            property <length> col-w: Math.max(0px, (self.width - Theme.gap-preview) / 2);
+            property <length> col-w: Math.max(0px, (self.width - 12px) / 2);
 
             ComparePreviewColumn {
                 x: 0px;
                 y: 0px;
                 width: parent.col-w;
                 height: parent.height;
-                role-label: "KEEP";
-                role-color: Theme.accent;
+                is-remove: false;
                 file-name: root.meta.keep_name;
                 res-label: root.meta.keep_resolution;
-                res-tone: root.meta.keep_res_tone;
                 size-label: root.meta.keep_size;
-                size-tone: root.meta.keep_size_tone;
-                show-folder-icon: true;
+                action-label: "Delete";
                 action-enabled: root.meta.keep_entry_id >= 0;
                 preview: root.keep-preview;
-                card-action => { root.reveal-in-explorer(root.active-group-id, root.meta.keep_entry_id); }
+                reveal-folder => { root.reveal-in-explorer(root.active-group-id, root.meta.keep_entry_id); }
+                card-action => {
+                    root.delete-single-member(root.active-group-id, root.meta.keep_entry_id, root.meta.keep_name);
+                }
                 open-large => { root.open-large-view(false); }
             }
 
             ComparePreviewColumn {
-                x: parent.col-w + Theme.gap-preview;
+                x: parent.col-w + 12px;
                 y: 0px;
                 width: parent.col-w;
                 height: parent.height;
-                role-label: "REMOVE";
-                role-color: Theme.danger;
+                is-remove: true;
                 file-name: root.meta.cand_name;
                 res-label: root.meta.cand_resolution;
-                res-tone: root.meta.cand_res_tone;
                 size-label: root.meta.cand_size;
-                size-tone: root.meta.cand_size_tone;
                 action-label: "Keep instead";
                 action-enabled: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
                 preview: root.candidate-preview;
+                reveal-folder => { root.reveal-in-explorer(root.active-group-id, root.meta.cand_entry_id); }
                 card-action => { root.keep-only-member(root.active-group-id, root.meta.cand_entry_id); }
                 open-large => { root.open-large-view(true); }
             }
@@ -400,8 +367,8 @@ export component StudioStagePane inherits VerticalLayout {
             wipe-percent <=> root.wipe-percent;
         }
 
-        // Clean Copies Filmstrip Row (only shown when >2 copies OR always sleek)
-        CopiesStrip {
+        // Show CopiesStrip cleanly when group has >2 copies
+        if root.active-group-members.length > 2 : CopiesStrip {
             members: root.active-group-members;
             focused-entry-id <=> root.focused-entry-id;
             select-candidate(eid) => { root.select-candidate(eid); }

@@ -1,56 +1,50 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppMenuRow } from "./button.slint";
 import { AppPopoverSurface, HairlineDivider } from "./common.slint";
-import { ChevronLeftIcon, ChevronRightIcon } from "./icons.slint";
+import { ChevronLeftIcon, ChevronRightIcon, TrashIcon } from "./icons.slint";
+import { ResultBtn, ResultIconBtn } from "./result_primitives.slint";
 
 export component GroupPager inherits HorizontalLayout {
     in property <int> active-index: -1;
     in property <int> total-count: 0;
+    in property <bool> show-count: false;
     callback navigate(int);
 
-    height: Theme.toolbar-h;
+    height: 30px;
     horizontal-stretch: 0;
-    spacing: Theme.gap-xs + 2px;
+    spacing: 6px;
 
-    VerticalLayout {
-        horizontal-stretch: 0;
-        alignment: center;
-        AppIconButton {
-            size: ButtonSize.Xs;
-            accessible-text: "Previous group";
-            circular: true;
-            enabled: root.active-index > 0;
-            clicked => { root.navigate(-1); }
-            ChevronLeftIcon {
-                icon-color: root.active-index > 0 ? Theme.text : Theme.text-muted;
-            }
+    ResultIconBtn {
+        accessible-text: "Previous group";
+        enabled: root.active-index > 0;
+        clicked => { root.navigate(-1); }
+        ChevronLeftIcon {
+            width: 14px;
+            height: 14px;
+            icon-color: root.active-index > 0 ? Theme.res-text : Theme.res-text-muted;
         }
     }
 
-    Text {
+    if root.show-count : Text {
         text: (root.active-index >= 0 ? (root.active-index + 1) : 0) + " / " + root.total-count;
         font-family: Theme.font-ui;
-        font-size: Theme.fs-label;
+        font-size: 12px;
         font-weight: 500;
-        color: Theme.text-muted;
+        color: Theme.res-text-muted;
         horizontal-stretch: 0;
         vertical-alignment: center;
     }
 
-    VerticalLayout {
-        horizontal-stretch: 0;
-        alignment: center;
-        AppIconButton {
-            size: ButtonSize.Xs;
-            accessible-text: "Next group";
-            circular: true;
-            enabled: root.active-index >= 0 && (root.active-index + 1) < root.total-count;
-            clicked => { root.navigate(1); }
-            ChevronRightIcon {
-                icon-color: (root.active-index >= 0 && (root.active-index + 1) < root.total-count)
-                    ? Theme.text
-                    : Theme.text-muted;
-            }
+    ResultIconBtn {
+        accessible-text: "Next group";
+        enabled: root.active-index >= 0 && (root.active-index + 1) < root.total-count;
+        clicked => { root.navigate(1); }
+        ChevronRightIcon {
+            width: 14px;
+            height: 14px;
+            icon-color: (root.active-index >= 0 && (root.active-index + 1) < root.total-count)
+                ? Theme.res-text
+                : Theme.res-text-muted;
         }
     }
 }
@@ -109,64 +103,87 @@ export component GridContextMenu inherits Rectangle {
     }
 }
 
-export component ResultsFooterBar inherits HorizontalLayout {
+// Floating translucent Action Bar (design.md: 50px tall, radius 16, #FFFFFFE6, shadow y:8 blur:28)
+export component ResultsFooterBar inherits Rectangle {
     in property <int> selected-file-count: 0;
     in property <string> reclaimable-label: "0.0 MB";
     in property <bool> is-scanning: false;
     in-out property <int> remove-scope-code: 0;
     in-out property <bool> scope-menu-open: false;
     callback request-batch-recycle(int);
+    callback go-back();
 
-    height: Theme.btn-h-sm;
-    vertical-stretch: 0;
-    alignment: end;
-    spacing: Theme.gap-sm;
+    height: Theme.res-action-bar-h;
+    border-radius: 16px;
+    background: Theme.res-action-bar-bg;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-blur: 28px;
+    drop-shadow-color: Theme.res-shadow-bar;
 
-    // Quiet inline selection summary
     HorizontalLayout {
-        spacing: Theme.gap-xs;
-        alignment: center;
+        padding-left: 18px;
+        padding-right: 10px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
 
-        Text {
-            text: root.selected-file-count + " selected";
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-small;
-            font-weight: 600;
-            color: root.selected-file-count > 0 ? Theme.text-strong : Theme.text-muted;
-            vertical-alignment: center;
+        ResultBtn {
+            label: "Back";
+            clicked => { root.go-back(); }
         }
 
-        Text {
-            text: "· " + root.reclaimable-label;
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-small;
-            color: Theme.text-muted;
-            vertical-alignment: center;
+        HorizontalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 5px;
+            alignment: start;
+
+            Text {
+                text: root.selected-file-count + " selected";
+                font-family: Theme.font-ui;
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.res-text;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: "· " + root.reclaimable-label + " reclaimable";
+                font-family: Theme.font-ui;
+                font-size: 13px;
+                font-weight: 400;
+                color: Theme.res-text-muted;
+                overflow: elide;
+                vertical-alignment: center;
+            }
         }
-    }
 
-    // Reusable dropdown trigger button
-    AppButton {
-        label: root.remove-scope-code == 1
-            ? "Duplicates only"
-            : (root.remove-scope-code == 2
-                ? "Similar only"
-                : (root.remove-scope-code == 3
-                    ? "Checked groups"
-                    : (root.remove-scope-code == 4 ? "Current group" : "All selected")));
-        size: ButtonSize.Sm;
-        variant: ButtonVariant.Secondary;
-        trailing-chevron: true;
-        active: root.scope-menu-open;
-        clicked => { root.scope-menu-open = !root.scope-menu-open; }
-    }
+        ResultBtn {
+            label: root.remove-scope-code == 1
+                ? "Duplicates only"
+                : (root.remove-scope-code == 2
+                    ? "Similar only"
+                    : (root.remove-scope-code == 3
+                        ? "Checked groups"
+                        : (root.remove-scope-code == 4 ? "Current group" : "All selected")));
+            trailing-chevron: true;
+            active: root.scope-menu-open;
+            clicked => { root.scope-menu-open = !root.scope-menu-open; }
+        }
 
-    AppButton {
-        label: "Move to Trash";
-        size: ButtonSize.Sm;
-        variant: ButtonVariant.Primary;
-        enabled: root.selected-file-count > 0 && !root.is-scanning;
-        clicked => { root.request-batch-recycle(root.remove-scope-code); }
+        ResultBtn {
+            label: "Move to Trash";
+            is-danger: true;
+            has-icon: true;
+            enabled: root.selected-file-count > 0 && !root.is-scanning;
+            clicked => { root.request-batch-recycle(root.remove-scope-code); }
+
+            TrashIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: #FFFFFF;
+            }
+        }
     }
 }
 
@@ -178,7 +195,7 @@ export component RemoveScopePopover inherits AppPopoverSurface {
     height: Theme.menu-row-h * 5 + 18px;
 
     VerticalLayout {
-        padding: Theme.pad-xs + 1px;
+        padding: 5px;
         spacing: 2px;
 
         AppMenuRow {

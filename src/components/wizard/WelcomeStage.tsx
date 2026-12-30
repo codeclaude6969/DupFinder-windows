@@ -203,28 +203,30 @@ export function WelcomeStage({
           </div>
 
           {enabledFolders.length > 0 && (
-            <div className="pt-2 w-[360px] h-9 rounded-[12px] bg-[var(--cf-launch-hover-wash)] pl-3 pr-1.5 flex items-center gap-2">
-              <SourceIcon isFile={showImageIcon} />
-              <span
-                title={singleFolder ? singleFolder.path : undefined}
-                className="flex-1 min-w-0 truncate text-left text-[12px] font-medium text-[var(--cf-launch-text)] tabular-nums"
-              >
-                {summaryLabel}
-              </span>
-              <Button variant="primary" size="xs" onClick={onStartScan}>
-                Start Scan
-              </Button>
-              {singleFolder && (
-                <IconButton
-                  size="xs"
-                  variant="subtle"
-                  aria-label={`Remove ${singleFolder.label}`}
-                  onClick={() => onRemoveFolder(singleFolder.id)}
-                  className="hover:text-[var(--cf-launch-danger)]"
+            <div className="pt-2 flex justify-center">
+              <div className="w-[360px] h-9 rounded-[12px] bg-[var(--cf-launch-hover-wash)] pl-3 pr-1.5 flex items-center gap-2">
+                <SourceIcon isFile={showImageIcon} />
+                <span
+                  title={singleFolder ? singleFolder.path : undefined}
+                  className="flex-1 min-w-0 truncate text-left text-[12px] font-medium text-[var(--cf-launch-text)] tabular-nums"
                 >
-                  <X className="w-3 h-3" aria-hidden="true" />
-                </IconButton>
-              )}
+                  {summaryLabel}
+                </span>
+                <Button variant="primary" size="xs" onClick={onStartScan}>
+                  Start Scan
+                </Button>
+                {singleFolder && (
+                  <IconButton
+                    size="xs"
+                    variant="subtle"
+                    aria-label={`Remove ${singleFolder.label}`}
+                    onClick={() => onRemoveFolder(singleFolder.id)}
+                    className="hover:text-[var(--cf-launch-danger)]"
+                  >
+                    <X className="w-3 h-3" aria-hidden="true" />
+                  </IconButton>
+                )}
+              </div>
             </div>
           )}
         </div>

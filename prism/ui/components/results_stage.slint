@@ -1,11 +1,12 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { BatchDeleteStrip } from "./batch_strip.slint";
-import { AppButton, AppIconButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppCard, AppPopoverSurface, EmptyStateBox, HairlineDivider } from "./common.slint";
+import { AppButton, ButtonSize, ButtonVariant } from "./button.slint";
+import { EmptyStateBox } from "./common.slint";
 import { BatchSectionSummary, ComparisonMetadata, GroupMemberItem, GroupSummaryItem } from "./group_row.slint";
-import { CloseIcon, CompareEyeIcon, GridViewIcon, ListViewIcon, MoreDotsIcon, SearchIcon } from "./icons.slint";
-import { GridContextMenu, GroupPager, RemoveScopePopover, ResultsFooterBar } from "./results_footer.slint";
+import { CloseIcon, CompareEyeIcon, FolderIcon, GridViewIcon, ListViewIcon } from "./icons.slint";
+import { ResultIconBtn, ResultSegItem, ResultSegTrack } from "./result_primitives.slint";
+import { GridContextMenu, RemoveScopePopover, ResultsFooterBar } from "./results_footer.slint";
 import { ResultsSidebar } from "./results_sidebar.slint";
 import { ResultsDetailRow, ResultsGridCard } from "./results_views.slint";
 import { StudioStagePane } from "./studio_stage.slint";
@@ -36,10 +37,9 @@ export component ResultsStage inherits Rectangle {
     in property <ComparisonMetadata> comparison-meta;
     in-out property <int> active-filter-tab: 0;
     in-out property <string> search-text: "";
-    in-out property <int> results-view-mode: 0; // 0: Grid, 1: Details, 2: Split/Overlay Compare
-    in-out property <int> remove-scope-code: 0; // 0: All selected, 1: Exact, 2: Similar, 3: Checked, 4: Current Group
+    in-out property <int> results-view-mode: 0; // 0: Grid, 1: List, 2: Split/Overlay Compare
+    in-out property <int> remove-scope-code: 0;
     property <bool> scope-menu-open: false;
-    property <bool> group-menu-open: false;
     property <bool> grid-menu-open: false;
     property <length> grid-menu-x: 0px;
     property <length> grid-menu-y: 0px;
@@ -73,214 +73,138 @@ export component ResultsStage inherits Rectangle {
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
-    background: transparent;
+    background: Theme.res-surface;
 
-    VerticalLayout {
-        padding-left: Theme.pad-lg;
-        padding-right: Theme.pad-lg;
-        padding-top: Theme.pad-xs;
-        padding-bottom: Theme.pad-main-bottom;
-        spacing: Theme.gap;
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 0px;
 
-        // Clean macOS Filter Tabs (no redundant 4 red Delete buttons)
-        BatchDeleteStrip {
-            summary: root.batch-summary;
-            active-filter-tab: root.active-filter-tab;
-            is-scanning: root.is-scanning;
-            filter-changed(tab) => { root.filter-changed(tab); }
-            request-batch-recycle(sc) => { root.request-batch-recycle(sc); }
+        // Left Fixed Sidebar (240px, #EBEDF2)
+        ResultsSidebar {
+            group-items: root.group-items;
+            active-group-index <=> root.active-group-index;
+            all-visible-batch-selected: root.all-visible-batch-selected;
+            batch-selected-count: root.batch-summary.checked_groups;
+            total-images-count: root.total-images-count;
+            total-images-size: root.total-images-size;
+            sort-changed(s) => { root.sort-changed(s); }
+            apply-auto-select(r) => { root.apply-auto-select(r); }
+            select-group(gid) => { root.select-group(gid); }
+            toggle-group-batch(gid) => { root.toggle-group-batch(gid); }
+            toggle-visible-batch(sel) => { root.toggle-visible-batch(sel); }
+            dismiss-group(gid) => { root.dismiss-group(gid); }
+            go-back => { root.go-back(); }
         }
 
-        // Main Split: Left Group Sidebar + Right Results Card & Single Unified Remove Footer
-        HorizontalLayout {
-            vertical-stretch: 1;
-            spacing: Theme.gap;
-
-            ResultsSidebar {
-                group-items: root.group-items;
-                active-group-index <=> root.active-group-index;
-                all-visible-batch-selected: root.all-visible-batch-selected;
-                batch-selected-count: root.batch-summary.checked_groups;
-                total-images-count: root.total-images-count;
-                total-images-size: root.total-images-size;
-                sort-changed(s) => { root.sort-changed(s); }
-                apply-auto-select(r) => { root.apply-auto-select(r); }
-                select-group(gid) => { root.select-group(gid); }
-                toggle-group-batch(gid) => { root.toggle-group-batch(gid); }
-                toggle-visible-batch(sel) => { root.toggle-visible-batch(sel); }
-                dismiss-group(gid) => { root.dismiss-group(gid); }
-                go-back => { root.go-back(); }
-            }
+        // Right Column: Toolbar (58px) + Content + Floating Action Bar (50px)
+        right-col := Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            background: Theme.res-surface;
 
             VerticalLayout {
-                horizontal-stretch: 1;
-                min-width: 0px;
-                spacing: Theme.gap;
+                width: 100%;
+                height: 100%;
+                spacing: 0px;
 
-                stage-card := AppCard {
-                    vertical-stretch: 1;
+                // Toolbar (58px, side padding 16, gap 12, 1px bottom line)
+                Rectangle {
+                    height: Theme.res-toolbar-h;
+                    vertical-stretch: 0;
+                    background: Theme.res-surface;
 
-                    VerticalLayout {
-                        // Clean Card Header Bar: Search + Warnings | Actions dropdown + View Switcher
-                        Rectangle {
-                            height: Theme.toolbar-h;
-                            vertical-stretch: 0;
-                            background: Theme.surface-card;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 12px;
 
-                            HorizontalLayout {
-                                padding-left: Theme.pad-md;
-                                padding-right: Theme.pad-md;
-                                spacing: Theme.gap-sm;
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            BatchDeleteStrip {
+                                summary: root.batch-summary;
+                                active-filter-tab: root.active-filter-tab;
+                                is-scanning: root.is-scanning;
+                                filter-changed(tab) => { root.filter-changed(tab); }
+                                request-batch-recycle(sc) => { root.request-batch-recycle(sc); }
+                            }
+                        }
 
-                                // Flat macOS search well
-                                VerticalLayout {
-                                    horizontal-stretch: 0;
-                                    alignment: center;
+                        if root.warning-group-count > 0 : VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Warnings · " + root.warning-group-count;
+                                size: ButtonSize.Xs;
+                                variant: root.active-filter-tab == 3 ? ButtonVariant.Danger : ButtonVariant.SoftDanger;
+                                clicked => {
+                                    root.active-filter-tab = root.active-filter-tab == 3 ? 0 : 3;
+                                    root.filter-changed(root.active-filter-tab);
+                                }
+                            }
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        // Search field (170 x 30, radius 8, fill #0000000F)
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+
+                            Rectangle {
+                                width: 170px;
+                                height: 30px;
+                                border-radius: 8px;
+                                background: Theme.res-fill;
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 8px;
+                                    spacing: 4px;
 
                                     Rectangle {
-                                        width: 210px;
-                                        height: Theme.input-h;
-                                        border-radius: Theme.radius-btn;
-                                        border-width: 0px;
-                                        background: Theme.ctrl-fill;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        background: transparent;
 
-                                        HorizontalLayout {
-                                            padding-left: Theme.pad-sm;
-                                            padding-right: Theme.pad-xs;
-                                            spacing: Theme.gap-sm;
+                                        if root.search-text == "" : Text {
+                                            text: "Search files";
+                                            font-family: Theme.font-ui;
+                                            font-size: 13px;
+                                            color: Theme.res-text-muted;
+                                            vertical-alignment: center;
+                                        }
 
-                                            VerticalLayout {
-                                                alignment: center;
-                                                SearchIcon { width: 12px; height: 12px; icon-color: Theme.text-muted; }
-                                            }
-
-                                            Rectangle {
-                                                horizontal-stretch: 1;
-                                                min-width: 0px;
-                                                background: transparent;
-
-                                                if root.search-text == "" : Text {
-                                                    text: "Search files...";
-                                                    font-family: Theme.font-ui;
-                                                    font-size: Theme.fs-small;
-                                                    color: Theme.text-muted;
-                                                    vertical-alignment: center;
-                                                }
-
-                                                TextInput {
-                                                    width: 100%;
-                                                    height: 100%;
-                                                    text <=> root.search-text;
-                                                    font-family: Theme.font-ui;
-                                                    font-size: Theme.fs-small;
-                                                    color: Theme.text-strong;
-                                                    single-line: true;
-                                                    vertical-alignment: center;
-                                                    edited => { root.search-changed(self.text); }
-                                                }
-                                            }
-
-                                            if root.search-text != "" : VerticalLayout {
-                                                alignment: center;
-                                                AppIconButton {
-                                                    size: ButtonSize.Xs;
-                                                    subtle: true;
-                                                    accessible-text: "Clear search";
-                                                    clicked => {
-                                                        root.search-text = "";
-                                                        root.search-changed("");
-                                                    }
-                                                    CloseIcon { width: 9px; height: 9px; icon-color: Theme.text-muted; }
-                                                }
-                                            }
+                                        TextInput {
+                                            width: 100%;
+                                            height: 100%;
+                                            text <=> root.search-text;
+                                            font-family: Theme.font-ui;
+                                            font-size: 13px;
+                                            color: Theme.res-text;
+                                            single-line: true;
+                                            vertical-alignment: center;
+                                            edited => { root.search-changed(self.text); }
                                         }
                                     }
-                                }
 
-                                if root.warning-group-count > 0 : VerticalLayout {
-                                    horizontal-stretch: 0;
-                                    alignment: center;
-                                    AppButton {
-                                        label: "Warnings · " + root.warning-group-count;
-                                        size: ButtonSize.Xs;
-                                        variant: root.active-filter-tab == 3 ? ButtonVariant.Danger : ButtonVariant.SoftDanger;
-                                        clicked => {
-                                            root.active-filter-tab = root.active-filter-tab == 3 ? 0 : 3;
-                                            root.filter-changed(root.active-filter-tab);
-                                        }
-                                    }
-                                }
-
-                                Rectangle { horizontal-stretch: 1; }
-
-                                // Group pager moved up into toolbar during Compare/Column view
-                                if root.results-view-mode == 2 && root.group-items.length > 0 : GroupPager {
-                                    active-index: root.active-group-index;
-                                    total-count: root.group-items.length;
-                                    navigate(d) => { root.navigate-step(d, 0); }
-                                }
-
-                                // Optional Group Actions dropdown trigger
-                                VerticalLayout {
-                                    horizontal-stretch: 0;
-                                    alignment: center;
-
-                                    AppIconButton {
-                                        size: ButtonSize.Sm;
-                                        subtle: true;
-                                        active: root.group-menu-open;
-                                        enabled: root.active-group-id >= 0;
-                                        accessible-text: "Group options";
-                                        clicked => {
-                                            root.scope-menu-open = false;
-                                            root.grid-menu-open = false;
-                                            root.group-menu-open = !root.group-menu-open;
-                                        }
-                                        MoreDotsIcon {
-                                            icon-color: root.group-menu-open ? Theme.accent : Theme.text-muted;
-                                        }
-                                    }
-                                }
-
-                                // Right View Mode Icons: Compare | Grid | List
-                                HorizontalLayout {
-                                    spacing: 2px;
-                                    VerticalLayout {
+                                    if root.search-text != "" : VerticalLayout {
                                         alignment: center;
-                                        AppIconButton {
-                                            size: ButtonSize.Sm;
-                                            subtle: true;
-                                            accessible-text: "Side-by-side compare view";
-                                            active: root.results-view-mode == 2;
-                                            clicked => { root.results-view-mode = 2; }
-                                            CompareEyeIcon {
-                                                icon-color: root.results-view-mode == 2 ? Theme.accent : Theme.text-muted;
+                                        TouchArea {
+                                            width: 16px;
+                                            height: 16px;
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.search-text = "";
+                                                root.search-changed("");
                                             }
-                                        }
-                                    }
-                                    VerticalLayout {
-                                        alignment: center;
-                                        AppIconButton {
-                                            size: ButtonSize.Sm;
-                                            subtle: true;
-                                            accessible-text: "Grid thumbnail view";
-                                            active: root.results-view-mode == 0;
-                                            clicked => { root.results-view-mode = 0; }
-                                            GridViewIcon {
-                                                icon-color: root.results-view-mode == 0 ? Theme.accent : Theme.text-muted;
-                                            }
-                                        }
-                                    }
-                                    VerticalLayout {
-                                        alignment: center;
-                                        AppIconButton {
-                                            size: ButtonSize.Sm;
-                                            subtle: true;
-                                            accessible-text: "List view";
-                                            active: root.results-view-mode == 1;
-                                            clicked => { root.results-view-mode = 1; }
-                                            ListViewIcon {
-                                                icon-color: root.results-view-mode == 1 ? Theme.accent : Theme.text-muted;
+                                            CloseIcon {
+                                                x: 3px;
+                                                y: 3px;
+                                                width: 10px;
+                                                height: 10px;
+                                                icon-color: Theme.res-text-muted;
                                             }
                                         }
                                     }
@@ -288,205 +212,276 @@ export component ResultsStage inherits Rectangle {
                             }
                         }
 
-                        HairlineDivider {}
+                        // View Switcher Segmented Control: Compare | Grid | List
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
 
-                        // Body Content
-                        if root.active-group-members.length == 0 : EmptyStateBox {
-                            vertical-stretch: 1;
-                            title: (root.exact-group-count + root.similar-group-count) > 0
-                                ? "No matching groups"
-                                : "No duplicates found — your folders are clean";
-                            message: (root.exact-group-count + root.similar-group-count) > 0
-                                ? "Try clearing your search or filter selection."
-                                : "No duplicate or similar photos detected at " + root.similarity-threshold + "% threshold.";
-
-                            HorizontalLayout {
-                                alignment: center;
-                                spacing: Theme.gap;
-
-                                if (root.exact-group-count + root.similar-group-count) > 0 : AppButton {
-                                    label: "Clear filter";
-                                    size: ButtonSize.Sm;
-                                    variant: ButtonVariant.Primary;
-                                    clicked => {
-                                        root.active-filter-tab = 0;
-                                        root.search-text = "";
-                                        root.clear-filters();
+                            ResultSegTrack {
+                                ResultSegItem {
+                                    label: "Compare view";
+                                    icon-only: true;
+                                    active: root.results-view-mode == 2;
+                                    clicked => { root.results-view-mode = 2; }
+                                    CompareEyeIcon {
+                                        width: 14px;
+                                        height: 14px;
+                                        icon-color: root.results-view-mode == 2 ? Theme.res-text : Theme.res-text-muted;
                                     }
                                 }
-
-                                if (root.exact-group-count + root.similar-group-count) == 0 : AppButton {
-                                    label: "Lower Threshold";
-                                    size: ButtonSize.Sm;
-                                    variant: ButtonVariant.Secondary;
-                                    clicked => { root.open-settings(); }
-                                }
-                            }
-                        }
-
-                        if root.active-group-members.length > 0 && root.results-view-mode == 0 : ScrollView {
-                            vertical-stretch: 1;
-
-                            grid-box := Rectangle {
-                                property <int> cols: stage-card.width >= 820px ? 4 : 3;
-                                property <length> card-w: (Math.max(420px, stage-card.width - 44px) - (cols - 1) * 14px) / cols;
-                                property <length> card-h: 148px;
-
-                                width: Math.max(420px, stage-card.width - 20px);
-                                height: Math.ceil(root.active-group-members.length / cols) * (card-h + 14px) + 28px;
-
-                                for member[idx] in root.active-group-members : ResultsGridCard {
-                                    x: 16px + Math.mod(idx, grid-box.cols) * (grid-box.card-w + 14px);
-                                    y: 16px + Math.floor(idx / grid-box.cols) * (grid-box.card-h + 14px);
-                                    width: grid-box.card-w;
-                                    height: grid-box.card-h;
-                                    member: member;
-                                    toggle-remove => { root.toggle-member-selection(member.group_id, member.entry_id); }
-                                    inspect => {
-                                        root.select-candidate(member.entry_id);
-                                        root.open-large-view(member.entry_id != root.comparison-meta.keep_entry_id);
+                                ResultSegItem {
+                                    label: "Grid view";
+                                    icon-only: true;
+                                    active: root.results-view-mode == 0;
+                                    clicked => { root.results-view-mode = 0; }
+                                    GridViewIcon {
+                                        width: 14px;
+                                        height: 14px;
+                                        icon-color: root.results-view-mode == 0 ? Theme.res-text : Theme.res-text-muted;
                                     }
-                                    delete-single => { root.delete-single-member(member.group_id, member.entry_id, member.file_name); }
-                                    context-menu(ax, ay) => {
-                                        root.scope-menu-open = false;
-                                        root.group-menu-open = false;
-                                        root.grid-menu-group-id = member.group_id;
-                                        root.grid-menu-entry-id = member.entry_id;
-                                        root.grid-menu-file-name = member.file_name;
-                                        root.grid-menu-x = Math.clamp(ax - root.absolute-position.x, 8px, Math.max(8px, root.width - 172px));
-                                        root.grid-menu-y = Math.clamp(ay - root.absolute-position.y, 8px, Math.max(8px, root.height - (Theme.menu-row-h * 4 + 30px)));
-                                        root.grid-menu-open = true;
+                                }
+                                ResultSegItem {
+                                    label: "List view";
+                                    icon-only: true;
+                                    active: root.results-view-mode == 1;
+                                    clicked => { root.results-view-mode = 1; }
+                                    ListViewIcon {
+                                        width: 14px;
+                                        height: 14px;
+                                        icon-color: root.results-view-mode == 1 ? Theme.res-text : Theme.res-text-muted;
                                     }
                                 }
                             }
                         }
 
-                        if root.active-group-members.length > 0 && root.results-view-mode == 1 : ScrollView {
-                            vertical-stretch: 1;
+                        // Open Folder button (30 x 30, radius 8)
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
 
-                            VerticalLayout {
-                                alignment: start;
-                                for member in root.active-group-members : ResultsDetailRow {
-                                    member: member;
-                                    toggle-remove => { root.toggle-member-selection(member.group_id, member.entry_id); }
-                                    inspect => {
-                                        root.select-candidate(member.entry_id);
-                                        root.open-large-view(member.entry_id != root.comparison-meta.keep_entry_id);
-                                    }
-                                    reveal-folder => { root.reveal-in-explorer(member.group_id, member.entry_id); }
-                                    keep-only => { root.keep-only-member(member.group_id, member.entry_id); }
-                                    delete-single => { root.delete-single-member(member.group_id, member.entry_id, member.file_name); }
+                            ResultIconBtn {
+                                accessible-text: "Open active file folder";
+                                enabled: root.active-group-id >= 0 && root.comparison-meta.keep_entry_id >= 0;
+                                clicked => {
+                                    root.reveal-in-explorer(root.active-group-id, root.comparison-meta.keep_entry_id);
+                                }
+                                FolderIcon {
+                                    width: 14px;
+                                    height: 14px;
+                                    icon-color: Theme.res-icon;
                                 }
                             }
                         }
+                    }
 
-                        if root.active-group-members.length > 0 && root.results-view-mode == 2 : StudioStagePane {
-                            vertical-stretch: 1;
-                            has-selection: true;
-                            is-scanning: root.is-scanning;
-                            has-completed-scan: root.has-completed-scan;
-                            total-unfiltered-groups: root.exact-group-count + root.similar-group-count;
-                            similarity-threshold: root.similarity-threshold;
-                            has-active-filter: root.active-filter-tab != 0 || root.search-text != "";
-                            active-group-index: root.active-group-index;
-                            total-group-count: root.group-items.length;
-                            active-group-id: root.active-group-id;
-                            active-group-selected-count: root.active-group-selected-count;
-                            active-group-reclaimable-label: root.active-group-reclaimable-label;
-                            group-title: root.active-group-title;
-                            keep-preview: root.keep-preview;
-                            candidate-preview: root.candidate-preview;
-                            meta: root.comparison-meta;
-                            active-group-members: root.active-group-members;
-                            focused-entry-id <=> root.focused-entry-id;
-                            navigate-group(d) => { root.navigate-step(d, 0); }
-                            select-candidate(eid) => { root.select-candidate(eid); }
-                            toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
-                            delete-single-member(gid, eid, fn) => { root.delete-single-member(gid, eid, fn); }
-                            group-deselect(gid) => { root.group-deselect(gid); }
-                            apply-auto-select(r) => { root.apply-auto-select(r); }
-                            keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
-                            reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
-                            dismiss-group(gid) => { root.dismiss-group(gid); }
-                            request-group-recycle => { root.request-batch-recycle(4); }
-                            open-large-view(cmp) => { root.open-large-view(cmp); }
-                            add-folder => { root.add-folder(); }
-                            start-scan => { root.start-scan(); }
-                            open-settings => { root.open-settings(); }
-                            clear-filters => { root.clear-filters(); }
+                    Rectangle {
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: Theme.res-line;
+                    }
+                }
+
+                // Content area
+                if root.active-group-members.length == 0 : EmptyStateBox {
+                    vertical-stretch: 1;
+                    title: (root.exact-group-count + root.similar-group-count) > 0
+                        ? "No matching groups"
+                        : "No duplicates found — your folders are clean";
+                    message: (root.exact-group-count + root.similar-group-count) > 0
+                        ? "Try clearing your search or filter selection."
+                        : "No duplicate or similar photos detected at " + root.similarity-threshold + "% threshold.";
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: Theme.gap;
+
+                        if (root.exact-group-count + root.similar-group-count) > 0 : AppButton {
+                            label: "Clear filter";
+                            size: ButtonSize.Sm;
+                            variant: ButtonVariant.Primary;
+                            clicked => {
+                                root.active-filter-tab = 0;
+                                root.search-text = "";
+                                root.clear-filters();
+                            }
+                        }
+
+                        if (root.exact-group-count + root.similar-group-count) == 0 : AppButton {
+                            label: "Lower Threshold";
+                            size: ButtonSize.Sm;
+                            variant: ButtonVariant.Secondary;
+                            clicked => { root.open-settings(); }
                         }
                     }
                 }
 
-                // Single Unified Bottom Action Footer
-                ResultsFooterBar {
-                    selected-file-count: root.selected-file-count;
-                    reclaimable-label: root.reclaimable-label;
-                    is-scanning: root.is-scanning;
-                    remove-scope-code <=> root.remove-scope-code;
-                    scope-menu-open <=> root.scope-menu-open;
-                    request-batch-recycle(sc) => { root.request-batch-recycle(sc); }
+                // View 0: Grid (Group heading + wrapping 300px cards, gap 16)
+                if root.active-group-members.length > 0 && root.results-view-mode == 0 : ScrollView {
+                    vertical-stretch: 1;
+
+                    grid-wrap := VerticalLayout {
+                        width: Math.max(420px, right-col.width - 14px);
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 18px;
+                        padding-bottom: 84px;
+                        spacing: 14px;
+                        alignment: start;
+
+                        // Group heading: "Group 54 · 99% match"
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+
+                            Text {
+                                text: root.active-group-index >= 0 ? ("Group " + (root.active-group-index + 1)) : root.active-group-title;
+                                font-family: Theme.font-title;
+                                font-size: 20px;
+                                font-weight: 700;
+                                color: Theme.res-text;
+                                vertical-alignment: center;
+                            }
+
+                            if root.comparison-meta.cand_similarity != "" : Text {
+                                text: "· " + root.comparison-meta.cand_similarity;
+                                font-family: Theme.font-ui;
+                                font-size: 13px;
+                                font-weight: 400;
+                                color: Theme.res-text-muted;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        grid-box := Rectangle {
+                            property <length> avail-w: Math.max(300px, right-col.width - 46px);
+                            property <int> cols: Math.max(1, Math.floor((avail-w + 16px) / 316px));
+                            property <length> card-w: Math.min(300px, (avail-w - (cols - 1) * 16px) / cols);
+                            property <length> card-h: Math.round(card-w * 1.24 / 1px) * 1px;
+
+                            width: avail-w;
+                            height: Math.ceil(root.active-group-members.length / cols) * (card-h + 16px);
+
+                            for member[idx] in root.active-group-members : ResultsGridCard {
+                                x: Math.mod(idx, grid-box.cols) * (grid-box.card-w + 16px);
+                                y: Math.floor(idx / grid-box.cols) * (grid-box.card-h + 16px);
+                                width: grid-box.card-w;
+                                height: grid-box.card-h;
+                                member: member;
+                                toggle-remove => { root.toggle-member-selection(member.group_id, member.entry_id); }
+                                inspect => {
+                                    root.select-candidate(member.entry_id);
+                                    root.open-large-view(member.entry_id != root.comparison-meta.keep_entry_id);
+                                }
+                                delete-single => { root.delete-single-member(member.group_id, member.entry_id, member.file_name); }
+                                context-menu(ax, ay) => {
+                                    root.scope-menu-open = false;
+                                    root.grid-menu-group-id = member.group_id;
+                                    root.grid-menu-entry-id = member.entry_id;
+                                    root.grid-menu-file-name = member.file_name;
+                                    root.grid-menu-x = Math.clamp(ax - root.absolute-position.x, 8px, Math.max(8px, root.width - 172px));
+                                    root.grid-menu-y = Math.clamp(ay - root.absolute-position.y, 8px, Math.max(8px, root.height - (Theme.menu-row-h * 4 + 30px)));
+                                    root.grid-menu-open = true;
+                                }
+                            }
+                        }
+                    }
                 }
+
+                // View 1: List (rounded card rows, gap 12)
+                if root.active-group-members.length > 0 && root.results-view-mode == 1 : ScrollView {
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        width: Math.max(420px, right-col.width - 14px);
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 18px;
+                        padding-bottom: 84px;
+                        spacing: 12px;
+                        alignment: start;
+
+                        for member in root.active-group-members : ResultsDetailRow {
+                            member: member;
+                            toggle-remove => { root.toggle-member-selection(member.group_id, member.entry_id); }
+                            inspect => {
+                                root.select-candidate(member.entry_id);
+                                root.open-large-view(member.entry_id != root.comparison-meta.keep_entry_id);
+                            }
+                            reveal-folder => { root.reveal-in-explorer(member.group_id, member.entry_id); }
+                            keep-only => { root.keep-only-member(member.group_id, member.entry_id); }
+                            delete-single => { root.delete-single-member(member.group_id, member.entry_id, member.file_name); }
+                        }
+                    }
+                }
+
+                // View 2: Split Compare (padding 18/16, bottom clearance for floating action bar)
+                if root.active-group-members.length > 0 && root.results-view-mode == 2 : Rectangle {
+                    vertical-stretch: 1;
+                    background: transparent;
+
+                    StudioStagePane {
+                        x: 16px;
+                        y: 18px;
+                        width: Math.max(0px, parent.width - 32px);
+                        height: Math.max(0px, parent.height - 96px);
+                        has-selection: true;
+                        is-scanning: root.is-scanning;
+                        has-completed-scan: root.has-completed-scan;
+                        total-unfiltered-groups: root.exact-group-count + root.similar-group-count;
+                        similarity-threshold: root.similarity-threshold;
+                        has-active-filter: root.active-filter-tab != 0 || root.search-text != "";
+                        active-group-index: root.active-group-index;
+                        total-group-count: root.group-items.length;
+                        active-group-id: root.active-group-id;
+                        active-group-selected-count: root.active-group-selected-count;
+                        active-group-reclaimable-label: root.active-group-reclaimable-label;
+                        group-title: root.active-group-title;
+                        keep-preview: root.keep-preview;
+                        candidate-preview: root.candidate-preview;
+                        meta: root.comparison-meta;
+                        active-group-members: root.active-group-members;
+                        focused-entry-id <=> root.focused-entry-id;
+                        navigate-group(d) => { root.navigate-step(d, 0); }
+                        select-candidate(eid) => { root.select-candidate(eid); }
+                        toggle-member-selection(gid, eid) => { root.toggle-member-selection(gid, eid); }
+                        delete-single-member(gid, eid, fn) => { root.delete-single-member(gid, eid, fn); }
+                        group-deselect(gid) => { root.group-deselect(gid); }
+                        apply-auto-select(r) => { root.apply-auto-select(r); }
+                        keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
+                        reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+                        dismiss-group(gid) => { root.dismiss-group(gid); }
+                        request-group-recycle => { root.request-batch-recycle(4); }
+                        open-large-view(cmp) => { root.open-large-view(cmp); }
+                        add-folder => { root.add-folder(); }
+                        start-scan => { root.start-scan(); }
+                        open-settings => { root.open-settings(); }
+                        clear-filters => { root.clear-filters(); }
+                    }
+                }
+            }
+
+            // Floating translucent Action Bar (50px tall, margin 16 L/R, 14 bottom)
+            ResultsFooterBar {
+                x: 16px;
+                y: parent.height - self.height - 14px;
+                width: Math.max(0px, parent.width - 32px);
+                selected-file-count: root.selected-file-count;
+                reclaimable-label: root.reclaimable-label;
+                is-scanning: root.is-scanning;
+                remove-scope-code <=> root.remove-scope-code;
+                scope-menu-open <=> root.scope-menu-open;
+                request-batch-recycle(sc) => { root.request-batch-recycle(sc); }
+                go-back => { root.go-back(); }
+            }
+
+            if root.scope-menu-open : RemoveScopePopover {
+                x: parent.width - self.width - 166px;
+                y: parent.height - self.height - 72px;
+                remove-scope-code <=> root.remove-scope-code;
+                scope-menu-open <=> root.scope-menu-open;
             }
         }
-    }
-
-    // Unified Optional Group Actions Dropdown Popover
-    if root.group-menu-open : AppPopoverSurface {
-        x: parent.width - 304px;
-        y: 86px;
-        width: 208px;
-        height: Theme.menu-row-h * 5 + 22px;
-
-        VerticalLayout {
-            padding: 5px;
-            spacing: 2px;
-
-            AppMenuRow {
-                label: "Compare large";
-                clicked => {
-                    root.group-menu-open = false;
-                    root.open-large-view(true);
-                }
-            }
-            AppMenuRow {
-                label: "Deselect group";
-                clicked => {
-                    root.group-menu-open = false;
-                    root.group-deselect(root.active-group-id);
-                }
-            }
-            AppMenuRow {
-                label: "Remove group (keep files)";
-                clicked => {
-                    root.group-menu-open = false;
-                    root.dismiss-group(root.active-group-id);
-                }
-            }
-            HairlineDivider {}
-            AppMenuRow {
-                label: "Settings";
-                clicked => {
-                    root.group-menu-open = false;
-                    root.open-settings();
-                }
-            }
-            AppMenuRow {
-                label: "Delete current group";
-                danger: true;
-                clicked => {
-                    root.group-menu-open = false;
-                    root.request-batch-recycle(4);
-                }
-            }
-        }
-    }
-
-    if root.scope-menu-open : RemoveScopePopover {
-        x: parent.width - 200px;
-        y: parent.height - 208px;
-        remove-scope-code <=> root.remove-scope-code;
-        scope-menu-open <=> root.scope-menu-open;
     }
 
     if root.grid-menu-open : GridContextMenu {

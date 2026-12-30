@@ -133,6 +133,31 @@
   --cf-launch-btn-pressed: #000000;
   --cf-launch-hover-wash: rgba(17, 18, 24, 0.06);
   --cf-launch-press-wash: rgba(17, 18, 24, 0.13);
+
+  /* Results pages design tokens (synced with design.md & prism/ui/theme.slint) */
+  --cf-res-bar-bg: #fafafc;
+  --cf-res-surface: #ffffff;
+  --cf-res-viewer-bg: #f2f2f5;
+  --cf-res-sidebar: #ebedf2;
+  --cf-res-card: #f5f5f7;
+  --cf-res-card-remove: #fff1f0;
+  --cf-res-viewer: #161618;
+  --cf-res-text: #1d1d1f;
+  --cf-res-text-muted: #636366;
+  --cf-res-text-nav: #4f5362;
+  --cf-res-icon: #3d404c;
+  --cf-res-accent: #0066d6;
+  --cf-res-accent-hover: #0058b8;
+  --cf-res-remove: #c9271d;
+  --cf-res-remove-hover: #b02017;
+  --cf-res-remove-press: #961a12;
+  --cf-res-danger: #e5484d;
+  --cf-res-fill: rgba(0, 0, 0, 0.06);
+  --cf-res-fill-hover: rgba(0, 0, 0, 0.10);
+  --cf-res-fill-press: rgba(0, 0, 0, 0.14);
+  --cf-res-line: rgba(0, 0, 0, 0.08);
+  --cf-res-card-border: rgba(0, 0, 0, 0.10);
+  --cf-res-action-bar-bg: rgba(255, 255, 255, 0.90);
 }
 
 @layer base {

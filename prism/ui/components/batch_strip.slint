@@ -1,58 +1,6 @@
 import { Theme } from "../theme.slint";
 import { BatchSectionSummary } from "./group_row.slint";
-
-component FilterTabItem inherits Rectangle {
-    in property <string> title;
-    in property <int> count: 0;
-    in property <bool> active: false;
-    in property <bool> danger-tint: false;
-    callback clicked();
-
-    height: Theme.seg-item-h;
-    min-width: row.preferred-width + 20px;
-    horizontal-stretch: 0;
-    border-radius: Theme.radius-seg;
-    border-width: 0px;
-    background: root.active
-        ? Theme.surface-card
-        : (touch.has-hover ? Theme.ctrl-fill-hover : transparent);
-
-    animate background { duration: Theme.anim-tab; easing: ease-out; }
-
-    row := HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 5px;
-        alignment: center;
-
-        Text {
-            text: root.title;
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-small;
-            font-weight: root.active ? 600 : 500;
-            color: root.active
-                ? (root.danger-tint && root.count > 0 ? Theme.danger : Theme.text-strong)
-                : Theme.text-muted;
-            vertical-alignment: center;
-        }
-
-        Text {
-            text: root.count;
-            font-family: Theme.font-ui;
-            font-size: Theme.fs-label;
-            font-weight: 600;
-            color: root.danger-tint && root.count > 0
-                ? Theme.danger
-                : (root.active ? Theme.accent : Theme.text-muted);
-            vertical-alignment: center;
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+import { ResultSegItem, ResultSegTrack } from "./result_primitives.slint";
 
 export component BatchDeleteStrip inherits Rectangle {
     in property <BatchSectionSummary> summary;
@@ -60,86 +8,40 @@ export component BatchDeleteStrip inherits Rectangle {
     in property <bool> is-scanning: false;
 
     callback filter-changed(int);
-    callback request-batch-recycle(int); // Kept for API compatibility; deletion runs from footer dropdown
+    callback request-batch-recycle(int); // Kept for API compatibility; deletion runs from floating action bar
 
-    height: 36px;
+    height: 30px;
+    horizontal-stretch: 0;
     vertical-stretch: 0;
     background: transparent;
 
-    HorizontalLayout {
-        spacing: Theme.gap;
-
-        // Clean flat macOS segmented filter tabs
-        VerticalLayout {
-            horizontal-stretch: 0;
-            alignment: center;
-
-            Rectangle {
-                height: Theme.seg-bar-h;
-                border-radius: Theme.radius-btn;
-                border-width: 0px;
-                background: Theme.ctrl-fill;
-
-                HorizontalLayout {
-                    padding: 3px;
-                    spacing: 2px;
-
-                    FilterTabItem {
-                        title: "All";
-                        count: root.summary.all_groups;
-                        active: root.active-filter-tab == 0;
-                        clicked => { root.filter-changed(0); }
-                    }
-
-                    FilterTabItem {
-                        title: "Duplicates";
-                        count: root.summary.exact_groups;
-                        active: root.active-filter-tab == 1;
-                        clicked => { root.filter-changed(1); }
-                    }
-
-                    FilterTabItem {
-                        title: "Similar";
-                        count: root.summary.similar_groups;
-                        active: root.active-filter-tab == 2;
-                        clicked => { root.filter-changed(2); }
-                    }
-
-                    FilterTabItem {
-                        title: "Selected";
-                        count: root.summary.checked_groups;
-                        danger-tint: true;
-                        active: false;
-                        clicked => { root.filter-changed(0); }
-                    }
-                }
-            }
+    ResultSegTrack {
+        ResultSegItem {
+            label: "All";
+            count-text: root.summary.all_groups;
+            active: root.active-filter-tab == 0;
+            clicked => { root.filter-changed(0); }
         }
 
-        Rectangle { horizontal-stretch: 1; }
+        ResultSegItem {
+            label: "Duplicates";
+            count-text: root.summary.exact_groups;
+            active: root.active-filter-tab == 1;
+            clicked => { root.filter-changed(1); }
+        }
 
-        // Quiet right-aligned summary (no redundant Delete buttons)
-        HorizontalLayout {
-            horizontal-stretch: 0;
-            spacing: 6px;
-            alignment: center;
+        ResultSegItem {
+            label: "Similar";
+            count-text: root.summary.similar_groups;
+            active: root.active-filter-tab == 2;
+            clicked => { root.filter-changed(2); }
+        }
 
-            Text {
-                text: root.summary.all_selected_files + " marked";
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-small;
-                font-weight: 600;
-                color: root.summary.all_selected_files > 0 ? Theme.text-strong : Theme.text-muted;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: "· " + root.summary.all_reclaimable + " reclaimable";
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-small;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-            }
+        ResultSegItem {
+            label: "Selected";
+            count-text: root.summary.checked_groups;
+            active: false;
+            clicked => { root.filter-changed(0); }
         }
     }
 }

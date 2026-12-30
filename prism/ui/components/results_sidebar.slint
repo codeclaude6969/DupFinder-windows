@@ -1,45 +1,10 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { AppButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppCard, AppPopoverSurface, HairlineDivider } from "./common.slint";
+import { AppMenuRow } from "./button.slint";
+import { AppPopoverSurface } from "./common.slint";
 import { GroupSummaryItem } from "./group_row.slint";
 import { CheckIcon, CloseIcon } from "./icons.slint";
-
-component SidebarSortTab inherits Rectangle {
-    in property <string> label;
-    in property <bool> active: false;
-    callback clicked();
-
-    horizontal-stretch: 1;
-    height: 32px;
-    background: transparent;
-
-    accessible-role: button;
-    accessible-label: "Sort groups by " + root.label;
-
-    Text {
-        text: root.label;
-        font-family: Theme.font-ui;
-        font-size: Theme.fs-small;
-        font-weight: root.active ? 600 : 500;
-        color: root.active ? Theme.accent : Theme.text-muted;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    if root.active : Rectangle {
-        x: Theme.pad-md;
-        y: parent.height - 2px;
-        width: parent.width - Theme.pad-md * 2;
-        height: 2px;
-        background: Theme.accent;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+import { ResultBtn, ResultSegItem, ResultSegTrack } from "./result_primitives.slint";
 
 export component ResultsSidebar inherits Rectangle {
     in property <[GroupSummaryItem]> group-items: [];
@@ -60,286 +25,251 @@ export component ResultsSidebar inherits Rectangle {
     callback dismiss-group(int);
     callback go-back();
 
-    width: Theme.sidebar-w;
+    width: Theme.res-sidebar-w;
     horizontal-stretch: 0;
-    background: transparent;
+    background: Theme.res-sidebar;
     clip: false;
 
     VerticalLayout {
-        spacing: Theme.gap;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
 
-        AppCard {
+        // 1. App name "Prism" (17 / 700)
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            vertical-stretch: 0;
+
+            Text {
+                text: "Prism";
+                font-family: Theme.font-title;
+                font-size: 17px;
+                font-weight: 700;
+                color: Theme.res-text;
+                vertical-alignment: center;
+            }
+        }
+
+        // 2. Segmented control: By size | By quantity
+        ResultSegTrack {
+            ResultSegItem {
+                label: "By size";
+                fill: true;
+                active: root.active-sort == 0;
+                clicked => {
+                    root.active-sort = 0;
+                    root.sort-changed(0);
+                }
+            }
+            ResultSegItem {
+                label: "By quantity";
+                fill: true;
+                active: root.active-sort == 2;
+                clicked => {
+                    root.active-sort = 2;
+                    root.sort-changed(2);
+                }
+            }
+        }
+
+        // 3. Full-width Auto select dropdown button
+        ResultBtn {
+            label: "Auto select";
+            full-width: true;
+            trailing-chevron: true;
+            active: root.auto-menu-open;
+            clicked => { root.auto-menu-open = !root.auto-menu-open; }
+        }
+
+        // 4. Scrollable Group List (38x38 thumbnail, blue #0066D6 selected pill)
+        ListView {
             vertical-stretch: 1;
 
-            VerticalLayout {
-                // Sort Tabs: Size | Quantity
-                HorizontalLayout {
-                    height: 32px;
-                    vertical-stretch: 0;
+            for item[idx] in root.group-items : Rectangle {
+                height: 54px;
+                background: transparent;
 
-                    SidebarSortTab {
-                        label: "Size";
-                        active: root.active-sort == 0;
+                Rectangle {
+                    y: 1px;
+                    width: parent.width;
+                    height: 52px;
+                    border-radius: 10px;
+                    background: idx == root.active-group-index
+                        ? Theme.res-accent
+                        : (row-touch.has-hover ? Theme.res-fill : transparent);
+
+                    animate background { duration: Theme.anim-press; easing: ease-out; }
+
+                    row-touch := TouchArea {
+                        mouse-cursor: pointer;
                         clicked => {
-                            root.active-sort = 0;
-                            root.sort-changed(0);
+                            root.auto-menu-open = false;
+                            root.active-group-index = idx;
+                            root.select-group(item.group_id);
                         }
                     }
 
-                    SidebarSortTab {
-                        label: "Quantity";
-                        active: root.active-sort == 2;
-                        clicked => {
-                            root.active-sort = 2;
-                            root.sort-changed(2);
-                        }
-                    }
-                }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 10px;
 
-                HairlineDivider {}
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
 
-                // Single Auto-Select dropdown + Select all checkbox
-                VerticalLayout {
-                    padding: Theme.pad-sm + 2px;
-                    spacing: Theme.gap-sm;
-                    vertical-stretch: 0;
+                            Rectangle {
+                                width: 38px;
+                                height: 38px;
+                                border-radius: 8px;
+                                background: Theme.res-card;
+                                clip: true;
 
-                    AppButton {
-                        label: "Auto select";
-                        size: ButtonSize.Sm;
-                        variant: ButtonVariant.Secondary;
-                        full-width: true;
-                        trailing-chevron: true;
-                        active: root.auto-menu-open;
-                        clicked => { root.auto-menu-open = !root.auto-menu-open; }
-                    }
+                                Image {
+                                    source: item.thumbnail;
+                                    width: 100%;
+                                    height: 100%;
+                                    image-fit: cover;
+                                }
 
-                    if root.group-items.length > 0 : Rectangle {
-                        height: 20px;
-                        background: transparent;
-
-                        HorizontalLayout {
-                            spacing: Theme.gap-sm;
-                            alignment: start;
-
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
                                 Rectangle {
-                                    width: Theme.checkbox-size;
-                                    height: Theme.checkbox-size;
-                                    border-radius: Theme.checkbox-radius;
-                                    border-width: 0px;
-                                    background: root.all-visible-batch-selected ? Theme.accent : Theme.ctrl-fill;
+                                    visible: item.batch_selected || row-touch.has-hover || chk-touch.has-hover;
+                                    x: 2px;
+                                    y: 2px;
+                                    width: 16px;
+                                    height: 16px;
+                                    border-radius: 4.5px;
+                                    background: item.batch_selected ? Theme.res-remove : Theme.preview-scrim;
 
-                                    if root.all-visible-batch-selected : CheckIcon {
+                                    if item.batch_selected : CheckIcon {
                                         x: (parent.width - self.width) / 2;
                                         y: (parent.height - self.height) / 2;
                                         width: 10px;
                                         height: 10px;
-                                        icon-color: Theme.on-accent;
+                                        icon-color: #FFFFFF;
                                     }
+
+                                    chk-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.toggle-group-batch(item.group_id); }
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            alignment: center;
+                            spacing: 2px;
+
+                            HorizontalLayout {
+                                spacing: 4px;
+                                Text {
+                                    text: "Group " + (idx + 1);
+                                    font-family: Theme.font-ui;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    color: idx == root.active-group-index ? #FFFFFF : Theme.res-text;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                if item.has_warning : Text {
+                                    text: "!";
+                                    font-family: Theme.font-ui;
+                                    font-size: 11px;
+                                    font-weight: 700;
+                                    color: idx == root.active-group-index ? #FFFFFF : Theme.res-remove;
+                                    vertical-alignment: center;
                                 }
                             }
 
                             Text {
-                                text: root.batch-selected-count > 0
-                                    ? root.batch-selected-count + " checked"
-                                    : "Select all";
+                                text: item.member_count + (item.member_count == 1 ? " image · " : " images · ") + item.total_size_label;
                                 font-family: Theme.font-ui;
-                                font-size: Theme.fs-label;
-                                font-weight: 500;
-                                color: root.batch-selected-count > 0 ? Theme.accent : Theme.text-muted;
-                                vertical-alignment: center;
+                                font-size: 11px;
+                                font-weight: 400;
+                                color: idx == root.active-group-index ? #FFFFFFE0 : Theme.res-text-muted;
                                 overflow: elide;
                             }
                         }
 
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.toggle-visible-batch(!root.all-visible-batch-selected); }
-                        }
-                    }
-                }
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
 
-                // Clean 2-line minimal Group List
-                ListView {
-                    vertical-stretch: 1;
-                    for item[idx] in root.group-items : Rectangle {
-                        height: 56px;
-                        background: idx == root.active-group-index
-                            ? Theme.row-selected
-                            : (row-touch.has-hover ? Theme.row-hover : transparent);
+                            Rectangle {
+                                visible: row-touch.has-hover || dismiss-touch.has-hover;
+                                width: 22px;
+                                height: 22px;
+                                border-radius: 6px;
+                                background: dismiss-touch.has-hover
+                                    ? (idx == root.active-group-index ? #FFFFFF30 : Theme.res-card-remove)
+                                    : transparent;
 
-                        row-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.auto-menu-open = false;
-                                root.active-group-index = idx;
-                                root.select-group(item.group_id);
-                            }
-                        }
+                                accessible-role: button;
+                                accessible-label: "Remove group from list (keep files safe)";
 
-                        HorizontalLayout {
-                            padding-left: Theme.pad-sm + 2px;
-                            padding-right: Theme.pad-sm + 2px;
-                            spacing: Theme.gap;
-
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-                                Rectangle {
-                                    width: 40px;
-                                    height: 40px;
-                                    border-radius: Theme.radius-thumb;
-                                    background: Theme.surface-tile;
-                                    clip: true;
-
-                                    Image {
-                                        source: item.thumbnail;
-                                        width: 100%;
-                                        height: 100%;
-                                        image-fit: cover;
-                                    }
-
-                                    Rectangle {
-                                        visible: item.batch_selected || row-touch.has-hover || chk-touch.has-hover;
-                                        x: 3px;
-                                        y: 3px;
-                                        width: Theme.checkbox-size;
-                                        height: Theme.checkbox-size;
-                                        border-radius: Theme.checkbox-radius;
-                                        border-width: 0px;
-                                        background: item.batch_selected ? Theme.danger : Theme.preview-scrim;
-
-                                        if item.batch_selected : CheckIcon {
-                                            x: (parent.width - self.width) / 2;
-                                            y: (parent.height - self.height) / 2;
-                                            width: 10px;
-                                            height: 10px;
-                                            icon-color: Theme.on-accent;
-                                        }
-
-                                        chk-touch := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.toggle-group-batch(item.group_id); }
-                                        }
-                                    }
-                                }
-                            }
-
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                alignment: center;
-                                spacing: 2px;
-
-                                HorizontalLayout {
-                                    spacing: Theme.gap-xs;
-                                    Text {
-                                        text: "Group " + (idx + 1);
-                                        font-family: Theme.font-ui;
-                                        font-size: Theme.fs-ui;
-                                        font-weight: 600;
-                                        color: Theme.text-strong;
-                                        vertical-alignment: center;
-                                    }
-                                    if item.has_warning : Text {
-                                        text: "!";
-                                        font-family: Theme.font-ui;
-                                        font-size: Theme.fs-label;
-                                        font-weight: 700;
-                                        color: Theme.danger;
-                                        vertical-alignment: center;
-                                    }
+                                CloseIcon {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 11px;
+                                    height: 11px;
+                                    icon-color: idx == root.active-group-index
+                                        ? #FFFFFF
+                                        : (dismiss-touch.has-hover ? Theme.res-remove : Theme.res-text-muted);
                                 }
 
-                                Text {
-                                    text: item.selected_count + "/" + item.member_count + " · " + item.total_size_label;
-                                    font-family: Theme.font-ui;
-                                    font-size: Theme.fs-label;
-                                    color: item.selected_count > 0 ? Theme.accent : Theme.text-muted;
-                                    overflow: elide;
-                                }
-                            }
-
-                            VerticalLayout {
-                                horizontal-stretch: 0;
-                                alignment: center;
-
-                                Rectangle {
-                                    visible: row-touch.has-hover || dismiss-touch.has-hover;
-                                    width: 22px;
-                                    height: 22px;
-                                    border-radius: Theme.radius-xs;
-                                    background: dismiss-touch.has-hover ? Theme.danger-soft : transparent;
-
-                                    accessible-role: button;
-                                    accessible-label: "Remove group from list (keep files safe)";
-
-                                    CloseIcon {
-                                        x: (parent.width - self.width) / 2;
-                                        y: (parent.height - self.height) / 2;
-                                        width: 11px;
-                                        height: 11px;
-                                        icon-color: dismiss-touch.has-hover ? Theme.danger : Theme.text-muted;
-                                    }
-
-                                    dismiss-touch := TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => {
-                                            root.auto-menu-open = false;
-                                            root.dismiss-group(item.group_id);
-                                        }
+                                dismiss-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.auto-menu-open = false;
+                                        root.dismiss-group(item.group_id);
                                     }
                                 }
                             }
                         }
-                    }
-                }
-
-                HairlineDivider {}
-
-                // Compact 1-line summary footer
-                HorizontalLayout {
-                    padding: Theme.pad-sm + 2px;
-                    spacing: 4px;
-                    vertical-stretch: 0;
-                    alignment: center;
-
-                    Text {
-                        text: root.group-items.length + " grp · " + root.total-images-count + " img · " + root.total-images-size;
-                        font-family: Theme.font-ui;
-                        font-size: Theme.fs-label;
-                        font-weight: 500;
-                        color: Theme.text-muted;
-                        overflow: elide;
-                        vertical-alignment: center;
                     }
                 }
             }
         }
 
-        // Bottom-left Back Button
-        HorizontalLayout {
-            alignment: start;
-            AppButton {
-                label: "Back";
-                size: ButtonSize.Sm;
-                variant: ButtonVariant.Secondary;
-                clicked => { root.go-back(); }
-            }
+        // 5. Centered footer stats
+        Text {
+            text: root.group-items.length + " groups · " + root.total-images-count + " images · " + root.total-images-size;
+            font-family: Theme.font-ui;
+            font-size: 11px;
+            font-weight: 400;
+            color: Theme.res-text-muted;
+            horizontal-alignment: center;
+            overflow: elide;
+            vertical-stretch: 0;
         }
+    }
+
+    // 1px right divider line
+    Rectangle {
+        x: parent.width - 1px;
+        y: 0px;
+        width: 1px;
+        height: parent.height;
+        background: Theme.res-line;
     }
 
     // Popover Auto-Select Menu
     if root.auto-menu-open : AppPopoverSurface {
-        x: Theme.pad-sm + 2px;
-        y: 72px;
-        width: parent.width - (Theme.pad-sm + 2px) * 2;
+        x: 10px;
+        y: 136px;
+        width: parent.width - 20px;
         height: Theme.menu-row-h * 5 + 18px;
 
         VerticalLayout {
-            padding: Theme.pad-xs + 1px;
+            padding: 5px;
             spacing: 2px;
 
             AppMenuRow {

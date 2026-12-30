@@ -1,6 +1,6 @@
-import { RiArrowDownSLine as ChevronDown, RiArrowLeftSLine as ChevronLeft, RiArrowRightSLine as ChevronRight, RiEyeLine as Eye, RiGridLine as LayoutGrid, RiListCheck as List, RiMoreFill as MoreHorizontal, RiSearchLine as Search, RiDeleteBinLine as Trash2, RiCloseLine as X } from '@remixicon/react';
+import { RiArrowDownSLine as ChevronDown, RiLayoutColumnLine as Columns2, RiFolderLine as Folder, RiGridLine as LayoutGrid, RiListCheck as List, RiDeleteBinLine as Trash2, RiCloseLine as X } from '@remixicon/react';
 import { useEffect, useRef, useState } from 'react';
-import { INPUT_FIELD, POPOVER_SURFACE, SURFACE_CARD } from '../../theme/tokens';
+import { POPOVER_SURFACE } from '../../theme/tokens';
 import {
   AutoSelectRule,
   DuplicateGroup,
@@ -11,9 +11,10 @@ import {
 } from '../../types/simulator';
 import { formatBytes } from '../../utils/format';
 import { BatchDeleteStrip, BatchRecycleScope, SectionBatchStat } from '../BatchDeleteStrip';
-import { Button, IconButton } from '../common';
+import { Button } from '../common';
 import { StudioStagePane } from '../StudioStagePane';
 import { ResultsCompareLightbox } from './ResultsCompareLightbox';
+import { ResultsControlBar } from './ResultsControlBar';
 import { ResultsDetailsView, ResultsGridView } from './ResultsMemberViews';
 import { ResultsSidebar } from './ResultsSidebar';
 
@@ -95,19 +96,14 @@ export function ResultsStage({
   onBack,
 }: ResultsStageProps) {
   const [scopeOpen, setScopeOpen] = useState(false);
-  const [groupMenuOpen, setGroupMenuOpen] = useState(false);
   const [removeScope, setRemoveScope] = useState<BatchRecycleScope>('all');
   const [lightboxMember, setLightboxMember] = useState<ImageMember | null>(null);
   const scopeMenuRef = useRef<HTMLDivElement>(null);
-  const groupMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
       if (scopeMenuRef.current && !scopeMenuRef.current.contains(e.target as Node)) {
         setScopeOpen(false);
-      }
-      if (groupMenuRef.current && !groupMenuRef.current.contains(e.target as Node)) {
-        setGroupMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutside);
@@ -125,19 +121,24 @@ export function ResultsStage({
           ? summary.checkedStat
           : summary.allStat;
 
+  const handleOpenInFolder = (member: ImageMember) => {
+    const dir = member.fullPath.replace(/[\\/][^\\/]+$/, '');
+    navigator.clipboard?.writeText(dir).catch(() => {});
+    onNotify?.('Folder path copied', `${dir} (Explorer opens on Windows app)`);
+  };
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-[var(--cf-canvas)]">
-      <BatchDeleteStrip
-        allStat={summary.allStat}
-        exactStat={summary.exactStat}
-        similarStat={summary.similarStat}
-        checkedStat={summary.checkedStat}
-        activeFilter={filterTab}
-        onSelectFilter={onFilterTabChange}
-        onRequestBatchDelete={onRequestBatchDelete}
+    <div className="flex-1 min-h-0 flex flex-col bg-[var(--cf-res-surface)]">
+      {/* Shared 68px frameless Control Bar */}
+      <ResultsControlBar
+        activeNav="scan"
+        onScan={onBack}
+        onSettings={onOpenSettings}
+        onClose={onBack}
       />
 
-      <div className="flex-1 min-h-0 px-4 py-2.5 flex gap-2.5 overflow-hidden">
+      {/* Main layout: Fixed 240px Sidebar + Stretching Right Area */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         <ResultsSidebar
           groups={groups}
           activeGroupId={activeGroup?.id ?? null}
@@ -152,294 +153,244 @@ export function ResultsStage({
           onBack={onBack}
         />
 
-        <div className="flex-1 min-w-0 flex flex-col gap-2.5">
-          <div className={`flex-1 min-h-0 ${SURFACE_CARD} flex flex-col overflow-hidden`}>
-            <div className="h-[40px] px-3 border-b border-[var(--cf-hairline)] flex items-center justify-between gap-2.5 shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="relative w-[210px]">
-                  <Search
-                    className="w-3.5 h-3.5 text-[var(--cf-text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                    placeholder="Search files..."
-                    aria-label="Search files"
-                    className={`w-full pl-8 pr-7 ${INPUT_FIELD}`}
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => onSearchChange('')}
-                      aria-label="Clear search"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--cf-text-muted)] hover:text-[var(--cf-text-strong)] cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+        <div className="relative flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--cf-res-surface)]">
+          {/* Toolbar (58px, side padding 16, gap 12, 1px bottom border) */}
+          <div className="h-[58px] px-4 border-b border-[var(--cf-res-line)] flex items-center gap-3 shrink-0">
+            <BatchDeleteStrip
+              allStat={summary.allStat}
+              exactStat={summary.exactStat}
+              similarStat={summary.similarStat}
+              checkedStat={summary.checkedStat}
+              activeFilter={filterTab}
+              onSelectFilter={onFilterTabChange}
+              onRequestBatchDelete={onRequestBatchDelete}
+            />
 
-                {warningGroupCount > 0 && (
-                  <Button
-                    size="xs"
-                    variant={filterTab === 'warnings' ? 'danger' : 'soft-danger'}
-                    onClick={() =>
-                      onFilterTabChange(filterTab === 'warnings' ? 'all' : 'warnings')
-                    }
-                  >
-                    Warnings · {warningGroupCount}
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                {viewMode === 'compare' && groups.length > 0 && activeGroupIdx >= 0 && (
-                  <div className="flex items-center gap-1.5 mr-2 pr-2 border-r border-[var(--cf-hairline)]">
-                    <IconButton
-                      size="xs"
-                      circular
-                      disabled={activeGroupIdx <= 0}
-                      aria-label="Previous group"
-                      onClick={() => onSelectGroup(groups[activeGroupIdx - 1].id)}
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    </IconButton>
-                    <span className="text-[11px] font-medium text-[var(--cf-text-muted)] tabular-nums whitespace-nowrap">
-                      {activeGroupIdx + 1} / {groups.length}
-                    </span>
-                    <IconButton
-                      size="xs"
-                      circular
-                      disabled={activeGroupIdx >= groups.length - 1}
-                      aria-label="Next group"
-                      onClick={() => onSelectGroup(groups[activeGroupIdx + 1].id)}
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </IconButton>
-                  </div>
-                )}
-
-                {activeGroup && (
-                  <div className="relative" ref={groupMenuRef}>
-                    <IconButton
-                      variant="subtle"
-                      size="sm"
-                      active={groupMenuOpen}
-                      title="More options"
-                      aria-label="Group options"
-                      onClick={() => setGroupMenuOpen((v) => !v)}
-                    >
-                      <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
-                    </IconButton>
-
-                    {groupMenuOpen && (
-                      <div className={`absolute right-0 top-8 z-30 w-52 ${POPOVER_SURFACE} p-1`}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGroupMenuOpen(false);
-                            const m = activeGroup.members.find((x) => x.id === activeMemberId) ?? activeGroup.members[0];
-                            if (m) setLightboxMember(m);
-                          }}
-                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
-                        >
-                          Compare large
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGroupMenuOpen(false);
-                            onApplyAutoSelect('keep_highest_resolution');
-                          }}
-                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
-                        >
-                          Keep best quality
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGroupMenuOpen(false);
-                            onDismissGroup(activeGroup.id);
-                          }}
-                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
-                        >
-                          Remove group (keep files)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGroupMenuOpen(false);
-                            onOpenSettings();
-                          }}
-                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
-                        >
-                          Settings
-                        </button>
-                        <div className="h-px bg-[var(--cf-modal-divider)] my-1" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGroupMenuOpen(false);
-                            onRequestBatchDelete('all');
-                          }}
-                          className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-danger)] hover:bg-[var(--cf-danger)] hover:text-white cursor-pointer transition-colors"
-                        >
-                          Review selected
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-0.5 pl-1 border-l border-[var(--cf-hairline)]">
-                  <IconButton
-                    variant="subtle"
-                    size="sm"
-                    active={viewMode === 'compare'}
-                    title="Compare View"
-                    aria-label="Split and Overlay compare view"
-                    onClick={() => onViewModeChange('compare')}
-                  >
-                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                  </IconButton>
-                  <IconButton
-                    variant="subtle"
-                    size="sm"
-                    active={viewMode === 'grid'}
-                    title="Grid View"
-                    aria-label="Grid thumbnail view"
-                    onClick={() => onViewModeChange('grid')}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
-                  </IconButton>
-                  <IconButton
-                    variant="subtle"
-                    size="sm"
-                    active={viewMode === 'details'}
-                    title="List View"
-                    aria-label="List view"
-                    onClick={() => onViewModeChange('details')}
-                  >
-                    <List className="w-3.5 h-3.5" aria-hidden="true" />
-                  </IconButton>
-                </div>
-              </div>
-            </div>
-
-            {!activeGroup ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-                <p className="text-[15px] font-bold text-[var(--cf-text-strong)]">
-                  {totalUnfilteredGroups > 0
-                    ? 'No matching groups'
-                    : 'No duplicates found — your folders are clean'}
-                </p>
-                <p className="mt-1 text-[12px] text-[var(--cf-text-muted)]">
-                  {totalUnfilteredGroups > 0
-                    ? 'Try clearing your search query or active filter.'
-                    : `No duplicate or similar images detected at ${similarityThreshold}% threshold.`}
-                </p>
-                <div className="mt-4">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={totalUnfilteredGroups > 0 ? onClearFilters : onOpenSettings}
-                  >
-                    {totalUnfilteredGroups > 0 ? 'Clear filter' : 'Lower Threshold'}
-                  </Button>
-                </div>
-              </div>
-            ) : viewMode === 'compare' ? (
-              <div className="flex-1 min-h-0 p-2 flex flex-col overflow-hidden">
-                <StudioStagePane
-                  group={activeGroup}
-                  focusedMemberId={activeMemberId}
-                  showGroupsSidebar={false}
-                  showDetailsSidebar={false}
-                  onToggleGroupsSidebar={() => onViewModeChange('grid')}
-                  onToggleDetailsSidebar={() => onViewModeChange('details')}
-                  onSelectCandidate={onSelectCandidate}
-                  onToggleMemberSelection={onToggleMemberSelection}
-                />
-              </div>
-            ) : viewMode === 'grid' ? (
-              <ResultsGridView
-                group={activeGroup}
-                onSelectCandidate={onSelectCandidate}
-                onToggleMemberSelection={onToggleMemberSelection}
-                onInspectLightbox={setLightboxMember}
-                onOpenInFolder={(member) => {
-                  const dir = member.fullPath.replace(/[\\/][^\\/]+$/, '');
-                  navigator.clipboard?.writeText(dir).catch(() => {});
-                  onNotify?.('Folder path copied', `${dir} (Explorer opens on Windows app)`);
-                }}
-              />
-            ) : (
-              <ResultsDetailsView
-                group={activeGroup}
-                onSelectCandidate={onSelectCandidate}
-                onToggleMemberSelection={onToggleMemberSelection}
-                onKeepOnlyMember={onKeepOnlyMember}
-                onInspectLightbox={setLightboxMember}
-              />
-            )}
-          </div>
-
-          <div className="h-[var(--cf-btn-h-sm)] flex items-center justify-end gap-2 shrink-0">
-            <div className="text-[12px] text-[var(--cf-text-muted)] tabular-nums mr-1">
-              <span className="font-semibold text-[var(--cf-text-strong)]">
-                {activeScopeStat.selectedFiles} selected
-              </span>
-              <span className="mx-1.5">·</span>
-              <span className="font-semibold text-[var(--cf-accent)]">
-                {formatBytes(activeScopeStat.reclaimableBytes)}
-              </span>
-            </div>
-
-            <div className="relative" ref={scopeMenuRef}>
+            {warningGroupCount > 0 && (
               <Button
-                variant="secondary"
-                size="sm"
-                active={scopeOpen}
-                onClick={() => setScopeOpen((v) => !v)}
-                trailingIcon={<ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+                size="xs"
+                variant={filterTab === 'warnings' ? 'danger' : 'soft-danger'}
+                onClick={() =>
+                  onFilterTabChange(filterTab === 'warnings' ? 'all' : 'warnings')
+                }
               >
-                {SCOPE_OPTIONS.find((s) => s.scope === removeScope)?.label ?? 'All selected'}
+                Warnings · {warningGroupCount}
               </Button>
+            )}
 
-              {scopeOpen && (
-                <div className={`absolute right-0 bottom-8 z-30 w-44 ${POPOVER_SURFACE} p-1 text-left`}>
-                  {SCOPE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.scope}
-                      type="button"
-                      onClick={() => {
-                        setRemoveScope(opt.scope);
-                        setScopeOpen(false);
-                      }}
-                      className={`w-full h-7 px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] cursor-pointer text-left transition-colors ${
-                        removeScope === opt.scope
-                          ? 'bg-[var(--cf-accent)] text-white font-semibold'
-                          : 'text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="flex-1" />
+
+            {/* Search field (170 x 30, radius 8) */}
+            <div className="relative w-[170px] shrink-0">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search files"
+                aria-label="Search files"
+                className="w-full h-[30px] px-3 pr-7 rounded-[8px] bg-[var(--cf-res-fill)] text-[13px] text-[var(--cf-res-text)] placeholder:text-[var(--cf-res-text-muted)] outline-none focus:ring-2 focus:ring-[var(--cf-res-accent)]/30"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--cf-res-text-muted)] hover:text-[var(--cf-res-text)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               )}
             </div>
 
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={activeScopeStat.selectedFiles === 0}
-              onClick={() => onRequestBatchDelete(removeScope)}
-              icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+            {/* View Switcher (Compare | Grid | List) */}
+            <div className="h-[30px] p-[2px] rounded-[9px] bg-[var(--cf-res-fill)] inline-flex items-center gap-[2px] shrink-0">
+              <button
+                type="button"
+                title="Split compare"
+                aria-label="Split compare view"
+                onClick={() => onViewModeChange('compare')}
+                className={`w-[30px] h-[26px] rounded-[7px] flex items-center justify-center cursor-pointer transition-colors ${
+                  viewMode === 'compare'
+                    ? 'bg-white text-[var(--cf-res-text)] shadow-[0_1px_3px_rgba(0,0,0,0.14)]'
+                    : 'text-[var(--cf-res-text-muted)] hover:bg-[var(--cf-res-fill)]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="Grid view"
+                aria-label="Grid thumbnail view"
+                onClick={() => onViewModeChange('grid')}
+                className={`w-[30px] h-[26px] rounded-[7px] flex items-center justify-center cursor-pointer transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-white text-[var(--cf-res-text)] shadow-[0_1px_3px_rgba(0,0,0,0.14)]'
+                    : 'text-[var(--cf-res-text-muted)] hover:bg-[var(--cf-res-fill)]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="List view"
+                aria-label="List view"
+                onClick={() => onViewModeChange('details')}
+                className={`w-[30px] h-[26px] rounded-[7px] flex items-center justify-center cursor-pointer transition-colors ${
+                  viewMode === 'details'
+                    ? 'bg-white text-[var(--cf-res-text)] shadow-[0_1px_3px_rgba(0,0,0,0.14)]'
+                    : 'text-[var(--cf-res-text-muted)] hover:bg-[var(--cf-res-fill)]'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Open Folder button (30 x 30, radius 8) */}
+            <button
+              type="button"
+              disabled={!activeGroup?.members[0]}
+              onClick={() => activeGroup?.members[0] && handleOpenInFolder(activeGroup.members[0])}
+              aria-label="Open folder"
+              className="w-[30px] h-[30px] rounded-[8px] bg-[var(--cf-res-fill)] hover:bg-[var(--cf-res-fill-hover)] disabled:opacity-40 text-[var(--cf-res-icon)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
             >
-              Move to Trash
-            </Button>
+              <Folder className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Content */}
+          {!activeGroup ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center pb-24">
+              <p className="text-[15px] font-bold text-[var(--cf-res-text)]">
+                {totalUnfilteredGroups > 0
+                  ? 'No matching groups'
+                  : 'No duplicates found — your folders are clean'}
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--cf-res-text-muted)]">
+                {totalUnfilteredGroups > 0
+                  ? 'Try clearing your search query or active filter.'
+                  : `No duplicate or similar images detected at ${similarityThreshold}% threshold.`}
+              </p>
+              <div className="mt-4">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={totalUnfilteredGroups > 0 ? onClearFilters : onOpenSettings}
+                >
+                  {totalUnfilteredGroups > 0 ? 'Clear filter' : 'Lower Threshold'}
+                </Button>
+              </div>
+            </div>
+          ) : viewMode === 'compare' ? (
+            <div className="flex-1 min-h-0 px-4 pt-[18px] pb-[78px] flex flex-col overflow-hidden">
+              <StudioStagePane
+                group={activeGroup}
+                focusedMemberId={activeMemberId}
+                showGroupsSidebar={false}
+                showDetailsSidebar={false}
+                groupIndex={activeGroupIdx}
+                totalGroups={groups.length}
+                onPrevGroup={
+                  activeGroupIdx > 0
+                    ? () => onSelectGroup(groups[activeGroupIdx - 1].id)
+                    : undefined
+                }
+                onNextGroup={
+                  activeGroupIdx >= 0 && activeGroupIdx < groups.length - 1
+                    ? () => onSelectGroup(groups[activeGroupIdx + 1].id)
+                    : undefined
+                }
+                onOpenLargeView={setLightboxMember}
+                onKeepOnlyMember={onKeepOnlyMember}
+                onOpenInFolder={handleOpenInFolder}
+                onToggleGroupsSidebar={() => onViewModeChange('grid')}
+                onToggleDetailsSidebar={() => onViewModeChange('details')}
+                onSelectCandidate={onSelectCandidate}
+                onToggleMemberSelection={onToggleMemberSelection}
+              />
+            </div>
+          ) : viewMode === 'grid' ? (
+            <ResultsGridView
+              group={activeGroup}
+              groupIndex={Math.max(0, activeGroupIdx)}
+              onSelectCandidate={onSelectCandidate}
+              onToggleMemberSelection={onToggleMemberSelection}
+              onInspectLightbox={setLightboxMember}
+              onOpenInFolder={handleOpenInFolder}
+            />
+          ) : (
+            <ResultsDetailsView
+              group={activeGroup}
+              groupIndex={Math.max(0, activeGroupIdx)}
+              onSelectCandidate={onSelectCandidate}
+              onToggleMemberSelection={onToggleMemberSelection}
+              onKeepOnlyMember={onKeepOnlyMember}
+              onInspectLightbox={setLightboxMember}
+            />
+          )}
+
+          {/* Floating translucent Action Bar (50px, margin 16 L/R, 14 bottom) */}
+          <div className="pointer-events-none absolute left-4 right-4 bottom-[14px] flex items-center">
+            <div className="pointer-events-auto w-full h-[50px] pl-[18px] pr-[10px] py-[10px] rounded-[16px] bg-[var(--cf-res-action-bar-bg)] backdrop-blur-md shadow-[0_8px_28px_rgba(0,0,0,0.12)] flex items-center gap-[10px]">
+              <button
+                type="button"
+                onClick={onBack}
+                className="h-[30px] px-3 rounded-[8px] bg-[var(--cf-res-fill)] hover:bg-[var(--cf-res-fill-hover)] text-[13px] font-medium text-[var(--cf-res-text)] cursor-pointer transition-colors shrink-0"
+              >
+                Back
+              </button>
+
+              <div className="flex-1 min-w-0 text-[13px] tabular-nums truncate">
+                <span className="font-semibold text-[var(--cf-res-text)]">
+                  {activeScopeStat.selectedFiles} selected
+                </span>
+                <span className="text-[var(--cf-res-text-muted)]">
+                  {' '}· {formatBytes(activeScopeStat.reclaimableBytes)} reclaimable
+                </span>
+              </div>
+
+              <div className="relative shrink-0" ref={scopeMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setScopeOpen((v) => !v)}
+                  className="h-[30px] px-3 rounded-[8px] bg-[var(--cf-res-fill)] hover:bg-[var(--cf-res-fill-hover)] text-[13px] font-medium text-[var(--cf-res-text)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <span>{SCOPE_OPTIONS.find((s) => s.scope === removeScope)?.label ?? 'All selected'}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--cf-res-text-muted)]" aria-hidden="true" />
+                </button>
+
+                {scopeOpen && (
+                  <div className={`absolute right-0 bottom-10 z-30 w-44 ${POPOVER_SURFACE} p-1 text-left`}>
+                    {SCOPE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.scope}
+                        type="button"
+                        onClick={() => {
+                          setRemoveScope(opt.scope);
+                          setScopeOpen(false);
+                        }}
+                        className={`w-full h-7 px-2.5 text-[12px] rounded-[var(--cf-radius-xs)] cursor-pointer text-left transition-colors ${
+                          removeScope === opt.scope
+                            ? 'bg-[var(--cf-res-accent)] text-white font-semibold'
+                            : 'text-[var(--cf-res-text)] hover:bg-[var(--cf-res-accent)] hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={activeScopeStat.selectedFiles === 0}
+                onClick={() => onRequestBatchDelete(removeScope)}
+                className="h-[30px] px-3 rounded-[8px] bg-[var(--cf-res-remove)] hover:bg-[var(--cf-res-remove-hover)] disabled:opacity-45 text-[13px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Move to Trash</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -448,7 +399,10 @@ export function ResultsStage({
         group={activeGroup}
         focusedMember={lightboxMember}
         onClose={() => setLightboxMember(null)}
+        onSettings={onOpenSettings}
+        onBackToScan={onBack}
         onToggleMemberSelection={onToggleMemberSelection}
+        onKeepOnlyMember={onKeepOnlyMember}
       />
     </div>
   );

@@ -56,6 +56,7 @@ export component StudioOverlays {
     callback open-image-file(int, int);
     callback open-with-app(int, int);
     callback reveal-in-explorer(int, int);
+    callback keep-only-member(int, int);
     callback prepare-single-recycle-dialog(int, int);
     callback confirm-recycle(bool, bool, int);
     callback confirm-single-recycle(int, int);
@@ -70,6 +71,10 @@ export component StudioOverlays {
     }
 
     LargeImageViewer {
+        x: 0px;
+        y: Theme.res-control-bar-h;
+        width: parent.width;
+        height: Math.max(0px, parent.height - Theme.res-control-bar-h);
         visible-viewer: root.show-large-viewer && root.active-group-index >= 0;
         active-group-id: root.active-group-id;
         meta: root.comparison-meta;
@@ -86,6 +91,7 @@ export component StudioOverlays {
         open-external(gid, eid) => { root.open-image-file(gid, eid); }
         open-with(gid, eid) => { root.open-with-app(gid, eid); }
         reveal-in-folder(gid, eid) => { root.reveal-in-explorer(gid, eid); }
+        keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
         request-single-recycle(gid, eid, fname) => {
             root.single-recycle-group-id = gid;
             root.single-recycle-entry-id = eid;

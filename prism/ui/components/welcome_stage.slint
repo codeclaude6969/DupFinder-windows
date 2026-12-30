@@ -175,6 +175,7 @@ export component WelcomeStage inherits Rectangle {
             x: 310px;
             y: 280px;
             width: 480px;
+            height: 264px;
             spacing: 14px;
             alignment: start;
 
@@ -209,6 +210,8 @@ export component WelcomeStage inherits Rectangle {
 
                 cta-rect := Rectangle {
                     height: 44px;
+                    horizontal-stretch: 0;
+                    vertical-stretch: 0;
                     border-radius: 22px;
                     background: cta-ta.pressed
                         ? Theme.launch-btn-pressed
@@ -312,102 +315,132 @@ export component WelcomeStage inherits Rectangle {
         }
     }
 
-    // Pinned Top-Left Navigation (x: 48, y: 24, gap: 6)
-    HorizontalLayout {
-        x: 48px;
-        y: 24px;
-        height: 44px;
-        spacing: 6px;
+    // Pinned Top Bar: nav at top-left (x: 48, y: 24, gap: 6), window controls at top-right (top: 12, right: 12, 44x44, gap: 2)
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 80px;
+        background: transparent;
 
-        LaunchNavItem {
-            label: "Scan";
-            clicked => {
-                if (root.selected-count > 0) {
-                    root.start-scan();
-                } else {
-                    root.add-folder();
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            padding-left: 48px;
+            padding-right: 12px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+
+            // Left navigation (outer padding-top 12 + inner padding-top 12 = exact y: 24px)
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                height: 56px;
+                padding-top: 12px;
+                spacing: 6px;
+                alignment: start;
+
+                LaunchNavItem {
+                    label: "Scan";
+                    clicked => {
+                        if (root.selected-count > 0) {
+                            root.start-scan();
+                        } else {
+                            root.add-folder();
+                        }
+                    }
+                }
+                LaunchNavItem {
+                    label: "History";
+                    clicked => {
+                        if (root.has-results) {
+                            root.view-results();
+                        } else {
+                            root.open-folders();
+                        }
+                    }
+                }
+                LaunchNavItem {
+                    label: "Settings";
+                    clicked => { root.open-settings(); }
                 }
             }
-        }
-        LaunchNavItem {
-            label: "History";
-            clicked => {
-                if (root.has-results) {
-                    root.view-results();
-                } else {
-                    root.open-folders();
+
+            Rectangle { horizontal-stretch: 1; }
+
+            // Right window buttons (exact 136px width = 3 * 44px + 2 * 2px gap)
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                width: 136px;
+                height: 44px;
+                spacing: 2px;
+                alignment: end;
+
+                LaunchWinButton {
+                    accessible-text: "Minimize window";
+                    clicked => { root.minimize-window(); }
+                    WinMinimizeIcon {
+                        width: 14px;
+                        height: 14px;
+                        icon-color: Theme.launch-icon;
+                    }
                 }
-            }
-        }
-        LaunchNavItem {
-            label: "Settings";
-            clicked => { root.open-settings(); }
-        }
-    }
-
-    // Pinned Top-Right Window Buttons (top: 12, right: 12, 44x44, gap: 2)
-    HorizontalLayout {
-        x: parent.width - self.width - 12px;
-        y: 12px;
-        height: 44px;
-        spacing: 2px;
-
-        LaunchWinButton {
-            accessible-text: "Minimize window";
-            clicked => { root.minimize-window(); }
-            WinMinimizeIcon {
-                width: 14px;
-                height: 14px;
-                icon-color: Theme.launch-icon;
-            }
-        }
-        LaunchWinButton {
-            accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
-            clicked => { root.toggle-maximize(); }
-            if !root.is-maximized : WinMaximizeIcon {
-                width: 14px;
-                height: 14px;
-                icon-color: Theme.launch-icon;
-            }
-            if root.is-maximized : WinRestoreIcon {
-                width: 14px;
-                height: 14px;
-                icon-color: Theme.launch-icon;
-            }
-        }
-        close-btn := LaunchWinButton {
-            accessible-text: "Close window";
-            is-close: true;
-            clicked => { root.close-window(); }
-            WinCloseIcon {
-                width: 14px;
-                height: 14px;
-                icon-color: close-btn.hovered ? Theme.on-accent : Theme.launch-icon;
+                LaunchWinButton {
+                    accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
+                    clicked => { root.toggle-maximize(); }
+                    if !root.is-maximized : WinMaximizeIcon {
+                        width: 12px;
+                        height: 12px;
+                        icon-color: Theme.launch-icon;
+                    }
+                    if root.is-maximized : WinRestoreIcon {
+                        width: 12px;
+                        height: 12px;
+                        icon-color: Theme.launch-icon;
+                    }
+                }
+                close-btn := LaunchWinButton {
+                    accessible-text: "Close window";
+                    is-close: true;
+                    clicked => { root.close-window(); }
+                    WinCloseIcon {
+                        width: 14px;
+                        height: 14px;
+                        icon-color: close-btn.hovered ? Theme.on-accent : Theme.launch-icon;
+                    }
+                }
             }
         }
     }
 
     // Pinned Bottom Footer (triangle logo 26x24 + © 2026 Prism, gap: 8, bottom: 32)
-    VerticalLayout {
+    Rectangle {
+        x: 0px;
+        y: parent.height - self.height - 32px;
         width: parent.width;
-        y: parent.height - self.preferred-height - 32px;
-        spacing: 8px;
-        alignment: center;
+        height: 52px;
+        background: transparent;
 
-        HorizontalLayout {
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            spacing: 8px;
             alignment: center;
-            PrismFooterLogo {
-                icon-color: Theme.launch-text-nav;
-            }
-        }
 
-        Text {
-            text: "© 2026 Prism";
-            font-family: Theme.font-ui;
-            font-size: 13px;
-            font-weight: 400;
-            color: Theme.launch-text-footer;
-            horizontal-alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                PrismFooterLogo {
+                    icon-color: Theme.launch-text-nav;
+                }
+            }
+
+            Text {
+                text: "© 2026 Prism";
+                font-family: Theme.font-ui;
+                font-size: 13px;
+                font-weight: 400;
+                color: Theme.launch-text-footer;
+                horizontal-alignment: center;
+            }
         }
     }
 }

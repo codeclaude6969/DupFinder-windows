@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
-import { FolderIcon, TrashIcon } from "./icons.slint";
+import { FolderIcon } from "./icons.slint";
+import { ResultBtn, ResultIconBtn, ResultTag } from "./result_primitives.slint";
 
 export component ZoomableComparePane inherits VerticalLayout {
     in property <string> role-label;
@@ -14,6 +14,7 @@ export component ZoomableComparePane inherits VerticalLayout {
     in property <bool> has-entry: false;
     in property <bool> show-header: true;
     in property <bool> is-danger-action: false;
+    in property <string> action-label: "Delete";
     in-out property <float> zoom-scale: 1.0;
     in-out property <bool> crisp-pixels: false;
     in-out property <length> pan-x: 0px;
@@ -38,100 +39,11 @@ export component ZoomableComparePane inherits VerticalLayout {
     min-width: 0px;
     spacing: 8px;
 
-    if root.show-header : Rectangle {
-        height: 36px;
-        vertical-stretch: 0;
-        border-radius: Theme.radius-btn;
-        border-width: 0px;
-        drop-shadow-blur: 0px;
-        background: Theme.surface-card;
-
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 8px;
-            spacing: 8px;
-
-            Text {
-                text: root.role-label;
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-label;
-                font-weight: 700;
-                letter-spacing: Theme.ls-label;
-                color: root.role-color;
-                horizontal-stretch: 0;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: root.file-name;
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-small;
-                font-weight: 600;
-                color: Theme.text-strong;
-                overflow: elide;
-                horizontal-stretch: 1;
-                preferred-width: 0px;
-                min-width: 0px;
-                vertical-alignment: center;
-            }
-
-            Text {
-                text: root.res-label + " · " + root.size-label;
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-label;
-                font-weight: (root.res-tone != 0 || root.size-tone != 0) ? 600 : 500;
-                color: (root.res-tone == 1 || root.size-tone == 1)
-                    ? Theme.accent
-                    : ((root.res-tone == -1 || root.size-tone == -1) ? Theme.danger : Theme.text-muted);
-                horizontal-stretch: 0;
-                vertical-alignment: center;
-            }
-
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-
-                AppIconButton {
-                    size: ButtonSize.Xs;
-                    enabled: root.has-entry;
-                    accessible-text: "Reveal " + root.file-name + " in folder";
-                    clicked => { root.reveal-folder(); }
-                    FolderIcon {
-                        width: 12px;
-                        height: 12px;
-                        icon-color: Theme.text-muted;
-                    }
-                }
-            }
-
-            VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-
-                AppButton {
-                    label: "Delete";
-                    size: ButtonSize.Xs;
-                    has-icon: true;
-                    variant: root.is-danger-action ? ButtonVariant.Danger : ButtonVariant.SoftDanger;
-                    enabled: root.has-entry;
-                    clicked => { root.delete-image(); }
-                    TrashIcon {
-                        width: 11px;
-                        height: 11px;
-                        icon-color: root.is-danger-action ? Theme.on-accent : Theme.danger;
-                    }
-                }
-            }
-        }
-    }
-
     viewport := Rectangle {
         vertical-stretch: 1;
-        border-radius: Theme.radius-card;
-        border-width: 0px;
-        background: Theme.preview-bg;
+        border-radius: 14px;
+        background: Theme.res-viewer;
         clip: true;
-        drop-shadow-blur: 0px;
 
         Image {
             source: root.preview;
@@ -148,7 +60,7 @@ export component ZoomableComparePane inherits VerticalLayout {
         if root.preview.width == 0 : Text {
             text: "Loading preview...";
             font-family: Theme.font-ui;
-            font-size: Theme.fs-ui;
+            font-size: 13px;
             color: Theme.toast-muted;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -288,8 +200,7 @@ export component ZoomableComparePane inherits VerticalLayout {
             y: viewport.height - self.height - 10px;
             width: root.use-pixelated ? 96px : 52px;
             height: 22px;
-            border-radius: Theme.radius-xs;
-            border-width: 0px;
+            border-radius: 6px;
             background: Theme.toast-bg;
 
             Text {
@@ -297,12 +208,67 @@ export component ZoomableComparePane inherits VerticalLayout {
                     ? (Math.round(root.zoom-scale * 100.0) + "% · Crisp")
                     : (Math.round(root.zoom-scale * 100.0) + "%");
                 font-family: Theme.font-ui;
-                font-size: Theme.fs-label;
+                font-size: 11px;
                 font-weight: 600;
-                color: Theme.toast-text;
+                color: #FFFFFF;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
+        }
+    }
+
+    // Bottom info row matching Full-screen_compare screenshot
+    if root.show-header : HorizontalLayout {
+        height: 30px;
+        vertical-stretch: 0;
+        spacing: 8px;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            ResultTag {
+                is-remove: root.is-danger-action;
+            }
+        }
+
+        Text {
+            text: root.file-name;
+            font-family: Theme.font-ui;
+            font-size: 13px;
+            font-weight: 600;
+            color: Theme.res-text;
+            overflow: elide;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            min-width: 0px;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: (root.res-label != "" && root.res-label != "0×0" ? (root.res-label + " · ") : "") + root.size-label;
+            font-family: Theme.font-ui;
+            font-size: 12px;
+            font-weight: 400;
+            color: Theme.res-text-muted;
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+        }
+
+        ResultIconBtn {
+            enabled: root.has-entry;
+            accessible-text: "Reveal " + root.file-name + " in folder";
+            clicked => { root.reveal-folder(); }
+            FolderIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: Theme.res-icon;
+            }
+        }
+
+        ResultBtn {
+            label: root.action-label;
+            enabled: root.has-entry;
+            clicked => { root.delete-image(); }
         }
     }
 }
