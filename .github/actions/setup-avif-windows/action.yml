@@ -7,34 +7,127 @@ runs:
     - name: Install pkgconfiglite
       shell: pwsh
       run: |
-        if (-not (Get-Command "pkg-config" -ErrorAction SilentlyContinue)) {
+        $choco = if ($env:ChocolateyInstall) {
+          $env:ChocolateyInstall
+        } else {
+          "C:\ProgramData\chocolatey"
+        }
+        $findPkgConfig = {
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $env:PATH = "$machinePath;$userPath"
+          $cmd = Get-Command "pkg-config.exe" -ErrorAction SilentlyContinue
+          if ($cmd) { return $cmd.Source }
+          $shim = Join-Path $choco "bin\pkg-config.exe"
+          if (Test-Path $shim) { return $shim }
+          $libDir = Join-Path $choco "lib\pkgconfiglite"
+          if (Test-Path $libDir) {
+            $hit = Get-ChildItem $libDir -Recurse -Filter "pkg-config.exe" `
+              -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($hit) { return $hit.FullName }
+          }
+          return $null
+        }
+        $pkgCfg = & $findPkgConfig
+        if (-not $pkgCfg) {
           choco install pkgconfiglite --no-progress -y
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "choco install pkgconfiglite exited with $LASTEXITCODE"
+          }
+          $pkgCfg = & $findPkgConfig
+        }
+        if ($pkgCfg -and (Test-Path $pkgCfg)) {
+          & $pkgCfg --version
+          if ($LASTEXITCODE -eq 0) {
+            $pkgDir = Split-Path $pkgCfg -Parent
+            $pkgDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            "PKG_CONFIG=$pkgCfg" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            Write-Warning "Found $pkgCfg but --version failed; will rely on direct link fallback."
+          }
+        } else {
+          Write-Warning "pkg-config.exe not found; will rely on SYSTEM_DEPS direct link fallback."
         }
 
     - name: Cache vcpkg static dav1d
       id: cache-dav1d
       uses: actions/cache@v4
       with:
-        path: ${{ env.VCPKG_INSTALLATION_ROOT }}\installed\x64-windows-static-md
-        key: vcpkg-dav1d-x64-static-md-v1
+        path: C:\vcpkg\installed\x64-windows-static-md
+        key: vcpkg-dav1d-x64-static-md-v2
 
     - name: Install static dav1d via vcpkg
-      if: steps.cache-dav1d.outputs.cache-hit != 'true'
       shell: pwsh
       run: |
-        $pc = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows-static-md\lib\pkgconfig\dav1d.pc"
-        if (-not (Test-Path $pc)) {
-          vcpkg install dav1d:x64-windows-static-md
+        $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) {
+          $env:VCPKG_INSTALLATION_ROOT
+        } else {
+          "C:\vcpkg"
+        }
+        $libDir = "$vcpkgRoot\installed\x64-windows-static-md\lib"
+        $pcFile = "$libDir\pkgconfig\dav1d.pc"
+        $hasLib = (Test-Path "$libDir\dav1d.lib") -or (Test-Path "$libDir\libdav1d.lib")
+        if (-not (Test-Path $pcFile) -or -not $hasLib) {
+          $vcpkgExe = if (Get-Command "vcpkg.exe" -ErrorAction SilentlyContinue) {
+            "vcpkg.exe"
+          } else {
+            Join-Path $vcpkgRoot "vcpkg.exe"
+          }
+          & $vcpkgExe install dav1d:x64-windows-static-md
+          if ($LASTEXITCODE -ne 0) {
+            throw "vcpkg install dav1d:x64-windows-static-md failed with exit code $LASTEXITCODE"
+          }
+        } else {
+          Write-Host "Using cached static dav1d from $libDir"
         }
 
-    - name: Export static dav1d pkg-config environment
+    - name: Export static dav1d build environment
       shell: pwsh
       run: |
-        $base = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows-static-md\lib"
-        $pc = "$base\pkgconfig"
-        if (-not (Test-Path "$pc\dav1d.pc")) {
-          throw "Expected dav1d.pc not found at $pc\dav1d.pc"
+        $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) {
+          $env:VCPKG_INSTALLATION_ROOT
+        } else {
+          "C:\vcpkg"
         }
-        "PKG_CONFIG_PATH=$pc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-        "SYSTEM_DEPS_DAV1D_SEARCH_NATIVE=$base" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        $instDir = "$vcpkgRoot\installed\x64-windows-static-md"
+        $libDir = "$instDir\lib"
+        $incDir = "$instDir\include"
+        $pcDir = "$libDir\pkgconfig"
+
+        $libName = if (Test-Path "$libDir\dav1d.lib") {
+          "dav1d"
+        } elseif (Test-Path "$libDir\libdav1d.lib") {
+          "libdav1d"
+        } else {
+          throw "No static dav1d library found in $libDir"
+        }
+        if (-not (Test-Path "$incDir\dav1d\dav1d.h")) {
+          throw "Expected dav1d header not found at $incDir\dav1d\dav1d.h"
+        }
+
+        "SYSTEM_DEPS_DAV1D_SEARCH_NATIVE=$libDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "VCPKGRS_TRIPLET=x64-windows-static-md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         "VCPKGRS_DYNAMIC=0" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+        $usePkgConfig = $false
+        if ($env:PKG_CONFIG -and (Test-Path $env:PKG_CONFIG) -and (Test-Path "$pcDir\dav1d.pc")) {
+          $env:PKG_CONFIG_PATH = $pcDir
+          $env:PKG_CONFIG_ALLOW_SYSTEM_CFLAGS = "1"
+          $probe = & $env:PKG_CONFIG --libs --cflags dav1d "dav1d >= 1.3.0" 2>&1
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "pkg-config resolved dav1d: $probe"
+            $usePkgConfig = $true
+          } else {
+            Write-Warning "pkg-config probe failed ($LASTEXITCODE): $probe"
+          }
+        }
+
+        if ($usePkgConfig) {
+          "PKG_CONFIG_PATH=$pcDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        } else {
+          Write-Host "Using SYSTEM_DEPS_DAV1D_NO_PKG_CONFIG=1 direct static link ($libName)"
+          "SYSTEM_DEPS_DAV1D_NO_PKG_CONFIG=1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SYSTEM_DEPS_DAV1D_LIB=$libName" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SYSTEM_DEPS_DAV1D_INCLUDE=$incDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        }
