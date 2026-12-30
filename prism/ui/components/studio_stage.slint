@@ -4,8 +4,6 @@ import { AppSegmentedShell, EmptyStateBox } from "./common.slint";
 import { CopiesStrip } from "./copies_strip.slint";
 import { ComparisonMetadata, GroupMemberItem } from "./group_row.slint";
 import {
-    ChevronLeftIcon,
-    ChevronRightIcon,
     FolderIcon,
     MaximizeViewIcon,
 } from "./icons.slint";
@@ -266,7 +264,7 @@ export component StudioStagePane inherits VerticalLayout {
         vertical-stretch: 1;
         spacing: Theme.gap;
 
-        // Clean Stage Header: < 2 of 30 > · Title · Match | Split / Overlay
+        // Clean Stage Header: Title · Dimension & Size · Match | Split / Overlay
         HorizontalLayout {
             height: Theme.seg-bar-h;
             vertical-stretch: 0;
@@ -275,49 +273,7 @@ export component StudioStagePane inherits VerticalLayout {
             HorizontalLayout {
                 horizontal-stretch: 1;
                 min-width: 0px;
-                spacing: Theme.gap-sm;
-
-                VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    AppIconButton {
-                        size: ButtonSize.Xs;
-                        accessible-text: "Previous group";
-                        circular: true;
-                        enabled: root.active-group-index > 0;
-                        clicked => { root.navigate-group(-1); }
-                        ChevronLeftIcon {
-                            icon-color: root.active-group-index > 0 ? Theme.text : Theme.text-muted;
-                        }
-                    }
-                }
-
-                Text {
-                    text: (root.active-group-index + 1) + " / " + root.total-group-count;
-                    font-family: Theme.font-ui;
-                    font-size: Theme.fs-label;
-                    font-weight: 500;
-                    color: Theme.text-muted;
-                    horizontal-stretch: 0;
-                    vertical-alignment: center;
-                }
-
-                VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    AppIconButton {
-                        size: ButtonSize.Xs;
-                        accessible-text: "Next group";
-                        circular: true;
-                        enabled: root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count;
-                        clicked => { root.navigate-group(1); }
-                        ChevronRightIcon {
-                            icon-color: (root.active-group-index >= 0 && (root.active-group-index + 1) < root.total-group-count)
-                                ? Theme.text
-                                : Theme.text-muted;
-                        }
-                    }
-                }
+                spacing: Theme.gap-sm + 2px;
 
                 Text {
                     text: root.group-title;
@@ -328,6 +284,32 @@ export component StudioStagePane inherits VerticalLayout {
                     overflow: elide;
                     horizontal-stretch: 1;
                     min-width: 0px;
+                    vertical-alignment: center;
+                }
+
+                if root.meta.keep_resolution != "" && root.meta.keep_resolution != "0×0" : Text {
+                    text: root.meta.keep_resolution + " · " + root.meta.keep_size;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-label;
+                    font-weight: (root.meta.keep_res_tone != 0 || root.meta.keep_size_tone != 0) ? 600 : 500;
+                    color: (root.meta.keep_res_tone == 1 || root.meta.keep_size_tone == 1)
+                        ? Theme.accent
+                        : Theme.text-muted;
+                    horizontal-stretch: 0;
+                    vertical-alignment: center;
+                }
+
+                if root.meta.cand_entry_id >= 0
+                    && root.meta.cand_entry_id != root.meta.keep_entry_id
+                    && (root.meta.cand_resolution != root.meta.keep_resolution || root.meta.cand_size != root.meta.keep_size) : Text {
+                    text: "vs " + root.meta.cand_resolution + " · " + root.meta.cand_size;
+                    font-family: Theme.font-ui;
+                    font-size: Theme.fs-label;
+                    font-weight: (root.meta.cand_res_tone != 0 || root.meta.cand_size_tone != 0) ? 600 : 500;
+                    color: (root.meta.cand_res_tone == -1 || root.meta.cand_size_tone == -1)
+                        ? Theme.danger
+                        : Theme.text-muted;
+                    horizontal-stretch: 0;
                     vertical-alignment: center;
                 }
 

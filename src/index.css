@@ -66,11 +66,12 @@
   --cf-modal-text: #111111;
   --cf-modal-text-muted: #767676;
   --cf-modal-pad: 28px;
-  --cf-modal-btn-h: 38px;
-  --cf-modal-ctrl-h: 44px;
-  --cf-radius-modal: 24px;
-  --cf-radius-modal-ctrl: 12px;
-  --cf-radius-modal-media: 16px;
+  --cf-modal-btn-h: 32px;
+  --cf-modal-btn-min-w: 96px;
+  --cf-modal-ctrl-h: 42px;
+  --cf-radius-modal: 18px;
+  --cf-radius-modal-ctrl: 8px;
+  --cf-radius-modal-media: 14px;
 
   /* Status, overlay, scrim & subtle UI tokens (single source of truth) */
   --cf-text-disabled: #9ca3af;

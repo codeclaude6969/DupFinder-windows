@@ -138,7 +138,18 @@ export function StudioStagePane({
             <h2 className="text-[15px] font-bold text-[var(--cf-text-strong)] truncate">
               {group.title}
             </h2>
-            <span className="text-[12px] font-semibold text-[var(--cf-accent)] tabular-nums shrink-0">
+            <span className="text-[11px] font-medium text-[var(--cf-text-muted)] tabular-nums shrink-0 whitespace-nowrap">
+              {primaryKeep.width}×{primaryKeep.height} · {formatBytes(primaryKeep.sizeBytes)}
+            </span>
+            {candidate.id !== primaryKeep.id &&
+              (candidate.width !== primaryKeep.width ||
+                candidate.height !== primaryKeep.height ||
+                candidate.sizeBytes !== primaryKeep.sizeBytes) && (
+                <span className="text-[11px] font-medium text-[var(--cf-danger)] tabular-nums shrink-0 whitespace-nowrap">
+                  vs {candidate.width}×{candidate.height} · {formatBytes(candidate.sizeBytes)}
+                </span>
+              )}
+            <span className="text-[12px] font-semibold text-[var(--cf-accent)] tabular-nums shrink-0 whitespace-nowrap">
               {group.kind === 'exact' ? '100% match' : `${group.similarityPct}% match`}
             </span>
           </div>
@@ -168,7 +179,7 @@ export function StudioStagePane({
                     {member.fileName}
                   </span>
                   <span className="text-[12px] font-mono text-[var(--cf-text-muted)] tabular-nums shrink-0">
-                    {member.width}×{member.height}
+                    {member.width}×{member.height} · {formatBytes(member.sizeBytes)}
                   </span>
                 </div>
                 <div className="flex-1 min-h-0 rounded-[12px] bg-[var(--cf-surface-subtle)] p-3 flex items-center justify-center overflow-hidden">

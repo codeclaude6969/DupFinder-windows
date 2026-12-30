@@ -1,6 +1,113 @@
 import { Theme } from "../theme.slint";
-import { AppButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
-import { AppPopoverSurface } from "./common.slint";
+import { AppButton, AppIconButton, AppMenuRow, ButtonSize, ButtonVariant } from "./button.slint";
+import { AppPopoverSurface, HairlineDivider } from "./common.slint";
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.slint";
+
+export component GroupPager inherits HorizontalLayout {
+    in property <int> active-index: -1;
+    in property <int> total-count: 0;
+    callback navigate(int);
+
+    height: Theme.toolbar-h;
+    horizontal-stretch: 0;
+    spacing: Theme.gap-xs + 2px;
+
+    VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: center;
+        AppIconButton {
+            size: ButtonSize.Xs;
+            accessible-text: "Previous group";
+            circular: true;
+            enabled: root.active-index > 0;
+            clicked => { root.navigate(-1); }
+            ChevronLeftIcon {
+                icon-color: root.active-index > 0 ? Theme.text : Theme.text-muted;
+            }
+        }
+    }
+
+    Text {
+        text: (root.active-index >= 0 ? (root.active-index + 1) : 0) + " / " + root.total-count;
+        font-family: Theme.font-ui;
+        font-size: Theme.fs-label;
+        font-weight: 500;
+        color: Theme.text-muted;
+        horizontal-stretch: 0;
+        vertical-alignment: center;
+    }
+
+    VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: center;
+        AppIconButton {
+            size: ButtonSize.Xs;
+            accessible-text: "Next group";
+            circular: true;
+            enabled: root.active-index >= 0 && (root.active-index + 1) < root.total-count;
+            clicked => { root.navigate(1); }
+            ChevronRightIcon {
+                icon-color: (root.active-index >= 0 && (root.active-index + 1) < root.total-count)
+                    ? Theme.text
+                    : Theme.text-muted;
+            }
+        }
+    }
+}
+
+export component GridContextMenu inherits Rectangle {
+    in property <length> menu-x: 0px;
+    in property <length> menu-y: 0px;
+    callback dismiss();
+    callback open-image();
+    callback open-folder();
+    callback compare-large();
+    callback delete-item();
+
+    width: 100%;
+    height: 100%;
+    background: transparent;
+
+    TouchArea {
+        clicked => { root.dismiss(); }
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.down) {
+                root.dismiss();
+            }
+        }
+    }
+
+    AppPopoverSurface {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 164px;
+        height: Theme.menu-row-h * 4 + 22px;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            AppMenuRow {
+                label: "Open image";
+                clicked => { root.open-image(); }
+            }
+            AppMenuRow {
+                label: "Open in folder";
+                clicked => { root.open-folder(); }
+            }
+            AppMenuRow {
+                label: "Compare large";
+                clicked => { root.compare-large(); }
+            }
+            HairlineDivider {}
+            AppMenuRow {
+                label: "Delete";
+                danger: true;
+                clicked => { root.delete-item(); }
+            }
+        }
+    }
+}
 
 export component ResultsFooterBar inherits HorizontalLayout {
     in property <int> selected-file-count: 0;

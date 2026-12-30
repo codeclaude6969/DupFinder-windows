@@ -471,10 +471,7 @@ export default function App() {
               onFilterTabChange={setFilterTab}
               onSortChange={setSortBy}
               onSearchChange={setSearchQuery}
-              onClearFilters={() => {
-                setFilterTab('all');
-                setSearchQuery('');
-              }}
+              onClearFilters={() => { setFilterTab('all'); setSearchQuery(''); }}
               onApplyAutoSelect={handleApplyAutoSelect}
               onSelectGroup={(groupId) => {
                 setActiveGroupId(groupId);
@@ -495,6 +492,7 @@ export default function App() {
               onDismissGroup={handleDismissGroup}
               onRequestBatchDelete={openScopedRecycleModal}
               onOpenSettings={() => setShowSettingsModal(true)}
+              onNotify={showToast}
               onBack={() => setWizardStage('welcome')}
             />
           )}

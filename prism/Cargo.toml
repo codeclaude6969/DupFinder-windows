@@ -1,6 +1,6 @@
 [package]
 name = "prism"
-version = "0.3.38"
+version = "0.3.40"
 edition = "2021"
 description = "Light-theme Windows desktop duplicate and similar image finder"
 license = "Apache-2.0"

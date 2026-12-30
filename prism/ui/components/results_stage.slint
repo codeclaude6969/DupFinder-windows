@@ -5,7 +5,7 @@ import { AppButton, AppIconButton, AppMenuRow, ButtonSize, ButtonVariant } from 
 import { AppCard, AppPopoverSurface, EmptyStateBox, HairlineDivider } from "./common.slint";
 import { BatchSectionSummary, ComparisonMetadata, GroupMemberItem, GroupSummaryItem } from "./group_row.slint";
 import { CloseIcon, CompareEyeIcon, GridViewIcon, ListViewIcon, MoreDotsIcon, SearchIcon } from "./icons.slint";
-import { RemoveScopePopover, ResultsFooterBar } from "./results_footer.slint";
+import { GridContextMenu, GroupPager, RemoveScopePopover, ResultsFooterBar } from "./results_footer.slint";
 import { ResultsSidebar } from "./results_sidebar.slint";
 import { ResultsDetailRow, ResultsGridCard } from "./results_views.slint";
 import { StudioStagePane } from "./studio_stage.slint";
@@ -40,6 +40,12 @@ export component ResultsStage inherits Rectangle {
     in-out property <int> remove-scope-code: 0; // 0: All selected, 1: Exact, 2: Similar, 3: Checked, 4: Current Group
     property <bool> scope-menu-open: false;
     property <bool> group-menu-open: false;
+    property <bool> grid-menu-open: false;
+    property <length> grid-menu-x: 0px;
+    property <length> grid-menu-y: 0px;
+    property <int> grid-menu-group-id: -1;
+    property <int> grid-menu-entry-id: -1;
+    property <string> grid-menu-file-name: "";
 
     callback filter-changed(int);
     callback sort-changed(int);
@@ -55,6 +61,7 @@ export component ResultsStage inherits Rectangle {
     callback keep-only-member(int, int);
     callback group-deselect(int);
     callback dismiss-group(int);
+    callback open-image-file(int, int);
     callback reveal-in-explorer(int, int);
     callback navigate-step(int, int);
     callback request-batch-recycle(int);
@@ -206,6 +213,13 @@ export component ResultsStage inherits Rectangle {
 
                                 Rectangle { horizontal-stretch: 1; }
 
+                                // Group pager moved up into toolbar during Compare/Column view
+                                if root.results-view-mode == 2 && root.group-items.length > 0 : GroupPager {
+                                    active-index: root.active-group-index;
+                                    total-count: root.group-items.length;
+                                    navigate(d) => { root.navigate-step(d, 0); }
+                                }
+
                                 // Optional Group Actions dropdown trigger
                                 VerticalLayout {
                                     horizontal-stretch: 0;
@@ -219,6 +233,7 @@ export component ResultsStage inherits Rectangle {
                                         accessible-text: "Group options";
                                         clicked => {
                                             root.scope-menu-open = false;
+                                            root.grid-menu-open = false;
                                             root.group-menu-open = !root.group-menu-open;
                                         }
                                         MoreDotsIcon {
@@ -332,6 +347,16 @@ export component ResultsStage inherits Rectangle {
                                         root.open-large-view(member.entry_id != root.comparison-meta.keep_entry_id);
                                     }
                                     delete-single => { root.delete-single-member(member.group_id, member.entry_id, member.file_name); }
+                                    context-menu(ax, ay) => {
+                                        root.scope-menu-open = false;
+                                        root.group-menu-open = false;
+                                        root.grid-menu-group-id = member.group_id;
+                                        root.grid-menu-entry-id = member.entry_id;
+                                        root.grid-menu-file-name = member.file_name;
+                                        root.grid-menu-x = Math.clamp(ax - root.absolute-position.x, 8px, Math.max(8px, root.width - 172px));
+                                        root.grid-menu-y = Math.clamp(ay - root.absolute-position.y, 8px, Math.max(8px, root.height - (Theme.menu-row-h * 4 + 30px)));
+                                        root.grid-menu-open = true;
+                                    }
                                 }
                             }
                         }
@@ -462,5 +487,32 @@ export component ResultsStage inherits Rectangle {
         y: parent.height - 208px;
         remove-scope-code <=> root.remove-scope-code;
         scope-menu-open <=> root.scope-menu-open;
+    }
+
+    if root.grid-menu-open : GridContextMenu {
+        menu-x: root.grid-menu-x;
+        menu-y: root.grid-menu-y;
+        dismiss => { root.grid-menu-open = false; }
+        open-image => {
+            root.grid-menu-open = false;
+            root.open-image-file(root.grid-menu-group-id, root.grid-menu-entry-id);
+        }
+        open-folder => {
+            root.grid-menu-open = false;
+            root.reveal-in-explorer(root.grid-menu-group-id, root.grid-menu-entry-id);
+        }
+        compare-large => {
+            root.grid-menu-open = false;
+            root.select-candidate(root.grid-menu-entry-id);
+            root.open-large-view(root.grid-menu-entry-id != root.comparison-meta.keep_entry_id);
+        }
+        delete-item => {
+            root.grid-menu-open = false;
+            root.delete-single-member(
+                root.grid-menu-group-id,
+                root.grid-menu-entry-id,
+                root.grid-menu-file-name
+            );
+        }
     }
 }

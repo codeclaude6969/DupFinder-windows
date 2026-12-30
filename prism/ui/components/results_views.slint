@@ -9,6 +9,7 @@ export component ResultsGridCard inherits Rectangle {
     callback toggle-remove();
     callback inspect();
     callback delete-single();
+    callback context-menu(length, length);
 
     border-radius: Theme.radius-card;
     background: Theme.surface-tile;
@@ -28,6 +29,14 @@ export component ResultsGridCard inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.toggle-remove(); }
         double-clicked => { root.inspect(); }
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.down) {
+                root.context-menu(
+                    self.absolute-position.x + self.mouse-x,
+                    self.absolute-position.y + self.mouse-y
+                );
+            }
+        }
     }
 
     // Minimal macOS selection checkbox (bottom-left)
@@ -48,6 +57,32 @@ export component ResultsGridCard inherits Rectangle {
             width: 10px;
             height: 10px;
             icon-color: Theme.on-accent;
+        }
+    }
+
+    // Hover dimension label (top-left)
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: dim-txt.preferred-width + 10px;
+        height: 18px;
+        border-radius: Theme.radius-xs;
+        background: Theme.toast-bg;
+        opacity: 0.92;
+        visible: root.member.resolution_label != ""
+            && root.member.resolution_label != "0×0"
+            && (card-touch.has-hover || zoom-touch.has-hover || del-touch.has-hover);
+
+        dim-txt := Text {
+            width: 100%;
+            height: 100%;
+            text: root.member.resolution_label;
+            font-family: Theme.font-ui;
+            font-size: Theme.fs-micro;
+            font-weight: 500;
+            color: Theme.toast-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 

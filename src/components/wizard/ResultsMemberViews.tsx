@@ -10,6 +10,7 @@ interface MemberViewsProps {
   onSelectCandidate: (memberId: string) => void;
   onToggleMemberSelection: (groupId: string, memberId: string) => void;
   onInspectLightbox: (member: ImageMember) => void;
+  onOpenInFolder?: (member: ImageMember) => void;
 }
 
 export function ResultsGridView({
@@ -17,7 +18,32 @@ export function ResultsGridView({
   onSelectCandidate,
   onToggleMemberSelection,
   onInspectLightbox,
+  onOpenInFolder,
 }: MemberViewsProps) {
+  const [ctxMenu, setCtxMenu] = useState<{ member: ImageMember; x: number; y: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const onClose = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setCtxMenu(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCtxMenu(null);
+    };
+    const onScroll = () => setCtxMenu(null);
+    document.addEventListener('mousedown', onClose);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', onClose);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [ctxMenu]);
+
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-4">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
@@ -29,6 +55,16 @@ export function ResultsGridView({
               onSelectCandidate(member.id);
               onInspectLightbox(member);
             }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              const menuW = 168;
+              const menuH = 136;
+              setCtxMenu({
+                member,
+                x: Math.max(8, Math.min(e.clientX, window.innerWidth - menuW - 8)),
+                y: Math.max(8, Math.min(e.clientY, window.innerHeight - menuH - 8)),
+              });
+            }}
             className="group relative h-[154px] rounded-[var(--cf-radius-card)] bg-[var(--cf-tile)] border-0 shadow-none overflow-hidden p-2 flex items-center justify-center cursor-pointer"
           >
             <SafeImage
@@ -38,6 +74,12 @@ export function ResultsGridView({
                 member.selectedForRemoval ? 'opacity-65' : 'opacity-100'
               }`}
             />
+
+            {member.width > 0 && member.height > 0 && (
+              <div className="absolute top-2 left-2 px-1.5 h-[18px] rounded-[var(--cf-radius-xs)] bg-[var(--cf-toast-bg)]/90 text-[var(--cf-toast-text)] text-[10px] font-medium tabular-nums inline-flex items-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                {member.width}×{member.height}
+              </div>
+            )}
 
             <button
               type="button"
@@ -95,6 +137,63 @@ export function ResultsGridView({
           </div>
         ))}
       </div>
+
+      {ctxMenu && (
+        <div
+          ref={menuRef}
+          style={{ left: ctxMenu.x, top: ctxMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+          className={`fixed z-50 w-[168px] ${POPOVER_SURFACE} p-1 flex flex-col gap-0.5`}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const m = ctxMenu.member;
+              setCtxMenu(null);
+              onSelectCandidate(m.id);
+              onInspectLightbox(m);
+            }}
+            className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+          >
+            Open image
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const m = ctxMenu.member;
+              setCtxMenu(null);
+              onOpenInFolder?.(m);
+            }}
+            className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+          >
+            Open in folder
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const m = ctxMenu.member;
+              setCtxMenu(null);
+              onSelectCandidate(m.id);
+              onInspectLightbox(m);
+            }}
+            className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-modal-text)] hover:bg-[var(--cf-accent)] hover:text-white cursor-pointer transition-colors"
+          >
+            Compare large
+          </button>
+          <div className="h-px bg-[var(--cf-modal-divider)] my-0.5" />
+          <button
+            type="button"
+            onClick={() => {
+              const m = ctxMenu.member;
+              setCtxMenu(null);
+              onToggleMemberSelection(group.id, m.id);
+            }}
+            className="w-full h-7 px-2.5 text-left text-[12px] rounded-[var(--cf-radius-xs)] text-[var(--cf-danger)] hover:bg-[var(--cf-danger)] hover:text-white cursor-pointer transition-colors"
+          >
+            {ctxMenu.member.selectedForRemoval ? 'Mark Keep' : 'Delete'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -148,7 +148,7 @@ export function ModalButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`h-[var(--cf-modal-btn-h)] px-[18px] rounded-[var(--cf-radius-modal-ctrl)] border-0 shadow-none text-[13px] font-semibold inline-flex items-center justify-center whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${PRESS_TRANSITION} ${FOCUS_RING} ${MODAL_BTN_CLASSES[tone]}`}
+      className={`h-[var(--cf-modal-btn-h)] min-w-[var(--cf-modal-btn-min-w)] px-5 rounded-[var(--cf-radius-modal-ctrl)] border-0 shadow-none text-[12.5px] font-semibold inline-flex items-center justify-center whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${PRESS_TRANSITION} ${FOCUS_RING} ${MODAL_BTN_CLASSES[tone]}`}
     >
       {children}
     </button>

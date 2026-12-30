@@ -377,6 +377,7 @@ export component AppWindow inherits Window {
                     keep-only-member(gid, eid) => { root.keep-only-member(gid, eid); }
                     group-deselect(gid) => { root.group-select-action(gid, false); }
                     dismiss-group(gid) => { root.dismiss-group(gid); }
+                    open-image-file(gid, eid) => { root.open-image-file(gid, eid); }
                     reveal-in-explorer(gid, eid) => { root.reveal-in-explorer(gid, eid); }
                     navigate-step(gd, md) => { root.navigate-step(gd, md); }
                     request-batch-recycle(scope) => {

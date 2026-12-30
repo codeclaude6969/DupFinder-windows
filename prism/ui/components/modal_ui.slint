@@ -248,7 +248,7 @@ export component ModalActionButton inherits Rectangle {
     callback clicked();
 
     height: Theme.modal-btn-h;
-    min-width: 74px;
+    min-width: Theme.modal-btn-min-w;
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: Theme.radius-modal-ctrl;
@@ -278,7 +278,7 @@ export component ModalActionButton inherits Rectangle {
         Text {
             text: root.label;
             font-family: Theme.font-ui;
-            font-size: Theme.modal-fs-body;
+            font-size: Theme.fs-ui;
             font-weight: 600;
             color: !root.enabled
                 ? Theme.modal-text-muted

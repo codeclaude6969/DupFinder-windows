@@ -1,4 +1,4 @@
-import { RiArrowDownSLine as ChevronDown, RiEyeLine as Eye, RiGridLine as LayoutGrid, RiListCheck as List, RiMoreFill as MoreHorizontal, RiSearchLine as Search, RiDeleteBinLine as Trash2, RiCloseLine as X } from '@remixicon/react';
+import { RiArrowDownSLine as ChevronDown, RiArrowLeftSLine as ChevronLeft, RiArrowRightSLine as ChevronRight, RiEyeLine as Eye, RiGridLine as LayoutGrid, RiListCheck as List, RiMoreFill as MoreHorizontal, RiSearchLine as Search, RiDeleteBinLine as Trash2, RiCloseLine as X } from '@remixicon/react';
 import { useEffect, useRef, useState } from 'react';
 import { INPUT_FIELD, POPOVER_SURFACE, SURFACE_CARD } from '../../theme/tokens';
 import {
@@ -52,6 +52,7 @@ interface ResultsStageProps {
   onDismissGroup: (groupId: string) => void;
   onRequestBatchDelete: (scope: BatchRecycleScope) => void;
   onOpenSettings: () => void;
+  onNotify?: (title: string, detail: string) => void;
   onBack: () => void;
 }
 
@@ -90,6 +91,7 @@ export function ResultsStage({
   onDismissGroup,
   onRequestBatchDelete,
   onOpenSettings,
+  onNotify,
   onBack,
 }: ResultsStageProps) {
   const [scopeOpen, setScopeOpen] = useState(false);
@@ -111,6 +113,8 @@ export function ResultsStage({
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
   }, []);
+
+  const activeGroupIdx = activeGroup ? groups.findIndex((g) => g.id === activeGroup.id) : -1;
 
   const activeScopeStat =
     removeScope === 'exact'
@@ -191,6 +195,32 @@ export function ResultsStage({
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
+                {viewMode === 'compare' && groups.length > 0 && activeGroupIdx >= 0 && (
+                  <div className="flex items-center gap-1.5 mr-2 pr-2 border-r border-[var(--cf-hairline)]">
+                    <IconButton
+                      size="xs"
+                      circular
+                      disabled={activeGroupIdx <= 0}
+                      aria-label="Previous group"
+                      onClick={() => onSelectGroup(groups[activeGroupIdx - 1].id)}
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </IconButton>
+                    <span className="text-[11px] font-medium text-[var(--cf-text-muted)] tabular-nums whitespace-nowrap">
+                      {activeGroupIdx + 1} / {groups.length}
+                    </span>
+                    <IconButton
+                      size="xs"
+                      circular
+                      disabled={activeGroupIdx >= groups.length - 1}
+                      aria-label="Next group"
+                      onClick={() => onSelectGroup(groups[activeGroupIdx + 1].id)}
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </IconButton>
+                  </div>
+                )}
+
                 {activeGroup && (
                   <div className="relative" ref={groupMenuRef}>
                     <IconButton
@@ -339,6 +369,11 @@ export function ResultsStage({
                 onSelectCandidate={onSelectCandidate}
                 onToggleMemberSelection={onToggleMemberSelection}
                 onInspectLightbox={setLightboxMember}
+                onOpenInFolder={(member) => {
+                  const dir = member.fullPath.replace(/[\\/][^\\/]+$/, '');
+                  navigator.clipboard?.writeText(dir).catch(() => {});
+                  onNotify?.('Folder path copied', `${dir} (Explorer opens on Windows app)`);
+                }}
               />
             ) : (
               <ResultsDetailsView
