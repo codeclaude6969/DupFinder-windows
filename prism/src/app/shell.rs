@@ -33,7 +33,7 @@ pub fn apply_window_corner_preference(window: &WinitWindow, rounded: bool) {
                     let _ = Dwm::DwmSetWindowAttribute(
                         hwnd,
                         Dwm::DWMWA_WINDOW_CORNER_PREFERENCE as u32,
-                        (&pref as *const _).cast(),
+                        std::ptr::from_ref(&pref).cast(),
                         std::mem::size_of_val(&pref) as u32,
                     );
                 }
