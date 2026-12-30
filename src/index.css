@@ -118,6 +118,21 @@
   --cf-toast-success: #34c759;
   --cf-toast-danger: #ff453a;
   --cf-radius-toast: 14px;
+
+  /* Launch page palette tokens (synced with prism/ui/theme.slint) */
+  --cf-launch-bg: #fafafc;
+  --cf-launch-tint: #ede8f8;
+  --cf-launch-text: #111218;
+  --cf-launch-text-muted: #555968;
+  --cf-launch-text-nav: #4f5362;
+  --cf-launch-text-footer: #5f6372;
+  --cf-launch-icon: #3d404c;
+  --cf-launch-danger: #e5484d;
+  --cf-launch-danger-pressed: #c93c41;
+  --cf-launch-btn-hover: #2a2c36;
+  --cf-launch-btn-pressed: #000000;
+  --cf-launch-hover-wash: rgba(17, 18, 24, 0.06);
+  --cf-launch-press-wash: rgba(17, 18, 24, 0.13);
 }
 
 @layer base {
@@ -263,6 +278,14 @@ input[type='range'].cf-slider::-moz-range-thumb {
     circle at center,
     var(--cf-import-veil-start) 38%,
     var(--cf-import-veil-end) 78%
+  );
+}
+
+.cf-launch-glow {
+  background: radial-gradient(
+    ellipse 560px 340px at center,
+    var(--cf-launch-tint) 0%,
+    var(--cf-launch-bg) 70%
   );
 }
 

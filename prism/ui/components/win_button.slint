@@ -1,0 +1,67 @@
+import { Theme } from "../theme.slint";
+
+export component LaunchWinButton inherits Rectangle {
+    in property <string> accessible-text;
+    in property <bool> is-close: false;
+    out property <bool> hovered: ta.has-hover;
+    callback clicked();
+
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: root.is-close
+        ? (ta.pressed ? Theme.launch-danger-pressed : (ta.has-hover ? Theme.launch-danger : transparent))
+        : (ta.pressed ? Theme.launch-press-wash : (ta.has-hover ? Theme.launch-hover-wash : transparent));
+
+    animate background { duration: Theme.anim-press; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.accessible-text;
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            @children
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component LaunchNavItem inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    height: 44px;
+    border-radius: 12px;
+    background: ta.pressed ? Theme.launch-hover-wash : transparent;
+
+    animate background { duration: Theme.anim-press; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: center;
+
+        Text {
+            text: root.label;
+            font-family: Theme.font-ui;
+            font-size: 14px;
+            font-weight: 400;
+            color: ta.has-hover ? Theme.launch-text : Theme.launch-text-nav;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

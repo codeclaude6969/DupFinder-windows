@@ -1,0 +1,46 @@
+import { Theme } from "../theme.slint";
+
+export component ArcTile inherits Rectangle {
+    in property <image> art;
+    in property <color> from;
+    in property <color> to;
+    in property <color> glow;
+
+    width: 80px;
+    height: 80px;
+    border-radius: 20px;
+    background: @linear-gradient(135deg, root.from, root.to);
+    drop-shadow-blur: 34px;
+    drop-shadow-spread: 6px;
+    drop-shadow-color: root.glow.with-alpha(0.45);
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: parent.border-radius;
+        clip: true;
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.art;
+            image-fit: cover;
+        }
+    }
+}
+
+export component PrismFooterLogo inherits Rectangle {
+    in property <color> icon-color: Theme.launch-text-nav;
+
+    width: 26px;
+    height: 24px;
+    background: transparent;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: @image-url("../../assets/prism_triangle.svg");
+        image-fit: contain;
+        colorize: root.icon-color;
+    }
+}

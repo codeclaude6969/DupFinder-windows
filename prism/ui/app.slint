@@ -33,11 +33,11 @@ export component AppWindow inherits Window {
     default-font-family: Theme.font-ui;
     no-frame: true;
     resize-border-width: 6px;
-    preferred-width: 1200px;
-    preferred-height: 760px;
+    preferred-width: 1100px;
+    preferred-height: 720px;
     min-width: 960px;
     min-height: 600px;
-    background: Theme.window-bg;
+    background: root.screen-stage <= 1 ? Theme.launch-bg : Theme.window-bg;
 
     // Wizard & Window State
     in property <string> app-version: "";
@@ -266,40 +266,33 @@ export component AppWindow inherits Window {
         Rectangle {
             width: 100%;
             height: 100%;
-            background: Theme.window-bg;
+            background: root.screen-stage <= 1 ? Theme.launch-bg : Theme.window-bg;
             border-radius: root.is-maximized ? 0px : Theme.radius-window;
             border-width: root.is-maximized ? 0px : 1px;
             border-color: Theme.hairline;
             clip: true;
 
-            // Stages 0 & 1: Minimal Sidebar-Free Launch Screen
-            if root.screen-stage <= 1 : VerticalLayout {
-                CustomTitleBar {
-                    app-version: root.app-version;
-                    is-maximized: root.is-maximized;
-                    show-brand: true;
-                    folder-count: root.folder-items.length;
-                    open-folders => { root.show-folders-dialog = true; }
-                    open-settings => { root.show-settings-dialog = true; }
-                    minimize-window => { root.minimize-window(); }
-                    toggle-maximize => { root.toggle-maximize(); }
-                    close-window => { root.close-window(); }
-                    drag-window => { root.drag-window(); }
-                }
-
-                WelcomeStage {
-                    selected-count: root.selected-folder-count;
-                    selected-label: root.selected-folder-label;
-                    selected-single-id: root.selected-folder-id;
-                    selected-is-file: root.selected-folder-is-file;
-                    has-results: root.has-completed-scan && (root.exact-group-count + root.similar-group-count) > 0;
-                    add-folder => { root.add-folder(); }
-                    import-images => { root.import-images(); }
-                    remove-folder(fid) => { root.remove-folder(fid); }
-                    open-folders => { root.show-folders-dialog = true; }
-                    start-scan => { root.start-scan(); }
-                    view-results => { root.screen-stage = 3; root.set-screen-stage(3); }
-                }
+            // Stages 0 & 1: Frameless Prism Launch Screen (pinned nav, window buttons, 11-tile arc)
+            if root.screen-stage <= 1 : WelcomeStage {
+                width: 100%;
+                height: 100%;
+                is-maximized: root.is-maximized;
+                selected-count: root.selected-folder-count;
+                selected-label: root.selected-folder-label;
+                selected-single-id: root.selected-folder-id;
+                selected-is-file: root.selected-folder-is-file;
+                has-results: root.has-completed-scan && (root.exact-group-count + root.similar-group-count) > 0;
+                add-folder => { root.add-folder(); }
+                import-images => { root.import-images(); }
+                remove-folder(fid) => { root.remove-folder(fid); }
+                open-folders => { root.show-folders-dialog = true; }
+                open-settings => { root.show-settings-dialog = true; }
+                start-scan => { root.start-scan(); }
+                view-results => { root.screen-stage = 3; root.set-screen-stage(3); }
+                minimize-window => { root.minimize-window(); }
+                toggle-maximize => { root.toggle-maximize(); }
+                close-window => { root.close-window(); }
+                drag-window => { root.drag-window(); }
             }
 
             // Stages 2 & 3: Full-Width Soft Blue Shell with TitleBar + Scanning/Results Split Cards

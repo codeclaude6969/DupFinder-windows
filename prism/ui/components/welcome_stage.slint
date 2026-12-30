@@ -1,9 +1,18 @@
 import { Theme } from "../theme.slint";
+import { ArcTile, PrismFooterLogo } from "./arc_tile.slint";
 import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
 import { SourceIcon } from "./folder_panel.slint";
-import { CloseIcon, FolderIcon, PlayIcon, SimilarNavIcon } from "./icons.slint";
+import {
+    CloseIcon,
+    WinCloseIcon,
+    WinMaximizeIcon,
+    WinMinimizeIcon,
+    WinRestoreIcon,
+} from "./icons.slint";
+import { LaunchNavItem, LaunchWinButton } from "./win_button.slint";
 
 export component WelcomeStage inherits Rectangle {
+    in property <bool> is-maximized: false;
     in property <int> selected-count: 0;
     in property <string> selected-label: "";
     in property <int> selected-single-id: -1;
@@ -14,236 +23,391 @@ export component WelcomeStage inherits Rectangle {
     callback import-images();
     callback remove-folder(int);
     callback open-folders();
+    callback open-settings();
     callback start-scan();
     callback view-results();
+    callback minimize-window();
+    callback toggle-maximize();
+    callback close-window();
+    callback drag-window();
 
     horizontal-stretch: 1;
     vertical-stretch: 1;
-    background: Theme.surface-card;
+    background: Theme.launch-bg;
     clip: true;
 
-    // Minimalist illustrated gallery background (airy outer edges, pure white center)
-    Image {
-        source: @image-url("../../assets/import_bg.jpg");
-        width: 100%;
-        height: 100%;
-        image-fit: cover;
-        opacity: 0.92;
+    // Soft lavender radial centre glow (~1120x680 centred at (550, 390) on 1100x720)
+    Rectangle {
+        width: 1120px;
+        height: 680px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + 30px;
+        background: @radial-gradient(circle, Theme.launch-tint 0%, Theme.launch-bg 70%);
     }
 
-    // Gentle center softening keeps title and buttons razor sharp at any size
+    // Empty top title bar drag zone
+    TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 76px;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.drag-window();
+            }
+        }
+        double-clicked => {
+            root.toggle-maximize();
+        }
+    }
+
+    // Centred 1100x720 design canvas (holds the 11-tile arc + hero block)
     Rectangle {
-        width: Math.min(540px, root.width - 48px);
-        height: Math.min(360px, root.height - 48px);
+        width: 1100px;
+        height: 720px;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        border-radius: 36px;
-        border-width: 0px;
-        background: Theme.import-center-veil;
-    }
+        background: transparent;
 
-    VerticalLayout {
-        alignment: center;
-        spacing: 14px;
-        padding-left: 40px;
-        padding-right: 40px;
-        padding-top: 24px;
-        padding-bottom: 40px;
-
-        // Clean flat icon mark directly on canvas (no dropzone card)
-        HorizontalLayout {
-            alignment: center;
-
-            Rectangle {
-                width: 56px;
-                height: 56px;
-                border-radius: 16px;
-                border-width: 0px;
-                drop-shadow-blur: 0px;
-                background: Theme.ctrl-fill;
-
-                VerticalLayout {
-                    alignment: center;
-                    HorizontalLayout {
-                        alignment: center;
-                        SimilarNavIcon {
-                            width: 24px;
-                            height: 24px;
-                            icon-color: Theme.accent;
-                        }
-                    }
-                }
-            }
+        // 11-tile arc: centre (550, 465), radius 340, 18° steps
+        ArcTile {
+            x: 170px;
+            y: 425px;
+            transform-rotation: 0deg;
+            from: #D9CDE0;
+            to: #A79AA8;
+            glow: #C9A9C9;
+            art: @image-url("../../assets/tiles/0.svg");
+        }
+        ArcTile {
+            x: 187px;
+            y: 320px;
+            transform-rotation: -72deg;
+            from: #FFA51F;
+            to: #F26A00;
+            glow: #FF8A00;
+            art: @image-url("../../assets/tiles/1.svg");
+        }
+        ArcTile {
+            x: 235px;
+            y: 225px;
+            transform-rotation: -54deg;
+            from: #F6B3EE;
+            to: #DB7FD6;
+            glow: #E879D9;
+            art: @image-url("../../assets/tiles/2.svg");
+        }
+        ArcTile {
+            x: 310px;
+            y: 150px;
+            transform-rotation: -36deg;
+            from: #27C4E8;
+            to: #0C8FB8;
+            glow: #10AFE0;
+            art: @image-url("../../assets/tiles/3.svg");
+        }
+        ArcTile {
+            x: 405px;
+            y: 102px;
+            transform-rotation: -18deg;
+            from: #4A4A4E;
+            to: #222226;
+            glow: #77777F;
+            art: @image-url("../../assets/tiles/4.svg");
+        }
+        ArcTile {
+            x: 510px;
+            y: 85px;
+            transform-rotation: 0deg;
+            from: #C79CFF;
+            to: #7A55F0;
+            glow: #7C4DFF;
+            art: @image-url("../../assets/tiles/5.svg");
+        }
+        ArcTile {
+            x: 615px;
+            y: 102px;
+            transform-rotation: 18deg;
+            from: #F4F2F1;
+            to: #BDB9B8;
+            glow: #B7B2B4;
+            art: @image-url("../../assets/tiles/6.svg");
+        }
+        ArcTile {
+            x: 710px;
+            y: 150px;
+            transform-rotation: 36deg;
+            from: #FF5A14;
+            to: #C92400;
+            glow: #FF4A0A;
+            art: @image-url("../../assets/tiles/7.svg");
+        }
+        ArcTile {
+            x: 785px;
+            y: 225px;
+            transform-rotation: 54deg;
+            from: #2D55E8;
+            to: #12248C;
+            glow: #2D55E8;
+            art: @image-url("../../assets/tiles/8.svg");
+        }
+        ArcTile {
+            x: 833px;
+            y: 320px;
+            transform-rotation: 72deg;
+            from: #35E08A;
+            to: #0C9C5A;
+            glow: #12D277;
+            art: @image-url("../../assets/tiles/9.svg");
+        }
+        ArcTile {
+            x: 850px;
+            y: 425px;
+            transform-rotation: 0deg;
+            from: #7A1008;
+            to: #240302;
+            glow: #E0261A;
+            art: @image-url("../../assets/tiles/10.svg");
         }
 
+        // Centre Hero Block (x: 310, y: 280, width: 480)
         VerticalLayout {
-            spacing: 6px;
+            x: 310px;
+            y: 280px;
+            width: 480px;
+            spacing: 14px;
+            alignment: start;
 
             Text {
-                text: "Add photos to scan";
+                text: "Prism";
                 font-family: Theme.font-title;
-                font-size: 23px;
+                font-size: 36px;
                 font-weight: 700;
-                color: Theme.text-strong;
+                color: Theme.launch-text;
                 horizontal-alignment: center;
             }
 
-            Text {
-                text: "Finds exact duplicates and similar photos locally.";
-                font-family: Theme.font-ui;
-                font-size: Theme.fs-ui;
-                color: Theme.text-muted;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
-        }
+            HorizontalLayout {
+                alignment: center;
 
-        HorizontalLayout {
-            alignment: center;
-            spacing: Theme.gap;
-            padding-top: 6px;
-
-            AppButton {
-                label: "Select Folder";
-                variant: root.selected-count > 0 ? ButtonVariant.Secondary : ButtonVariant.Primary;
-                size: ButtonSize.Md;
-                has-icon: true;
-                clicked => { root.add-folder(); }
-
-                FolderIcon {
-                    width: 14px;
-                    height: 14px;
-                    icon-color: root.selected-count > 0 ? Theme.modal-text : Theme.on-accent;
+                Text {
+                    width: 420px;
+                    text: "Find duplicate photos, keep the best shot, and clear out the rest.";
+                    font-family: Theme.font-ui;
+                    font-size: 16px;
+                    font-weight: 400;
+                    color: Theme.launch-text-muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
                 }
             }
 
-            AppButton {
-                label: "Import Images";
-                variant: ButtonVariant.Secondary;
-                size: ButtonSize.Md;
-                has-icon: true;
-                clicked => { root.import-images(); }
+            // Primary Pill CTA (extra 22px top space -> 14px layout gap + 22px padding = 36px)
+            HorizontalLayout {
+                alignment: center;
+                padding-top: 22px;
 
-                SimilarNavIcon {
-                    width: 14px;
-                    height: 14px;
-                    icon-color: Theme.modal-text;
+                cta-rect := Rectangle {
+                    height: 44px;
+                    border-radius: 22px;
+                    background: cta-ta.pressed
+                        ? Theme.launch-btn-pressed
+                        : (cta-ta.has-hover ? Theme.launch-btn-hover : Theme.launch-text);
+
+                    animate background { duration: Theme.anim-press; easing: ease-out; }
+
+                    accessible-role: button;
+                    accessible-label: "Select folder";
+
+                    HorizontalLayout {
+                        padding-left: 28px;
+                        padding-right: 28px;
+                        alignment: center;
+
+                        Text {
+                            text: "Select folder";
+                            font-family: Theme.font-ui;
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: Theme.on-accent;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    cta-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.add-folder(); }
+                    }
                 }
             }
-        }
 
-        // Compact single-line selection summary (never expands into a messy path stack)
-        if root.selected-count > 0 : HorizontalLayout {
-            alignment: center;
-            padding-top: 10px;
+            // Quiet inline selection chip + Start Scan only when user has queued folder(s)
+            if root.selected-count > 0 : HorizontalLayout {
+                alignment: center;
+                padding-top: 8px;
 
-            Rectangle {
-                width: Math.min(400px, root.width - 80px);
-                height: 38px;
-                border-radius: 11px;
-                border-width: 0px;
-                drop-shadow-blur: 0px;
-                background: Theme.sidebar-rail-bg;
+                Rectangle {
+                    width: 360px;
+                    height: 36px;
+                    border-radius: 12px;
+                    background: Theme.launch-hover-wash;
 
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 6px;
-                    spacing: 8px;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 6px;
+                        spacing: 8px;
 
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-
-                        SourceIcon {
-                            is-file: root.selected-is-file;
-                            icon-size: 13px;
-                            icon-color: Theme.accent;
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            SourceIcon {
+                                is-file: root.selected-is-file;
+                                icon-size: 13px;
+                                icon-color: Theme.launch-text;
+                            }
                         }
-                    }
 
-                    Text {
-                        horizontal-stretch: 1;
-                        text: root.selected-label != ""
-                            ? root.selected-label
-                            : root.selected-count + " items selected";
-                        font-family: Theme.font-ui;
-                        font-size: Theme.fs-small;
-                        font-weight: 500;
-                        color: Theme.text-strong;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-
-                    VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
-
-                        AppButton {
-                            label: "Manage";
-                            variant: ButtonVariant.Subtle;
-                            size: ButtonSize.Xs;
-                            clicked => { root.open-folders(); }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.selected-label != ""
+                                ? root.selected-label
+                                : root.selected-count + " items selected";
+                            font-family: Theme.font-ui;
+                            font-size: Theme.fs-small;
+                            font-weight: 500;
+                            color: Theme.launch-text;
+                            vertical-alignment: center;
+                            overflow: elide;
                         }
-                    }
 
-                    if root.selected-count == 1 && root.selected-single-id >= 0 : VerticalLayout {
-                        horizontal-stretch: 0;
-                        alignment: center;
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            AppButton {
+                                label: "Start Scan";
+                                variant: ButtonVariant.Primary;
+                                size: ButtonSize.Xs;
+                                clicked => { root.start-scan(); }
+                            }
+                        }
 
-                        rm-btn := AppIconButton {
-                            size: ButtonSize.Xs;
-                            accessible-text: "Remove " + root.selected-label;
-                            subtle: true;
-                            clicked => { root.remove-folder(root.selected-single-id); }
-
-                            CloseIcon {
-                                width: 10px;
-                                height: 10px;
-                                icon-color: rm-btn.hovered ? Theme.danger : Theme.text-muted;
+                        if root.selected-count == 1 && root.selected-single-id >= 0 : VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+                            rm-btn := AppIconButton {
+                                size: ButtonSize.Xs;
+                                subtle: true;
+                                accessible-text: "Remove " + root.selected-label;
+                                clicked => { root.remove-folder(root.selected-single-id); }
+                                CloseIcon {
+                                    width: 10px;
+                                    height: 10px;
+                                    icon-color: rm-btn.hovered ? Theme.launch-danger : Theme.launch-text-muted;
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
 
-        if root.selected-count > 0 : HorizontalLayout {
-            alignment: center;
-            spacing: Theme.gap;
-            padding-top: 2px;
+    // Pinned Top-Left Navigation (x: 48, y: 24, gap: 6)
+    HorizontalLayout {
+        x: 48px;
+        y: 24px;
+        height: 44px;
+        spacing: 6px;
 
-            AppButton {
-                label: "Start Scan";
-                variant: ButtonVariant.Primary;
-                size: ButtonSize.Md;
-                has-icon: true;
-                clicked => { root.start-scan(); }
-
-                PlayIcon {
-                    width: 10px;
-                    height: 10px;
-                    icon-color: Theme.on-accent;
+        LaunchNavItem {
+            label: "Scan";
+            clicked => {
+                if (root.selected-count > 0) {
+                    root.start-scan();
+                } else {
+                    root.add-folder();
                 }
             }
+        }
+        LaunchNavItem {
+            label: "History";
+            clicked => {
+                if (root.has-results) {
+                    root.view-results();
+                } else {
+                    root.open-folders();
+                }
+            }
+        }
+        LaunchNavItem {
+            label: "Settings";
+            clicked => { root.open-settings(); }
+        }
+    }
 
-            if root.has-results : AppButton {
-                label: "Last Results";
-                variant: ButtonVariant.Subtle;
-                size: ButtonSize.Md;
-                clicked => { root.view-results(); }
+    // Pinned Top-Right Window Buttons (top: 12, right: 12, 44x44, gap: 2)
+    HorizontalLayout {
+        x: parent.width - self.width - 12px;
+        y: 12px;
+        height: 44px;
+        spacing: 2px;
+
+        LaunchWinButton {
+            accessible-text: "Minimize window";
+            clicked => { root.minimize-window(); }
+            WinMinimizeIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: Theme.launch-icon;
+            }
+        }
+        LaunchWinButton {
+            accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
+            clicked => { root.toggle-maximize(); }
+            if !root.is-maximized : WinMaximizeIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: Theme.launch-icon;
+            }
+            if root.is-maximized : WinRestoreIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: Theme.launch-icon;
+            }
+        }
+        close-btn := LaunchWinButton {
+            accessible-text: "Close window";
+            is-close: true;
+            clicked => { root.close-window(); }
+            WinCloseIcon {
+                width: 14px;
+                height: 14px;
+                icon-color: close-btn.hovered ? Theme.on-accent : Theme.launch-icon;
+            }
+        }
+    }
+
+    // Pinned Bottom Footer (triangle logo 26x24 + © 2026 Prism, gap: 8, bottom: 32)
+    VerticalLayout {
+        width: parent.width;
+        y: parent.height - self.preferred-height - 32px;
+        spacing: 8px;
+        alignment: center;
+
+        HorizontalLayout {
+            alignment: center;
+            PrismFooterLogo {
+                icon-color: Theme.launch-text-nav;
             }
         }
 
-        if root.selected-count == 0 && root.has-results : HorizontalLayout {
-            alignment: center;
-            padding-top: 4px;
-
-            AppButton {
-                label: "Last Results";
-                variant: ButtonVariant.Subtle;
-                size: ButtonSize.Md;
-                clicked => { root.view-results(); }
-            }
+        Text {
+            text: "© 2026 Prism";
+            font-family: Theme.font-ui;
+            font-size: 13px;
+            font-weight: 400;
+            color: Theme.launch-text-footer;
+            horizontal-alignment: center;
         }
     }
 }

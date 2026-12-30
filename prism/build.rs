@@ -4,6 +4,8 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/prism.ico");
     println!("cargo:rerun-if-changed=assets/prism_icon.png");
     println!("cargo:rerun-if-changed=assets/mirazkbr_logo.svg");
+    println!("cargo:rerun-if-changed=assets/prism_triangle.svg");
+    println!("cargo:rerun-if-changed=assets/tiles/");
     println!("cargo:rerun-if-changed=assets/import_bg.jpg");
 
     let config = slint_build::CompilerConfiguration::new()

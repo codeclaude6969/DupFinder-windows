@@ -443,6 +443,7 @@ export default function App() {
               onImportImageFiles={handleImportImageFiles}
               onRemoveFolder={handleRemoveFolder}
               onOpenFolders={() => setShowFoldersModal(true)}
+              onOpenSettings={() => setShowSettingsModal(true)}
               onStartScan={handleStartScan}
               onViewResults={() => setWizardStage('results')}
             />
