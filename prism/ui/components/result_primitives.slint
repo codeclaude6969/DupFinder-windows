@@ -219,7 +219,7 @@ export component ResultSegItem inherits Rectangle {
     }
 }
 
-// Shared 68px frameless Control Bar (all views: Scanning, Results, Full-screen compare)
+// Shared 44px frameless Control Bar (all views: Scanning, Results, Full-screen compare)
 export component ControlBar inherits Rectangle {
     in property <bool> is-maximized: false;
     in property <int> active-nav: 0; // 0: Scan, 1: History, 2: Settings
@@ -248,27 +248,57 @@ export component ControlBar inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 12px;
-        padding-top: 12px;
-        padding-bottom: 12px;
+        padding-left: 16px;
+        padding-right: 8px;
+        padding-top: 7px;
+        padding-bottom: 7px;
 
         HorizontalLayout {
             horizontal-stretch: 0;
-            spacing: 6px;
+            spacing: 4px;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                padding-right: 8px;
+
+                Text {
+                    text: "Prism";
+                    font-family: Theme.font-title;
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: Theme.res-text;
+                    vertical-alignment: center;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                padding-right: 8px;
+
+                Rectangle {
+                    width: 1px;
+                    height: 16px;
+                    background: Theme.res-line;
+                }
+            }
 
             LaunchNavItem {
                 label: "Scan";
+                compact: true;
                 active: root.active-nav == 0;
                 clicked => { root.nav-scan(); }
             }
             LaunchNavItem {
                 label: "History";
+                compact: true;
                 active: root.active-nav == 1;
                 clicked => { root.nav-history(); }
             }
             LaunchNavItem {
                 label: "Settings";
+                compact: true;
                 active: root.active-nav == 2;
                 clicked => { root.nav-settings(); }
             }
@@ -281,35 +311,38 @@ export component ControlBar inherits Rectangle {
             spacing: 2px;
 
             LaunchWinButton {
+                compact: true;
                 accessible-text: "Minimize window";
                 clicked => { root.minimize-window(); }
                 WinMinimizeIcon {
-                    width: 14px;
-                    height: 14px;
+                    width: 12px;
+                    height: 12px;
                     icon-color: Theme.res-icon;
                 }
             }
             LaunchWinButton {
+                compact: true;
                 accessible-text: root.is-maximized ? "Restore window" : "Maximize window";
                 clicked => { root.toggle-maximize(); }
                 if !root.is-maximized : WinMaximizeIcon {
-                    width: 12px;
-                    height: 12px;
+                    width: 11px;
+                    height: 11px;
                     icon-color: Theme.res-icon;
                 }
                 if root.is-maximized : WinRestoreIcon {
-                    width: 12px;
-                    height: 12px;
+                    width: 11px;
+                    height: 11px;
                     icon-color: Theme.res-icon;
                 }
             }
             cls := LaunchWinButton {
+                compact: true;
                 accessible-text: "Close window";
                 is-close: true;
                 clicked => { root.close-window(); }
                 WinCloseIcon {
-                    width: 14px;
-                    height: 14px;
+                    width: 12px;
+                    height: 12px;
                     icon-color: cls.hovered ? #FFFFFF : Theme.res-icon;
                 }
             }

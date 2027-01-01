@@ -17,6 +17,7 @@ interface FoldersModalProps {
   isScanning: boolean;
   onToggleFolder: (id: string) => void;
   onRemoveFolder: (id: string) => void;
+  onClearFolders?: () => void;
   onAddPresetFolder: () => void;
   onStartScan: () => void;
   onClose: () => void;
@@ -29,6 +30,7 @@ export function FoldersModal({
   isScanning,
   onToggleFolder,
   onRemoveFolder,
+  onClearFolders,
   onAddPresetFolder,
   onStartScan,
   onClose,
@@ -38,22 +40,27 @@ export function FoldersModal({
   return (
     <FlatModal
       isOpen={isOpen}
-      title="Scan Sources"
+      title="Recent Folders"
       titleId="folders-modal-title"
       onClose={onClose}
       maxWidthClass="max-w-[480px]"
       showCloseButton
       footer={
-        <>
+        <div className="w-full flex items-center gap-2">
           <Button
             variant="secondary"
             size="md"
-            disabled={!extraPresetsAvailable}
             onClick={onAddPresetFolder}
             icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
           >
             Add Folder
           </Button>
+          {folders.length > 0 && onClearFolders && (
+            <ModalButton tone="neutral" onClick={onClearFolders}>
+              Clear all
+            </ModalButton>
+          )}
+          <div className="flex-1" />
           <ModalButton
             tone="primary"
             disabled={isScanning || enabledCount === 0}
@@ -64,14 +71,14 @@ export function FoldersModal({
           >
             Scan
           </ModalButton>
-        </>
+        </div>
       }
     >
       <div className={`${MODAL_GROUP_SURFACE} max-h-[300px] overflow-y-auto px-3 py-1`}>
         {folders.length === 0 ? (
           <div className="py-10 text-center flex flex-col gap-1">
             <span className="text-[12.5px] font-medium text-[var(--cf-modal-text)]">
-              No folders or images added yet.
+              No recent folders yet.
             </span>
             <span className="text-[12px] text-[var(--cf-modal-text-muted)]">
               Drop photos or folders anywhere, or add one below.

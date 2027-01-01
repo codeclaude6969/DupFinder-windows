@@ -1,9 +1,13 @@
-import { RiArrowLeftSLine as ChevronLeft, RiArrowRightSLine as ChevronRight, RiFolderLine as Folder } from '@remixicon/react';
+import {
+  RiArrowLeftSLine as ChevronLeft,
+  RiArrowRightSLine as ChevronRight,
+  RiDeleteBinLine as Trash,
+  RiFolderLine as Folder,
+} from '@remixicon/react';
 import { CSSProperties, MouseEvent, RefObject, WheelEvent } from 'react';
 import { ImageMember } from '../../types/simulator';
 import { formatBytes } from '../../utils/format';
 import { SafeImage } from '../common';
-import { ResultTag } from './ResultsControlBar';
 
 interface CompareZoomPaneProps {
   member: ImageMember;
@@ -49,7 +53,7 @@ export function CompareZoomPane({
           onSelect();
           onStartPan(e);
         }}
-        className={`relative flex-1 min-h-0 rounded-[14px] bg-[var(--cf-res-viewer)] overflow-hidden flex items-center justify-center select-none ${
+        className={`relative flex-1 min-h-0 rounded-[12px] border border-black/10 bg-[var(--cf-res-viewer)] overflow-hidden flex items-center justify-center select-none ${
           isFit ? 'cursor-default' : isDraggingPan ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -67,13 +71,15 @@ export function CompareZoomPane({
         )}
       </div>
 
-      {/* Bottom info row matching Full-screen_compare screenshot */}
-      <div className="h-[30px] flex items-center gap-2 min-w-0 shrink-0">
-        <ResultTag isRemove={isRemove} />
-        <span className="text-[13px] font-semibold text-[var(--cf-res-text)] truncate flex-1 min-w-0">
+      {/* Elevated white info card beneath each pane with neutral Left/Right badge and explicit red Delete button */}
+      <div className="h-[40px] pl-2.5 pr-1.5 rounded-[10px] border border-[var(--cf-res-line)] bg-[var(--cf-res-surface)] flex items-center gap-2 min-w-0 shrink-0">
+        <span className="inline-flex items-center justify-center h-[22px] px-2 rounded-[6px] bg-[var(--cf-res-fill)] text-[11px] font-semibold text-[var(--cf-res-text-nav)] shrink-0 leading-none">
+          {isRemove ? 'Right' : 'Left'}
+        </span>
+        <span className="text-[12.5px] font-semibold text-[var(--cf-res-text)] truncate flex-1 min-w-0">
           {member.fileName}
         </span>
-        <span className="text-[12px] text-[var(--cf-res-text-muted)] tabular-nums whitespace-nowrap shrink-0">
+        <span className="text-[11.5px] text-[var(--cf-res-text-muted)] tabular-nums whitespace-nowrap shrink-0">
           {member.width}×{member.height} · {formatBytes(member.sizeBytes)}
         </span>
         <button
@@ -87,9 +93,10 @@ export function CompareZoomPane({
         <button
           type="button"
           onClick={onDelete}
-          className="h-[30px] px-3 rounded-[8px] bg-[var(--cf-res-fill)] hover:bg-[var(--cf-res-fill-hover)] text-[13px] font-medium text-[var(--cf-res-text)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="h-[30px] px-3 rounded-[8px] bg-[var(--cf-res-remove)] hover:bg-[var(--cf-res-remove-hover)] text-[13px] font-medium text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
-          {isRemove ? 'Keep instead' : 'Delete'}
+          <Trash className="w-[13px] h-[13px]" aria-hidden="true" />
+          Delete
         </button>
       </div>
     </div>
@@ -141,7 +148,7 @@ export function CompareWipeCanvas({
           onStartPan(e);
         }
       }}
-      className={`relative flex-1 min-h-0 rounded-[14px] bg-[var(--cf-res-viewer)] overflow-hidden select-none ${
+      className={`relative flex-1 min-h-0 rounded-[12px] border border-black/10 bg-[var(--cf-res-viewer)] overflow-hidden select-none ${
         isFit ? 'cursor-ew-resize' : isDraggingPan ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
@@ -182,15 +189,19 @@ export function CompareWipeCanvas({
         </div>
       </div>
 
-      <div className="absolute top-3 left-3.5 max-w-[44%] h-7 px-2.5 rounded-[8px] bg-white/95 flex items-center gap-1.5 pointer-events-none">
-        <ResultTag isRemove={false} />
+      <div className="absolute top-3 left-3.5 max-w-[44%] h-7 px-2 rounded-[8px] bg-white/95 flex items-center gap-1.5 pointer-events-none">
+        <span className="inline-flex items-center justify-center h-[18px] px-1.5 rounded-[5px] bg-[var(--cf-res-fill)] text-[10px] font-semibold text-[var(--cf-res-text-nav)] uppercase tracking-wide shrink-0 leading-none">
+          Left
+        </span>
         <span className="text-[11px] text-[var(--cf-res-text)] truncate tabular-nums">
           {keepMember.fileName} · {keepMember.width}×{keepMember.height} · {formatBytes(keepMember.sizeBytes)}
         </span>
       </div>
 
-      <div className="absolute top-3 right-3.5 max-w-[44%] h-7 px-2.5 rounded-[8px] bg-white/95 flex items-center gap-1.5 pointer-events-none">
-        <ResultTag isRemove />
+      <div className="absolute top-3 right-3.5 max-w-[44%] h-7 px-2 rounded-[8px] bg-white/95 flex items-center gap-1.5 pointer-events-none">
+        <span className="inline-flex items-center justify-center h-[18px] px-1.5 rounded-[5px] bg-[var(--cf-res-fill)] text-[10px] font-semibold text-[var(--cf-res-text-nav)] uppercase tracking-wide shrink-0 leading-none">
+          Right
+        </span>
         <span className="text-[11px] text-[var(--cf-res-text)] truncate tabular-nums">
           {candMember.fileName} · {candMember.width}×{candMember.height} · {formatBytes(candMember.sizeBytes)}
         </span>

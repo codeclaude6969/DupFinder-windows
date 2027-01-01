@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { FolderIcon } from "./icons.slint";
-import { ResultBtn, ResultIconBtn, ResultTag } from "./result_primitives.slint";
+import { FolderIcon, TrashIcon } from "./icons.slint";
+import { ResultBtn, ResultIconBtn } from "./result_primitives.slint";
 
 export component ZoomableComparePane inherits VerticalLayout {
     in property <string> role-label;
@@ -41,7 +41,9 @@ export component ZoomableComparePane inherits VerticalLayout {
 
     viewport := Rectangle {
         vertical-stretch: 1;
-        border-radius: 14px;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: #00000018;
         background: Theme.res-viewer;
         clip: true;
 
@@ -53,8 +55,6 @@ export component ZoomableComparePane inherits VerticalLayout {
             y: viewport.height * (1.0 - root.zoom-scale) / 2 + root.pan-y;
             image-fit: contain;
             image-rendering: root.use-pixelated ? pixelated : smooth;
-
-            animate x, y, width, height { duration: Theme.anim-zoom; easing: ease-out; }
         }
 
         if root.preview.width == 0 : Text {
@@ -217,58 +217,98 @@ export component ZoomableComparePane inherits VerticalLayout {
         }
     }
 
-    // Bottom info row matching Full-screen_compare screenshot
-    if root.show-header : HorizontalLayout {
-        height: 30px;
+    // Polished white info card beneath each pane with explicit red Delete button
+    if root.show-header : Rectangle {
+        height: 40px;
         vertical-stretch: 0;
-        spacing: 8px;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.res-line;
+        background: Theme.res-surface;
 
-        VerticalLayout {
-            horizontal-stretch: 0;
-            alignment: center;
-            ResultTag {
-                is-remove: root.is-danger-action;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 6px;
+            spacing: 8px;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    height: 22px;
+                    width: role-txt.preferred-width + 14px;
+                    border-radius: 6px;
+                    background: Theme.res-fill;
+
+                    role-txt := Text {
+                        width: 100%;
+                        height: 100%;
+                        text: root.role-label;
+                        font-family: Theme.font-ui;
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.res-text-nav;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
             }
-        }
 
-        Text {
-            text: root.file-name;
-            font-family: Theme.font-ui;
-            font-size: 13px;
-            font-weight: 600;
-            color: Theme.res-text;
-            overflow: elide;
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            min-width: 0px;
-            vertical-alignment: center;
-        }
-
-        Text {
-            text: (root.res-label != "" && root.res-label != "0×0" ? (root.res-label + " · ") : "") + root.size-label;
-            font-family: Theme.font-ui;
-            font-size: 12px;
-            font-weight: 400;
-            color: Theme.res-text-muted;
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-        }
-
-        ResultIconBtn {
-            enabled: root.has-entry;
-            accessible-text: "Reveal " + root.file-name + " in folder";
-            clicked => { root.reveal-folder(); }
-            FolderIcon {
-                width: 14px;
-                height: 14px;
-                icon-color: Theme.res-icon;
+            Text {
+                text: root.file-name;
+                font-family: Theme.font-ui;
+                font-size: 12.5px;
+                font-weight: 600;
+                color: Theme.res-text;
+                overflow: elide;
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                min-width: 0px;
+                vertical-alignment: center;
             }
-        }
 
-        ResultBtn {
-            label: root.action-label;
-            enabled: root.has-entry;
-            clicked => { root.delete-image(); }
+            Text {
+                text: (root.res-label != "" && root.res-label != "0×0" ? (root.res-label + " · ") : "") + root.size-label;
+                font-family: Theme.font-ui;
+                font-size: 11.5px;
+                font-weight: 400;
+                color: Theme.res-text-muted;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                ResultIconBtn {
+                    enabled: root.has-entry;
+                    accessible-text: "Reveal " + root.file-name + " in folder";
+                    clicked => { root.reveal-folder(); }
+                    FolderIcon {
+                        width: 14px;
+                        height: 14px;
+                        icon-color: Theme.res-icon;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                ResultBtn {
+                    label: root.action-label;
+                    is-danger: true;
+                    has-icon: true;
+                    enabled: root.has-entry;
+                    clicked => { root.delete-image(); }
+                    TrashIcon {
+                        width: 13px;
+                        height: 13px;
+                        icon-color: #FFFFFF;
+                    }
+                }
+            }
         }
     }
 }

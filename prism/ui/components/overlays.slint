@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { DragDropOverlay } from "./common.slint";
 import { RecycleConfirmDialog, SingleFileRecycleDialog } from "./dialogs.slint";
+import { ModernFilePicker, PickerEntryItem, PickerPlaceItem } from "./file_picker_modal.slint";
 import { FolderItem } from "./folder_panel.slint";
 import { FolderModal } from "./folders_modal.slint";
 import { ComparisonMetadata } from "./group_row.slint";
@@ -12,6 +13,7 @@ export component StudioOverlays {
     in property <string> app-version: "";
     in property <bool> is-drag-over: false;
     in property <bool> is-scanning: false;
+    in property <int> selected-folder-count: 0;
     in property <[FolderItem]> folder-items: [];
     in property <int> active-group-index: -1;
     in property <int> active-group-id: -1;
@@ -53,6 +55,19 @@ export component StudioOverlays {
     in property <string> toast-detail: "";
     in property <bool> toast-is-error: false;
 
+    in-out property <bool> show-picker-dialog: false;
+    in property <[PickerPlaceItem]> picker-places: [];
+    in property <[PickerEntryItem]> picker-entries: [];
+    in-out property <string> picker-current-path: "";
+    in-out property <int> picker-mode: 0;
+    in-out property <string> picker-search: "";
+    in property <bool> picker-show-hidden: false;
+    in property <bool> picker-can-back: false;
+    in property <bool> picker-can-up: false;
+    in property <string> picker-error: "";
+    in property <int> picker-selected-count: 0;
+    in property <string> picker-confirm-label: "Select Folder";
+
     callback open-image-file(int, int);
     callback open-with-app(int, int);
     callback reveal-in-explorer(int, int);
@@ -64,7 +79,17 @@ export component StudioOverlays {
     callback add-folder();
     callback toggle-folder(int);
     callback remove-folder(int);
+    callback clear-folders();
     callback start-scan();
+    callback picker-navigate(string);
+    callback picker-go-up();
+    callback picker-go-back();
+    callback picker-set-mode(int);
+    callback picker-set-search(string);
+    callback picker-toggle-hidden();
+    callback picker-select-entry(string, bool);
+    callback picker-open-system();
+    callback picker-confirm();
 
     DragDropOverlay {
         visible-overlay: root.is-drag-over;
@@ -142,11 +167,40 @@ export component StudioOverlays {
         visible-dialog: root.show-folders-dialog;
         folders: root.folder-items;
         is-scanning: root.is-scanning;
+        enabled-count: root.selected-folder-count;
         add-folder => { root.add-folder(); }
         toggle-folder(fid) => { root.toggle-folder(fid); }
         remove-folder(fid) => { root.remove-folder(fid); }
+        clear-folders => { root.clear-folders(); }
         start-scan => { root.start-scan(); }
         close => { root.show-folders-dialog = false; }
+    }
+
+    ModernFilePicker {
+        visible-dialog: root.show-picker-dialog;
+        places: root.picker-places;
+        recent-folders: root.folder-items;
+        entries: root.picker-entries;
+        current-path <=> root.picker-current-path;
+        mode <=> root.picker-mode;
+        search-query <=> root.picker-search;
+        show-hidden: root.picker-show-hidden;
+        can-back: root.picker-can-back;
+        can-up: root.picker-can-up;
+        error-text: root.picker-error;
+        selected-count: root.picker-selected-count;
+        confirm-label: root.picker-confirm-label;
+        navigate(p) => { root.picker-navigate(p); }
+        go-up => { root.picker-go-up(); }
+        go-back => { root.picker-go-back(); }
+        set-mode(m) => { root.picker-set-mode(m); }
+        set-search(q) => { root.picker-set-search(q); }
+        toggle-hidden => { root.picker-toggle-hidden(); }
+        select-entry(p, d) => { root.picker-select-entry(p, d); }
+        remove-recent(fid) => { root.remove-folder(fid); }
+        open-system-dialog => { root.picker-open-system(); }
+        confirm => { root.picker-confirm(); }
+        close => { root.show-picker-dialog = false; }
     }
 
     ToastBanner {

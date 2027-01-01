@@ -10,6 +10,7 @@ use app::controller::{
     spawn_background_regroup, spawn_background_scan, AppState, FilterMode, SortMode,
 };
 use app::events::wire_batch_and_recycle_callbacks;
+use app::picker_wire::wire_file_picker_callbacks;
 use app::presenter::{
     load_large_pair_for_window, show_recycle_toast, sync_progress_from_state,
     sync_window_from_state,
@@ -161,13 +162,20 @@ fn wire_window_controls(window: &AppWindow) {
 
 fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     wire_batch_and_recycle_callbacks(window, state);
+    wire_file_picker_callbacks(window, state);
     {
         let weak = window.as_weak();
         let state_ref = Arc::clone(state);
         window.on_start_scan(move || {
             let has_enabled = state_ref
                 .lock()
-                .map(|g| g.folders.iter().any(|f| f.enabled))
+                .map(|g| {
+                    let ok = g.folders.iter().any(|f| f.enabled);
+                    if ok {
+                        g.persist_folders();
+                    }
+                    ok
+                })
                 .unwrap_or(false);
             if !has_enabled {
                 if let Some(win) = weak.upgrade() {
@@ -197,35 +205,17 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
     }
     {
         let weak = window.as_weak();
-        let state_ref = Arc::clone(state);
         window.on_add_folder(move || {
-            if let Some(path) = rfd::FileDialog::new().pick_folder() {
-                with_state_and_sync(&weak, &state_ref, |guard| {
-                    guard.add_folder(path);
-                    true
-                });
+            if let Some(win) = weak.upgrade() {
+                win.invoke_open_picker(0);
             }
         });
     }
     {
         let weak = window.as_weak();
-        let state_ref = Arc::clone(state);
         window.on_import_images(move || {
-            if let Some(files) = rfd::FileDialog::new()
-                .add_filter("Images", fs_walker::IMAGE_EXTENSIONS)
-                .pick_files()
-            {
-                if !files.is_empty() {
-                    with_state_and_sync(&weak, &state_ref, |guard| {
-                        for path in files {
-                            guard.add_folder(path);
-                        }
-                        if guard.screen_stage == 1 {
-                            guard.screen_stage = 0;
-                        }
-                        true
-                    });
-                }
+            if let Some(win) = weak.upgrade() {
+                win.invoke_open_picker(1);
             }
         });
     }
@@ -245,6 +235,16 @@ fn wire_app_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState>>) {
         window.on_remove_folder(move |fid| {
             with_state_and_sync(&weak, &state_ref, |guard| {
                 guard.remove_folder(fid);
+                true
+            });
+        });
+    }
+    {
+        let weak = window.as_weak();
+        let state_ref = Arc::clone(state);
+        window.on_clear_folders(move || {
+            with_state_and_sync(&weak, &state_ref, |guard| {
+                guard.clear_folders();
                 true
             });
         });

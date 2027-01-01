@@ -15,6 +15,7 @@ interface WelcomeStageProps {
   onImportImageFiles: (files: FileList) => void;
   onRemoveFolder: (id: string) => void;
   onOpenFolders: () => void;
+  onOpenPicker?: () => void;
   onOpenSettings: () => void;
   onStartScan: () => void;
   onViewResults: () => void;
@@ -84,9 +85,9 @@ export function WelcomeStage({
   onSelectFolderFiles,
   onRemoveFolder,
   onOpenFolders,
+  onOpenPicker,
   onOpenSettings,
   onStartScan,
-  onViewResults,
 }: WelcomeStageProps) {
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const enabledFolders = folders.filter((f) => f.enabled);
@@ -106,7 +107,7 @@ export function WelcomeStage({
       {/* Radial lavender centre glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute w-[1120px] h-[680px] left-1/2 top-1/2 -translate-x-1/2 translate-y-[-310px] cf-launch-glow"
+        className="pointer-events-none absolute w-[1120px] h-[680px] left-1/2 top-1/2 -translate-x-1/2 translate-y-[-254px] cf-launch-glow"
       />
 
       <input
@@ -137,7 +138,7 @@ export function WelcomeStage({
         </button>
         <button
           type="button"
-          onClick={() => (hasResults ? onViewResults() : onOpenFolders())}
+          onClick={onOpenFolders}
           className="h-11 px-4 rounded-[12px] text-[14px] font-normal text-[var(--cf-launch-text-nav)] hover:text-[var(--cf-launch-text)] active:bg-[var(--cf-launch-hover-wash)] transition-colors cursor-pointer"
         >
           History
@@ -168,7 +169,7 @@ export function WelcomeStage({
       </div>
 
       {/* Centred 1100x720 Arc Stage */}
-      <div className="relative z-10 w-[1100px] h-[720px] shrink-0 origin-center scale-[0.76] md:scale-[0.88] xl:scale-100">
+      <div className="relative z-10 w-[1100px] h-[720px] shrink-0 origin-center translate-y-[48px] scale-[0.74] md:scale-[0.86] xl:scale-[0.96]">
         {ARC_TILES.map((tile) => (
           <div
             key={tile.id}
@@ -184,7 +185,14 @@ export function WelcomeStage({
         ))}
 
         {/* Centre Hero Block */}
-        <div className="absolute left-[310px] top-[280px] w-[480px] flex flex-col items-center gap-[14px] text-center">
+        <div className="absolute left-[310px] top-[236px] w-[480px] flex flex-col items-center gap-[10px] text-center">
+          <img
+            src="/assets/prism_icon.png"
+            alt="Prism"
+            width={48}
+            height={48}
+            className="w-12 h-12 object-contain select-none pointer-events-none"
+          />
           <h1 className="text-[36px] leading-tight font-bold tracking-tight text-[var(--cf-launch-text)] font-[var(--font-display)]">
             Prism
           </h1>
@@ -192,10 +200,10 @@ export function WelcomeStage({
             Find duplicate photos, keep the best shot, and clear out the rest.
           </p>
 
-          <div className="pt-[22px] flex items-center justify-center">
+          <div className="pt-3 flex items-center justify-center">
             <button
               type="button"
-              onClick={() => folderInputRef.current?.click()}
+              onClick={() => (onOpenPicker ? onOpenPicker() : folderInputRef.current?.click())}
               className="h-11 px-7 rounded-[22px] bg-[var(--cf-launch-text)] hover:bg-[var(--cf-launch-btn-hover)] active:bg-[var(--cf-launch-btn-pressed)] text-white text-[15px] font-semibold transition-colors cursor-pointer"
             >
               Select folder
@@ -203,15 +211,17 @@ export function WelcomeStage({
           </div>
 
           {enabledFolders.length > 0 && (
-            <div className="pt-2 flex justify-center">
+            <div className="pt-1.5 flex justify-center">
               <div className="w-[360px] h-9 rounded-[12px] bg-[var(--cf-launch-hover-wash)] pl-3 pr-1.5 flex items-center gap-2">
                 <SourceIcon isFile={showImageIcon} />
-                <span
-                  title={singleFolder ? singleFolder.path : undefined}
-                  className="flex-1 min-w-0 truncate text-left text-[12px] font-medium text-[var(--cf-launch-text)] tabular-nums"
+                <button
+                  type="button"
+                  onClick={onOpenFolders}
+                  title={singleFolder ? singleFolder.path : 'Manage recent folders'}
+                  className="flex-1 min-w-0 truncate text-left text-[12px] font-medium text-[var(--cf-launch-text)] tabular-nums hover:underline cursor-pointer"
                 >
                   {summaryLabel}
-                </span>
+                </button>
                 <Button variant="primary" size="xs" onClick={onStartScan}>
                   Start Scan
                 </Button>
@@ -233,22 +243,7 @@ export function WelcomeStage({
       </div>
 
       {/* Pinned Bottom Footer */}
-      <footer className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
-        <svg
-          viewBox="0 0 26 24"
-          width="26"
-          height="24"
-          fill="none"
-          aria-hidden="true"
-          className="text-[var(--cf-launch-text-nav)]"
-        >
-          <path
-            d="M13 2.5L23.5 21.5H2.5L13 2.5Z"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          />
-        </svg>
+      <footer className="absolute bottom-[22px] left-1/2 -translate-x-1/2 z-20 flex items-center justify-center">
         <span className="text-[13px] font-normal text-[var(--cf-launch-text-footer)]">
           © 2026 Prism
         </span>

@@ -39,17 +39,17 @@ export component LargeImageViewer inherits Rectangle {
         TouchArea {}
 
         VerticalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            padding-top: 14px;
-            padding-bottom: 14px;
-            spacing: 12px;
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            spacing: 10px;
 
-            // Top row: Side by side | Drag wipe | 99% match   ...   −  Fit  +  Crisp  Done
+            // Top row: Side by side | Drag wipe | [match %]   ...   −  Fit  +  Crisp  Done
             HorizontalLayout {
                 height: 30px;
                 vertical-stretch: 0;
-                spacing: 12px;
+                spacing: 10px;
 
                 ResultSegTrack {
                     ResultSegItem {
@@ -64,19 +64,35 @@ export component LargeImageViewer inherits Rectangle {
                     }
                 }
 
-                Text {
-                    text: root.meta.cand_similarity;
-                    font-family: Theme.font-ui;
-                    font-size: 13px;
-                    font-weight: 600;
-                    color: Theme.res-accent;
-                    horizontal-stretch: 1;
-                    vertical-alignment: center;
+                if root.meta.cand_similarity != "" : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        height: 24px;
+                        width: sim-txt.preferred-width + 18px;
+                        border-radius: 12px;
+                        background: #0066D614;
+
+                        sim-txt := Text {
+                            width: 100%;
+                            height: 100%;
+                            text: root.meta.cand_similarity;
+                            font-family: Theme.font-ui;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.res-accent;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
+
+                Rectangle { horizontal-stretch: 1; }
 
                 HorizontalLayout {
                     horizontal-stretch: 0;
-                    spacing: 8px;
+                    spacing: 6px;
 
                     ResultBtn {
                         label: "−";
@@ -118,27 +134,39 @@ export component LargeImageViewer inherits Rectangle {
                         }
                     }
 
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 1px;
+                            height: 18px;
+                            background: Theme.res-line;
+                        }
+                    }
+
                     ResultBtn {
                         label: "Done";
+                        active: true;
                         clicked => { root.close(); }
                     }
                 }
             }
 
-            // Mode 0: Equal 50/50 Side-by-Side panes
+            // Mode 0: Equal 50/50 Side-by-Side panes (separate Delete button on each image)
             if root.compare-mode == 0 : Rectangle {
                 vertical-stretch: 1;
                 background: transparent;
 
-                property <length> pane-w: Math.max(0px, (self.width - 12px) / 2);
+                property <length> pane-w: Math.max(0px, (self.width - 10px) / 2);
 
                 ZoomableComparePane {
                     x: 0px;
                     y: 0px;
                     width: parent.pane-w;
                     height: parent.height;
-                    role-label: "Keep";
-                    role-color: Theme.res-accent;
+                    role-label: "Left";
+                    role-color: Theme.res-text-nav;
                     file-name: root.meta.keep_name;
                     res-label: root.meta.keep_resolution;
                     res-tone: root.meta.keep_res_tone;
@@ -166,12 +194,12 @@ export component LargeImageViewer inherits Rectangle {
                 }
 
                 ZoomableComparePane {
-                    x: parent.pane-w + 12px;
+                    x: parent.pane-w + 10px;
                     y: 0px;
                     width: parent.pane-w;
                     height: parent.height;
-                    role-label: "Remove";
-                    role-color: Theme.res-remove;
+                    role-label: "Right";
+                    role-color: Theme.res-text-nav;
                     file-name: root.meta.cand_name;
                     res-label: root.meta.cand_resolution;
                     res-tone: root.meta.cand_res_tone;
@@ -180,7 +208,7 @@ export component LargeImageViewer inherits Rectangle {
                     preview: root.candidate-preview;
                     has-entry: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
                     is-danger-action: true;
-                    action-label: "Keep instead";
+                    action-label: "Delete";
                     zoom-scale <=> root.zoom-scale;
                     crisp-pixels <=> root.crisp-pixels;
                     pan-x <=> root.pan-x;
@@ -190,7 +218,11 @@ export component LargeImageViewer inherits Rectangle {
                         root.reveal-in-folder(root.active-group-id, root.meta.cand_entry_id);
                     }
                     delete-image => {
-                        root.keep-only-member(root.active-group-id, root.meta.cand_entry_id);
+                        root.request-single-recycle(
+                            root.active-group-id,
+                            root.meta.cand_entry_id,
+                            root.meta.cand_name
+                        );
                     }
                 }
             }
@@ -210,7 +242,7 @@ export component LargeImageViewer inherits Rectangle {
             LargeViewerHudBar {
                 compare-mode: root.compare-mode;
                 has-keep: root.meta.keep_entry_id >= 0;
-                has-cand: root.meta.cand_entry_id >= 0;
+                has-cand: root.meta.cand_entry_id >= 0 && root.meta.cand_entry_id != root.meta.keep_entry_id;
                 current-dir: root.current-dir;
                 current-modified: root.current-modified;
                 wipe-percent <=> root.wipe-percent;

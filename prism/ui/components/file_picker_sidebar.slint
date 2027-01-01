@@ -1,0 +1,177 @@
+import { Theme } from "../theme.slint";
+import { FolderItem } from "./folder_panel.slint";
+import { CloseIcon, FolderIcon, SolidFolderIcon } from "./icons.slint";
+
+export struct PickerPlaceItem {
+    label: string,
+    path: string,
+    is_drive: bool,
+}
+
+export component PickerSidebar inherits Rectangle {
+    in property <[PickerPlaceItem]> places: [];
+    in property <[FolderItem]> recent-folders: [];
+    in property <string> current-path: "";
+
+    callback navigate(string);
+    callback remove-recent(int);
+
+    width: 188px;
+    horizontal-stretch: 0;
+    background: Theme.res-sidebar;
+
+    Flickable {
+        width: 100%;
+        height: 100%;
+        content-width: self.width;
+        content-height: side-col.preferred-height;
+
+        side-col := VerticalLayout {
+            width: parent.width;
+            padding: 10px;
+            spacing: 4px;
+
+            Text {
+                text: "PLACES";
+                font-family: Theme.font-ui;
+                font-size: 10.5px;
+                font-weight: 700;
+                color: Theme.res-text-muted;
+                vertical-alignment: center;
+            }
+
+            for place in root.places : Rectangle {
+                height: 30px;
+                border-radius: 7px;
+                background: root.current-path == place.path
+                    ? Theme.res-accent
+                    : (p-ta.has-hover ? Theme.res-fill : transparent);
+
+                p-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.navigate(place.path); }
+                }
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 8px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        SolidFolderIcon {
+                            width: 13px;
+                            height: 13px;
+                            icon-color: root.current-path == place.path
+                                ? #FFFFFF
+                                : (place.is_drive ? Theme.res-text-muted : Theme.res-accent);
+                        }
+                    }
+
+                    Text {
+                        text: place.label;
+                        font-family: Theme.font-ui;
+                        font-size: 12px;
+                        font-weight: root.current-path == place.path ? 600 : 500;
+                        color: root.current-path == place.path ? #FFFFFF : Theme.res-text;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+
+            if root.recent-folders.length > 0 : Rectangle {
+                height: 8px;
+                background: transparent;
+            }
+
+            if root.recent-folders.length > 0 : Text {
+                text: "RECENT";
+                font-family: Theme.font-ui;
+                font-size: 10.5px;
+                font-weight: 700;
+                color: Theme.res-text-muted;
+                vertical-alignment: center;
+            }
+
+            for rf in root.recent-folders : Rectangle {
+                height: 30px;
+                border-radius: 7px;
+                background: root.current-path == rf.path
+                    ? Theme.res-accent
+                    : (rf-ta.has-hover ? Theme.res-fill : transparent);
+
+                rf-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.navigate(rf.path); }
+                }
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 6px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        FolderIcon {
+                            width: 12px;
+                            height: 12px;
+                            icon-color: root.current-path == rf.path ? #FFFFFF : Theme.res-text-muted;
+                        }
+                    }
+
+                    Text {
+                        text: rf.label;
+                        font-family: Theme.font-ui;
+                        font-size: 12px;
+                        color: root.current-path == rf.path ? #FFFFFF : Theme.res-text;
+                        overflow: elide;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            visible: rf-ta.has-hover || rx-ta.has-hover;
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 5px;
+                            background: rx-ta.has-hover
+                                ? (root.current-path == rf.path ? #FFFFFF33 : Theme.res-card-remove)
+                                : transparent;
+
+                            CloseIcon {
+                                x: 5px;
+                                y: 5px;
+                                width: 10px;
+                                height: 10px;
+                                icon-color: root.current-path == rf.path
+                                    ? #FFFFFF
+                                    : (rx-ta.has-hover ? Theme.res-remove : Theme.res-text-muted);
+                            }
+
+                            rx-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.remove-recent(rf.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: parent.width - 1px;
+        y: 0px;
+        width: 1px;
+        height: 100%;
+        background: Theme.res-line;
+    }
+}

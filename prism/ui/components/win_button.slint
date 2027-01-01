@@ -3,14 +3,15 @@ import { Theme } from "../theme.slint";
 export component LaunchWinButton inherits Rectangle {
     in property <string> accessible-text;
     in property <bool> is-close: false;
+    in property <bool> compact: false;
     out property <bool> hovered: ta.has-hover;
     callback clicked();
 
-    width: 44px;
-    height: 44px;
+    width: root.compact ? 36px : 44px;
+    height: root.compact ? 30px : 44px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 12px;
+    border-radius: root.compact ? 8px : 12px;
     background: root.is-close
         ? (ta.pressed ? Theme.launch-danger-pressed : (ta.has-hover ? Theme.launch-danger : transparent))
         : (ta.pressed ? Theme.launch-press-wash : (ta.has-hover ? Theme.launch-hover-wash : transparent));
@@ -37,12 +38,13 @@ export component LaunchWinButton inherits Rectangle {
 export component LaunchNavItem inherits Rectangle {
     in property <string> label;
     in property <bool> active: false;
+    in property <bool> compact: false;
     callback clicked();
 
-    height: 44px;
+    height: root.compact ? 30px : 44px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 12px;
+    border-radius: root.compact ? 8px : 12px;
     background: root.active
         ? Theme.launch-hover-wash
         : (ta.pressed ? Theme.launch-press-wash : (ta.has-hover ? Theme.launch-hover-wash : transparent));
@@ -53,15 +55,15 @@ export component LaunchNavItem inherits Rectangle {
     accessible-label: root.label;
 
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: root.compact ? 12px : 16px;
+        padding-right: root.compact ? 12px : 16px;
         alignment: center;
 
         Text {
             text: root.label;
             font-family: Theme.font-ui;
-            font-size: 14px;
-            font-weight: 400;
+            font-size: root.compact ? 13px : 14px;
+            font-weight: root.active ? 500 : 400;
             color: (root.active || ta.has-hover) ? Theme.launch-text : Theme.launch-text-nav;
             vertical-alignment: center;
         }

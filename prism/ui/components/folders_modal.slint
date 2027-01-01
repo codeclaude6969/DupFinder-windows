@@ -10,10 +10,12 @@ export component FolderModal inherits Rectangle {
     in property <bool> visible-dialog: false;
     in property <[FolderItem]> folders: [];
     in property <bool> is-scanning: false;
+    in property <int> enabled-count: 0;
 
     callback add-folder();
     callback toggle-folder(int);
     callback remove-folder(int);
+    callback clear-folders();
     callback start-scan();
     callback close();
 
@@ -39,7 +41,7 @@ export component FolderModal inherits Rectangle {
                 spacing: 16px;
 
                 ModalHeader {
-                    title: "Scan Sources";
+                    title: "Recent Folders";
                     close-clicked => { root.close(); }
                 }
 
@@ -57,7 +59,7 @@ export component FolderModal inherits Rectangle {
                         padding: 24px;
 
                         Text {
-                            text: "No folders or images added yet.";
+                            text: "No recent folders yet.";
                             font-family: Theme.font-ui;
                             font-size: Theme.fs-ui;
                             font-weight: 500;
@@ -175,11 +177,11 @@ export component FolderModal inherits Rectangle {
                     }
                 }
 
-                // Clean footer: Add Folder left, Scan right
+                // Clean footer: Add Folder + Clear all left, Scan right
                 HorizontalLayout {
                     height: Theme.modal-btn-h;
                     vertical-stretch: 0;
-                    alignment: space-between;
+                    spacing: 8px;
 
                     AppButton {
                         label: "Add Folder";
@@ -194,10 +196,18 @@ export component FolderModal inherits Rectangle {
                         }
                     }
 
+                    if root.folders.length > 0 : ModalActionButton {
+                        label: "Clear all";
+                        tone: ModalBtnTone.Neutral;
+                        clicked => { root.clear-folders(); }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
                     ModalActionButton {
                         label: "Scan";
                         tone: ModalBtnTone.Primary;
-                        enabled: !root.is-scanning && root.folders.length > 0;
+                        enabled: !root.is-scanning && root.enabled-count > 0;
                         clicked => {
                             root.close();
                             root.start-scan();

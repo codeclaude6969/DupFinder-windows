@@ -34,8 +34,13 @@ export function ResultsControlBar({
   ];
 
   return (
-    <div className="h-[68px] pl-5 pr-3 py-3 bg-[var(--cf-res-bar-bg)] border-b border-[var(--cf-res-line)] flex items-center justify-between shrink-0 select-none">
-      <nav aria-label="Results navigation" className="flex items-center gap-[6px]">
+    <div className="h-[44px] pl-4 pr-2 py-[7px] bg-[var(--cf-res-bar-bg)] border-b border-[var(--cf-res-line)] flex items-center justify-between shrink-0 select-none">
+      <div className="flex items-center gap-3">
+        <span className="text-[15px] font-bold text-[var(--cf-res-text)] leading-none tracking-tight font-[var(--font-display)]">
+          Prism
+        </span>
+        <span className="w-px h-4 bg-[var(--cf-res-line)] shrink-0" aria-hidden="true" />
+        <nav aria-label="Results navigation" className="flex items-center gap-[4px]">
         {navItems.map((item) => {
           const isActive = activeNav === item.id;
           return (
@@ -43,32 +48,33 @@ export function ResultsControlBar({
               key={item.id}
               type="button"
               onClick={item.onClick}
-              className={`h-[44px] px-4 rounded-[12px] text-[14px] font-normal cursor-pointer transition-colors ${
+              className={`h-[30px] px-3 rounded-[8px] text-[13px] cursor-pointer transition-colors ${
                 isActive
-                  ? 'bg-[var(--cf-launch-hover-wash)] text-[var(--cf-launch-text)]'
-                  : 'bg-transparent text-[var(--cf-res-text-nav)] hover:bg-[var(--cf-launch-hover-wash)] hover:text-[var(--cf-launch-text)]'
+                  ? 'bg-[var(--cf-launch-hover-wash)] text-[var(--cf-launch-text)] font-medium'
+                  : 'bg-transparent text-[var(--cf-res-text-nav)] font-normal hover:bg-[var(--cf-launch-hover-wash)] hover:text-[var(--cf-launch-text)]'
               }`}
             >
               {item.label}
             </button>
           );
         })}
-      </nav>
+        </nav>
+      </div>
 
       <div className="flex items-center gap-[2px]" aria-hidden="true">
-        <span className="w-[44px] h-[44px] rounded-[12px] flex items-center justify-center text-[var(--cf-res-icon)] hover:bg-[var(--cf-launch-hover-wash)] transition-colors">
-          <MinIcon className="w-[14px] h-[14px]" />
+        <span className="w-[36px] h-[30px] rounded-[8px] flex items-center justify-center text-[var(--cf-res-icon)] hover:bg-[var(--cf-launch-hover-wash)] transition-colors">
+          <MinIcon className="w-[12px] h-[12px]" />
         </span>
-        <span className="w-[44px] h-[44px] rounded-[12px] flex items-center justify-center text-[var(--cf-res-icon)] hover:bg-[var(--cf-launch-hover-wash)] transition-colors">
-          <MaxIcon className="w-[12px] h-[12px]" />
+        <span className="w-[36px] h-[30px] rounded-[8px] flex items-center justify-center text-[var(--cf-res-icon)] hover:bg-[var(--cf-launch-hover-wash)] transition-colors">
+          <MaxIcon className="w-[11px] h-[11px]" />
         </span>
         <button
           type="button"
           onClick={onClose}
           tabIndex={-1}
-          className="w-[44px] h-[44px] rounded-[12px] flex items-center justify-center text-[var(--cf-res-icon)] hover:bg-[var(--cf-res-danger)] hover:text-white transition-colors cursor-pointer"
+          className="w-[36px] h-[30px] rounded-[8px] flex items-center justify-center text-[var(--cf-res-icon)] hover:bg-[var(--cf-res-danger)] hover:text-white transition-colors cursor-pointer"
         >
-          <XIcon className="w-[14px] h-[14px]" />
+          <XIcon className="w-[12px] h-[12px]" />
         </button>
       </div>
     </div>

@@ -5,6 +5,7 @@ import "./fonts/PlusJakartaSans-Bold.ttf";
 
 import { Theme } from "./theme.slint";
 import { FolderItem } from "./components/folder_panel.slint";
+import { PickerEntryItem, PickerPlaceItem } from "./components/file_picker_modal.slint";
 import {
     BatchSectionSummary,
     ComparisonMetadata,
@@ -24,6 +25,8 @@ export {
     GroupSummaryItem,
     GroupMemberItem,
     ComparisonMetadata,
+    PickerPlaceItem,
+    PickerEntryItem,
     ScanSettingsState,
 }
 
@@ -127,6 +130,18 @@ export component AppWindow inherits Window {
     in-out property <length> large-viewer-pan-x: 0px;
     in-out property <length> large-viewer-pan-y: 0px;
     in-out property <bool> show-folders-dialog: false;
+    in-out property <bool> show-picker-dialog: false;
+    in property <[PickerPlaceItem]> picker-places: [];
+    in property <[PickerEntryItem]> picker-entries: [];
+    in-out property <string> picker-current-path: "";
+    in-out property <int> picker-mode: 0;
+    in-out property <string> picker-search: "";
+    in property <bool> picker-show-hidden: false;
+    in property <bool> picker-can-back: false;
+    in property <bool> picker-can-up: false;
+    in property <string> picker-error: "";
+    in property <int> picker-selected-count: 0;
+    in property <string> picker-confirm-label: "Select Folder";
     in-out property <bool> show-settings-dialog: false;
     in-out property <bool> show-confirm-dialog: false;
     in-out property <int> recycle-scope-code: 0;
@@ -166,6 +181,17 @@ export component AppWindow inherits Window {
     callback toggle-folder(int);
     callback toggle-all-folders(bool);
     callback remove-folder(int);
+    callback clear-folders();
+    callback open-picker(int);
+    callback picker-navigate(string);
+    callback picker-go-up();
+    callback picker-go-back();
+    callback picker-set-mode(int);
+    callback picker-set-search(string);
+    callback picker-toggle-hidden();
+    callback picker-select-entry(string, bool);
+    callback picker-open-system();
+    callback picker-confirm();
     callback settings-changed(ScanSettingsState);
     callback filter-changed(int);
     callback sort-changed(int);
@@ -202,10 +228,11 @@ export component AppWindow inherits Window {
                 if (root.show-single-confirm-dialog) { root.show-single-confirm-dialog = false; return accept; }
                 if (root.show-confirm-dialog) { root.show-confirm-dialog = false; return accept; }
                 if (root.show-settings-dialog) { root.show-settings-dialog = false; return accept; }
+                if (root.show-picker-dialog) { root.show-picker-dialog = false; return accept; }
                 if (root.show-folders-dialog) { root.show-folders-dialog = false; return accept; }
                 if (root.show-large-viewer) { root.show-large-viewer = false; return accept; }
             }
-            if (root.screen-stage == 3 && !(root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
+            if (root.screen-stage == 3 && !(root.show-picker-dialog || root.show-folders-dialog || root.show-settings-dialog || root.show-confirm-dialog || root.show-single-confirm-dialog)) {
                 if (root.show-large-viewer) {
                     if (event.text == "1") { root.large-viewer-mode = 0; return accept; }
                     if (event.text == "2") { root.large-viewer-mode = 1; return accept; }
@@ -295,7 +322,7 @@ export component AppWindow inherits Window {
                 drag-window => { root.drag-window(); }
             }
 
-            // Stages 2 & 3: Shared 68px ControlBar + Scanning / Results views
+            // Stages 2 & 3: Shared 44px ControlBar + Scanning / Results views
             if root.screen-stage >= 2 : VerticalLayout {
                 ControlBar {
                     is-maximized: root.is-maximized;
@@ -408,6 +435,7 @@ export component AppWindow inherits Window {
                 app-version: root.app-version;
                 is-drag-over: root.is-drag-over;
                 is-scanning: root.is-scanning;
+                selected-folder-count: root.selected-folder-count;
                 folder-items: root.folder-items;
                 active-group-index: root.active-group-index;
                 active-group-id: root.active-group-id;
@@ -424,6 +452,18 @@ export component AppWindow inherits Window {
                 large-viewer-pan-x <=> root.large-viewer-pan-x;
                 large-viewer-pan-y <=> root.large-viewer-pan-y;
                 show-folders-dialog <=> root.show-folders-dialog;
+                show-picker-dialog <=> root.show-picker-dialog;
+                picker-places: root.picker-places;
+                picker-entries: root.picker-entries;
+                picker-current-path <=> root.picker-current-path;
+                picker-mode <=> root.picker-mode;
+                picker-search <=> root.picker-search;
+                picker-show-hidden: root.picker-show-hidden;
+                picker-can-back: root.picker-can-back;
+                picker-can-up: root.picker-can-up;
+                picker-error: root.picker-error;
+                picker-selected-count: root.picker-selected-count;
+                picker-confirm-label: root.picker-confirm-label;
                 show-settings-dialog <=> root.show-settings-dialog;
                 show-confirm-dialog <=> root.show-confirm-dialog;
                 recycle-scope-code: root.recycle-scope-code;
@@ -455,6 +495,16 @@ export component AppWindow inherits Window {
                 add-folder => { root.add-folder(); }
                 toggle-folder(fid) => { root.toggle-folder(fid); }
                 remove-folder(fid) => { root.remove-folder(fid); }
+                clear-folders => { root.clear-folders(); }
+                picker-navigate(p) => { root.picker-navigate(p); }
+                picker-go-up => { root.picker-go-up(); }
+                picker-go-back => { root.picker-go-back(); }
+                picker-set-mode(m) => { root.picker-set-mode(m); }
+                picker-set-search(q) => { root.picker-set-search(q); }
+                picker-toggle-hidden => { root.picker-toggle-hidden(); }
+                picker-select-entry(p, d) => { root.picker-select-entry(p, d); }
+                picker-open-system => { root.picker-open-system(); }
+                picker-confirm => { root.picker-confirm(); }
                 start-scan => { root.start-scan(); }
             }
         }

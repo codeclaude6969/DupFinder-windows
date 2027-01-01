@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { ArcTile, PrismFooterLogo } from "./arc_tile.slint";
+import { ArcTile } from "./arc_tile.slint";
 import { AppButton, AppIconButton, ButtonSize, ButtonVariant } from "./button.slint";
 import { SourceIcon } from "./folder_panel.slint";
 import {
@@ -41,7 +41,7 @@ export component WelcomeStage inherits Rectangle {
         width: 1120px;
         height: 680px;
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2 + 30px;
+        y: (parent.height - self.height) / 2 + 86px;
         background: @radial-gradient(circle, Theme.launch-tint 0%, Theme.launch-bg 70%);
     }
 
@@ -66,7 +66,7 @@ export component WelcomeStage inherits Rectangle {
         width: 1100px;
         height: 720px;
         x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
+        y: (parent.height - self.height) / 2 + 56px;
         background: transparent;
 
         // 11-tile arc: centre (550, 465), radius 340, 18° steps
@@ -170,14 +170,24 @@ export component WelcomeStage inherits Rectangle {
             art: @image-url("../../assets/tiles/10.jpg");
         }
 
-        // Centre Hero Block (x: 310, y: 280, width: 480)
+        // Centre Hero Block (x: 310, y: 236, width: 480)
         VerticalLayout {
             x: 310px;
-            y: 280px;
+            y: 236px;
             width: 480px;
-            height: 264px;
-            spacing: 14px;
+            height: 274px;
+            spacing: 10px;
             alignment: start;
+
+            HorizontalLayout {
+                alignment: center;
+                Image {
+                    source: @image-url("../../assets/prism_icon.png");
+                    width: 48px;
+                    height: 48px;
+                    image-fit: contain;
+                }
+            }
 
             Text {
                 text: "Prism";
@@ -203,10 +213,10 @@ export component WelcomeStage inherits Rectangle {
                 }
             }
 
-            // Primary Pill CTA (extra 22px top space -> 14px layout gap + 22px padding = 36px)
+            // Primary Pill CTA (extra 12px top space -> 10px layout gap + 12px padding = 22px)
             HorizontalLayout {
                 alignment: center;
-                padding-top: 22px;
+                padding-top: 12px;
 
                 cta-rect := Rectangle {
                     height: 44px;
@@ -247,7 +257,7 @@ export component WelcomeStage inherits Rectangle {
             // Quiet inline selection chip + Start Scan only when user has queued folder(s)
             if root.selected-count > 0 : HorizontalLayout {
                 alignment: center;
-                padding-top: 8px;
+                padding-top: 6px;
 
                 Rectangle {
                     width: 360px;
@@ -270,17 +280,29 @@ export component WelcomeStage inherits Rectangle {
                             }
                         }
 
-                        Text {
+                        Rectangle {
                             horizontal-stretch: 1;
-                            text: root.selected-label != ""
-                                ? root.selected-label
-                                : root.selected-count + " items selected";
-                            font-family: Theme.font-ui;
-                            font-size: Theme.fs-small;
-                            font-weight: 500;
-                            color: Theme.launch-text;
-                            vertical-alignment: center;
-                            overflow: elide;
+                            min-width: 0px;
+                            background: transparent;
+
+                            Text {
+                                width: 100%;
+                                height: 100%;
+                                text: root.selected-label != ""
+                                    ? root.selected-label
+                                    : root.selected-count + " items selected";
+                                font-family: Theme.font-ui;
+                                font-size: Theme.fs-small;
+                                font-weight: 500;
+                                color: Theme.launch-text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-folders(); }
+                            }
                         }
 
                         VerticalLayout {
@@ -351,13 +373,7 @@ export component WelcomeStage inherits Rectangle {
                 }
                 LaunchNavItem {
                     label: "History";
-                    clicked => {
-                        if (root.has-results) {
-                            root.view-results();
-                        } else {
-                            root.open-folders();
-                        }
-                    }
+                    clicked => { root.open-folders(); }
                 }
                 LaunchNavItem {
                     label: "Settings";
@@ -412,35 +428,24 @@ export component WelcomeStage inherits Rectangle {
         }
     }
 
-    // Pinned Bottom Footer (triangle logo 26x24 + © 2026 Prism, gap: 8, bottom: 32)
+    // Pinned Bottom Footer (© 2026 Prism, bottom: 22)
     Rectangle {
         x: 0px;
-        y: parent.height - self.height - 32px;
+        y: parent.height - self.height - 22px;
         width: parent.width;
-        height: 52px;
+        height: 24px;
         background: transparent;
 
-        VerticalLayout {
+        Text {
             width: 100%;
             height: 100%;
-            spacing: 8px;
-            alignment: center;
-
-            HorizontalLayout {
-                alignment: center;
-                PrismFooterLogo {
-                    icon-color: Theme.launch-text-nav;
-                }
-            }
-
-            Text {
-                text: "© 2026 Prism";
-                font-family: Theme.font-ui;
-                font-size: 13px;
-                font-weight: 400;
-                color: Theme.launch-text-footer;
-                horizontal-alignment: center;
-            }
+            text: "© 2026 Prism";
+            font-family: Theme.font-ui;
+            font-size: 13px;
+            font-weight: 400;
+            color: Theme.launch-text-footer;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

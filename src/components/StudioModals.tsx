@@ -1,6 +1,7 @@
 import { DROP_OVERLAY_SCRIM, MODAL_SURFACE } from '../theme/tokens';
 import { DuplicateGroup, ScanConfig, ScanFolder } from '../types/simulator';
 import { BatchRecycleScope } from './BatchDeleteStrip';
+import { FilePickerModal } from './FilePickerModal';
 import { FoldersModal } from './FoldersModal';
 import { RecycleModal } from './RecycleModal';
 import { SettingsModal } from './SettingsModal';
@@ -23,9 +24,15 @@ interface StudioModalsProps {
   isScanning: boolean;
   onToggleFolder: (id: string) => void;
   onRemoveFolder: (id: string) => void;
+  onClearFolders: () => void;
   onAddPresetFolder: () => void;
   onStartScan: () => void;
   onCloseFolders: () => void;
+  showPickerModal: boolean;
+  onSelectFolderFiles: (files: FileList) => void;
+  onImportImageFiles: (files: FileList) => void;
+  onPickRecentPath: (folder: ScanFolder) => void;
+  onClosePicker: () => void;
   isDragOver: boolean;
 }
 
@@ -64,9 +71,20 @@ export function StudioModals(props: StudioModalsProps) {
         isScanning={props.isScanning}
         onToggleFolder={props.onToggleFolder}
         onRemoveFolder={props.onRemoveFolder}
+        onClearFolders={props.onClearFolders}
         onAddPresetFolder={props.onAddPresetFolder}
         onStartScan={props.onStartScan}
         onClose={props.onCloseFolders}
+      />
+
+      <FilePickerModal
+        isOpen={props.showPickerModal}
+        recentFolders={props.folders}
+        onSelectFolderFiles={props.onSelectFolderFiles}
+        onImportImageFiles={props.onImportImageFiles}
+        onPickRecentPath={props.onPickRecentPath}
+        onRemoveRecent={props.onRemoveFolder}
+        onClose={props.onClosePicker}
       />
 
       {props.isDragOver && (

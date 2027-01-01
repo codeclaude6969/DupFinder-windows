@@ -52,6 +52,7 @@ interface ResultsStageProps {
   onKeepOnlyMember: (groupId: string, memberId: string) => void;
   onDismissGroup: (groupId: string) => void;
   onRequestBatchDelete: (scope: BatchRecycleScope) => void;
+  onOpenHistory?: () => void;
   onOpenSettings: () => void;
   onNotify?: (title: string, detail: string) => void;
   onBack: () => void;
@@ -91,6 +92,7 @@ export function ResultsStage({
   onKeepOnlyMember,
   onDismissGroup,
   onRequestBatchDelete,
+  onOpenHistory,
   onOpenSettings,
   onNotify,
   onBack,
@@ -129,10 +131,11 @@ export function ResultsStage({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-[var(--cf-res-surface)]">
-      {/* Shared 68px frameless Control Bar */}
+      {/* Shared 44px frameless Control Bar */}
       <ResultsControlBar
         activeNav="scan"
         onScan={onBack}
+        onHistory={onOpenHistory}
         onSettings={onOpenSettings}
         onClose={onBack}
       />
@@ -399,6 +402,7 @@ export function ResultsStage({
         group={activeGroup}
         focusedMember={lightboxMember}
         onClose={() => setLightboxMember(null)}
+        onHistory={onOpenHistory}
         onSettings={onOpenSettings}
         onBackToScan={onBack}
         onToggleMemberSelection={onToggleMemberSelection}

@@ -58,10 +58,7 @@ export function ResultsSidebar({
   );
 
   return (
-    <aside className="w-[240px] shrink-0 bg-[var(--cf-res-sidebar)] border-r border-[var(--cf-res-line)] py-4 px-[10px] flex flex-col gap-3">
-      <div className="px-2 py-1 text-[17px] font-bold text-[var(--cf-res-text)] leading-none">
-        Prism
-      </div>
+    <aside className="w-[240px] shrink-0 bg-[var(--cf-res-sidebar)] border-r border-[var(--cf-res-line)] py-3 px-[10px] flex flex-col gap-2.5">
 
       <div className="h-[30px] p-[2px] rounded-[9px] bg-[var(--cf-res-fill)] grid grid-cols-2 gap-[2px] shrink-0">
         <button

@@ -4,6 +4,7 @@ use crate::app::batch::{
     build_single_recycle_feedback, compute_batch_overview, first_selected_preview_path,
     set_visible_batch_groups, toggle_batch_group, BatchOverviewStats,
 };
+use crate::app::recent_folders::{load_recent_folders, normalize_path_key, save_recent_folders};
 use crate::app::shell::default_drives_and_folders;
 use crate::domain::{
     AutoSelectRule, DuplicateGroup, ImageEntry, MatchKind, RecycleSupport, ScanConfig,
@@ -75,16 +76,23 @@ impl AppState {
     pub fn new() -> Self {
         let mut folders = Vec::new();
         let mut next_id = 1;
-        for (label, path, enabled) in default_drives_and_folders() {
-            folders.push(ScanFolderEntry {
-                id: next_id,
-                label,
-                path,
-                enabled,
-                is_cloud: false,
-                is_file: false,
-            });
-            next_id += 1;
+        if let Some(saved) = load_recent_folders() {
+            for (path, enabled) in saved {
+                folders.push(build_folder_entry(next_id, path, enabled));
+                next_id += 1;
+            }
+        } else {
+            for (label, path, enabled) in default_drives_and_folders() {
+                folders.push(ScanFolderEntry {
+                    id: next_id,
+                    label,
+                    path,
+                    enabled,
+                    is_cloud: false,
+                    is_file: false,
+                });
+                next_id += 1;
+            }
         }
         let roots = folders
             .iter()
@@ -125,31 +133,24 @@ impl AppState {
     }
 
     pub fn add_folder(&mut self, path: PathBuf) {
-        if let Some(existing) = self.folders.iter_mut().find(|f| f.path == path) {
+        let key = normalize_path_key(&path);
+        if let Some(pos) = self
+            .folders
+            .iter()
+            .position(|f| normalize_path_key(&f.path) == key)
+        {
+            let mut existing = self.folders.remove(pos);
             existing.enabled = true;
+            self.folders.insert(0, existing);
             self.sync_roots_from_folders();
+            let _ = save_recent_folders(&self.folders);
             return;
         }
-        let label = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| path.display().to_string());
-        let is_cloud = path
-            .to_string_lossy()
-            .to_ascii_lowercase()
-            .contains("onedrive");
-        let is_file = path.is_file();
-        self.folders.push(ScanFolderEntry {
-            id: self.next_folder_id,
-            label,
-            path,
-            enabled: true,
-            is_cloud,
-            is_file,
-        });
+        let entry = build_folder_entry(self.next_folder_id, path, true);
+        self.folders.insert(0, entry);
         self.next_folder_id += 1;
         self.sync_roots_from_folders();
+        let _ = save_recent_folders(&self.folders);
     }
 
     pub fn toggle_folder(&mut self, folder_id: i32) {
@@ -157,6 +158,7 @@ impl AppState {
             f.enabled = !f.enabled;
         }
         self.sync_roots_from_folders();
+        let _ = save_recent_folders(&self.folders);
     }
 
     pub fn set_all_folders_enabled(&mut self, enabled: bool) {
@@ -164,11 +166,23 @@ impl AppState {
             f.enabled = enabled;
         }
         self.sync_roots_from_folders();
+        let _ = save_recent_folders(&self.folders);
     }
 
     pub fn remove_folder(&mut self, folder_id: i32) {
         self.folders.retain(|f| f.id != folder_id);
         self.sync_roots_from_folders();
+        let _ = save_recent_folders(&self.folders);
+    }
+
+    pub fn clear_folders(&mut self) {
+        self.folders.clear();
+        self.sync_roots_from_folders();
+        let _ = save_recent_folders(&self.folders);
+    }
+
+    pub fn persist_folders(&self) {
+        let _ = save_recent_folders(&self.folders);
     }
 
     pub(crate) fn sync_roots_from_folders(&mut self) {
@@ -484,6 +498,27 @@ impl AppState {
         }
         self.progress.stage_label = feedback.title.clone();
         feedback
+    }
+}
+
+fn build_folder_entry(id: i32, path: PathBuf, enabled: bool) -> ScanFolderEntry {
+    let label = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| path.display().to_string());
+    let is_cloud = path
+        .to_string_lossy()
+        .to_ascii_lowercase()
+        .contains("onedrive");
+    let is_file = path.is_file();
+    ScanFolderEntry {
+        id,
+        label,
+        path,
+        enabled,
+        is_cloud,
+        is_file,
     }
 }
 

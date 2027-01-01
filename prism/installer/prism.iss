@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.3.45"
+  #define AppVersion "0.3.50"
 #endif
 
 #define AppPackageId "com.mirazkbr.prism"

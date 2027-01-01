@@ -30,13 +30,14 @@ import {
 import { computeBatchSectionStats, dismissGroupFromList, groupMatchesBatchScope, recycleScopedGroups } from './utils/batchHelpers';
 import { applyAutoSelectRule, formatBytes } from './utils/format';
 import { countWarningGroups, filterAndSortGroups } from './utils/groupFilter';
+import { clearRecentFoldersStorage, loadRecentFolders, normalizePathKey, saveRecentFolders } from './utils/recentFolders';
 
 export default function App() {
   const [activeView, setActiveView] = useState<WorkspaceView>('simulator');
   const [wizardStage, setWizardStage] = useState<WizardStage>('welcome');
   const [resultsViewMode, setResultsViewMode] = useState<ResultsViewMode>('grid');
-  const [folders, setFolders] = useState<ScanFolder[]>(INITIAL_FOLDERS);
-  const [extraIndex, setExtraIndex] = useState(0);
+  const [folders, setFolders] = useState<ScanFolder[]>(() => loadRecentFolders(INITIAL_FOLDERS));
+  const [extraIndex] = useState(0);
 
   const [config, setConfig] = useState<ScanConfig>({
     detectExact: true,
@@ -61,6 +62,7 @@ export default function App() {
     INITIAL_GROUPS[0]?.members[1]?.id ?? null
   );
   const [showFoldersModal, setShowFoldersModal] = useState(false);
+  const [showPickerModal, setShowPickerModal] = useState(false);
   const [showRecycleModal, setShowRecycleModal] = useState(false);
   const [recycleScope, setRecycleScope] = useState<BatchRecycleScope>('all');
   const [batchSelectedIds, setBatchSelectedIds] = useState<Set<string>>(new Set());
@@ -84,12 +86,8 @@ export default function App() {
   const timersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    };
-  }, []);
+  useEffect(() => { saveRecentFolders(folders); }, [folders]);
+  useEffect(() => () => { timersRef.current.forEach((id) => window.clearTimeout(id)); if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current); }, []);
 
   const clearScanTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -191,19 +189,19 @@ export default function App() {
     }));
   };
 
-  const handleToggleFolder = (id: string) => {
-    setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, enabled: !f.enabled } : f)));
+  const handleToggleFolder = (id: string) => setFolders((prev) => prev.map((f) => (f.id === id ? { ...f, enabled: !f.enabled } : f)));
+  const handleRemoveFolder = (id: string) => setFolders((prev) => prev.filter((f) => f.id !== id));
+  const handleClearFolders = () => { setFolders([]); clearRecentFoldersStorage(); };
+  const handlePickRecentPath = (folder: ScanFolder) => {
+    const key = normalizePathKey(folder.path);
+    setFolders((prev) => {
+      const idx = prev.findIndex((f) => normalizePathKey(f.path) === key);
+      if (idx >= 0) { const copy = [...prev]; const [hit] = copy.splice(idx, 1); return [{ ...hit, enabled: true }, ...copy]; }
+      return [folder, ...prev];
+    });
+    showToast('Folder selected', folder.path);
   };
-
-  const handleRemoveFolder = (id: string) => {
-    setFolders((prev) => prev.filter((f) => f.id !== id));
-  };
-
-  const handleAddPresetFolder = () => {
-    if (extraIndex >= EXTRA_FOLDER_PRESETS.length) return;
-    setFolders((prev) => [...prev, EXTRA_FOLDER_PRESETS[extraIndex]]);
-    setExtraIndex((i) => i + 1);
-  };
+  const handleAddPresetFolder = () => setShowPickerModal(true);
 
   const handleSelectFolderFiles = (fileList: FileList) => {
     const files = Array.from(fileList);
@@ -443,6 +441,7 @@ export default function App() {
               onImportImageFiles={handleImportImageFiles}
               onRemoveFolder={handleRemoveFolder}
               onOpenFolders={() => setShowFoldersModal(true)}
+              onOpenPicker={() => setShowPickerModal(true)}
               onOpenSettings={() => setShowSettingsModal(true)}
               onStartScan={handleStartScan}
               onViewResults={() => setWizardStage('results')}
@@ -492,6 +491,7 @@ export default function App() {
               onKeepOnlyMember={handleKeepOnlyMember}
               onDismissGroup={handleDismissGroup}
               onRequestBatchDelete={openScopedRecycleModal}
+              onOpenHistory={() => setShowFoldersModal(true)}
               onOpenSettings={() => setShowSettingsModal(true)}
               onNotify={showToast}
               onBack={() => setWizardStage('welcome')}
@@ -520,18 +520,10 @@ export default function App() {
         showSettingsModal={showSettingsModal}
         config={config}
         onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
-        onResetDefaults={() =>
-          setConfig({
-            detectExact: true,
-            detectSimilar: true,
-            similarityThreshold: 88,
-            useOfflineAi: true,
-            skipCloudPlaceholders: true,
-            skipReparsePoints: true,
-            dedupeHardLinks: true,
-            excludeSystemPaths: true,
-          })
-        }
+        onResetDefaults={() => setConfig({
+          detectExact: true, detectSimilar: true, similarityThreshold: 88, useOfflineAi: true,
+          skipCloudPlaceholders: true, skipReparsePoints: true, dedupeHardLinks: true, excludeSystemPaths: true,
+        })}
         onCloseSettings={() => setShowSettingsModal(false)}
         showFoldersModal={showFoldersModal}
         folders={folders}
@@ -539,9 +531,15 @@ export default function App() {
         isScanning={isScanning}
         onToggleFolder={handleToggleFolder}
         onRemoveFolder={handleRemoveFolder}
+        onClearFolders={handleClearFolders}
         onAddPresetFolder={handleAddPresetFolder}
         onStartScan={handleStartScan}
         onCloseFolders={() => setShowFoldersModal(false)}
+        showPickerModal={showPickerModal}
+        onSelectFolderFiles={handleSelectFolderFiles}
+        onImportImageFiles={handleImportImageFiles}
+        onPickRecentPath={handlePickRecentPath}
+        onClosePicker={() => setShowPickerModal(false)}
         isDragOver={isDragOver}
       />
     </div>

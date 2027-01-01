@@ -36,7 +36,7 @@ export function TopBar({
           className="w-6 h-6 object-contain shrink-0 select-none"
         />
         <span className="text-[15px] font-bold tracking-tight text-[var(--cf-text-strong)] whitespace-nowrap font-[var(--font-display)] tabular-nums">
-          Prism 0.3.45
+          Prism 0.3.50
         </span>
       </div>
 

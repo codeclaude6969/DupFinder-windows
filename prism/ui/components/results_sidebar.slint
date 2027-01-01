@@ -31,31 +31,13 @@ export component ResultsSidebar inherits Rectangle {
     clip: false;
 
     VerticalLayout {
-        padding-top: 16px;
-        padding-bottom: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
         padding-left: 10px;
         padding-right: 10px;
-        spacing: 12px;
+        spacing: 10px;
 
-        // 1. App name "Prism" (17 / 700)
-        HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
-            padding-top: 4px;
-            padding-bottom: 4px;
-            vertical-stretch: 0;
-
-            Text {
-                text: "Prism";
-                font-family: Theme.font-title;
-                font-size: 17px;
-                font-weight: 700;
-                color: Theme.res-text;
-                vertical-alignment: center;
-            }
-        }
-
-        // 2. Segmented control: By size | By quantity
+        // 1. Segmented control: By size | By quantity
         ResultSegTrack {
             ResultSegItem {
                 label: "By size";
@@ -264,7 +246,7 @@ export component ResultsSidebar inherits Rectangle {
     // Popover Auto-Select Menu
     if root.auto-menu-open : AppPopoverSurface {
         x: 10px;
-        y: 136px;
+        y: 88px;
         width: parent.width - 20px;
         height: Theme.menu-row-h * 5 + 18px;
 

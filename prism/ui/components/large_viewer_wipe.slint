@@ -32,9 +32,10 @@ export component ZoomableWipeStage inherits Rectangle {
         || (root.is-zoomed && root.cand-pixel-ratio >= 1.5);
 
     vertical-stretch: 1;
-    border-radius: Theme.radius-card;
-    border-width: 0px;
-    background: Theme.preview-bg;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: #00000018;
+    background: Theme.res-viewer;
     clip: true;
     drop-shadow-blur: 0px;
 
@@ -47,8 +48,6 @@ export component ZoomableWipeStage inherits Rectangle {
         y: root.height * (1.0 - root.zoom-scale) / 2 + root.pan-y;
         image-fit: contain;
         image-rendering: root.cand-pixelated ? pixelated : smooth;
-
-        animate x, y, width, height { duration: Theme.anim-zoom; easing: ease-out; }
     }
 
     // Left clipped overlay: KEEP image at identical animated coordinates & scale
@@ -67,8 +66,6 @@ export component ZoomableWipeStage inherits Rectangle {
             y: root.height * (1.0 - root.zoom-scale) / 2 + root.pan-y;
             image-fit: contain;
             image-rendering: root.keep-pixelated ? pixelated : smooth;
-
-            animate x, y, width, height { duration: Theme.anim-zoom; easing: ease-out; }
         }
     }
 
@@ -319,12 +316,12 @@ export component ZoomableWipeStage inherits Rectangle {
             spacing: 6px;
 
             Text {
-                text: "KEEP";
+                text: "LEFT";
                 font-family: Theme.font-ui;
                 font-size: Theme.fs-label;
                 font-weight: 700;
                 letter-spacing: Theme.ls-label;
-                color: Theme.accent;
+                color: Theme.res-text-nav;
                 horizontal-stretch: 0;
                 vertical-alignment: center;
             }
@@ -360,12 +357,12 @@ export component ZoomableWipeStage inherits Rectangle {
             spacing: 6px;
 
             Text {
-                text: "REMOVE";
+                text: "RIGHT";
                 font-family: Theme.font-ui;
                 font-size: Theme.fs-label;
                 font-weight: 700;
                 letter-spacing: Theme.ls-label;
-                color: Theme.danger;
+                color: Theme.res-text-nav;
                 horizontal-stretch: 0;
                 vertical-alignment: center;
             }
