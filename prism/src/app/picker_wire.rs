@@ -115,7 +115,10 @@ pub fn sync_picker_to_window(window: &AppWindow, picker: &mut PickerState) {
 
     let confirm_label = if picker.mode == 1 {
         if sel_count > 0 {
-            format!("Add {sel_count} image{}", if sel_count == 1 { "" } else { "s" })
+            format!(
+                "Add {sel_count} image{}",
+                if sel_count == 1 { "" } else { "s" }
+            )
         } else {
             "Select Images".to_string()
         }
@@ -316,10 +319,7 @@ pub fn wire_file_picker_callbacks(window: &AppWindow, state: &Arc<Mutex<AppState
                     .pick_files()
                     .unwrap_or_default()
             } else {
-                rfd::FileDialog::new()
-                    .pick_folder()
-                    .into_iter()
-                    .collect()
+                rfd::FileDialog::new().pick_folder().into_iter().collect()
             };
             if added.is_empty() {
                 return;
