@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 slint = { version = "1.9", features = ["unstable-winit-030"] }
-jwalk = "0.8"
+jwalk = "0.9"
 blake3 = "1.5"
 image = { version = "0.25.6", default-features = false, features = [
     "jpeg",
