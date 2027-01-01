@@ -4,7 +4,7 @@ use crate::app::file_picker::{
 };
 use crate::app::presenter::sync_window_from_state;
 use crate::{fs_walker, AppWindow, PickerEntryItem, PickerPlaceItem};
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
