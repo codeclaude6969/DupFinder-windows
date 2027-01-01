@@ -339,13 +339,15 @@ export component StopIcon inherits Path {
 }
 
 export component SolidFolderIcon inherits Path {
+    in property <color> icon-color: Theme.folder-gold;
+
     width: 16px;
     height: 16px;
     viewbox-x: 0;
     viewbox-y: 0;
     viewbox-width: 24;
     viewbox-height: 24;
-    fill: Theme.folder-gold;
+    fill: root.icon-color;
     commands: "M12.4142 5H21C21.5523 5 22 5.44772 22 6V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H10.4142L12.4142 5Z";
 }
 

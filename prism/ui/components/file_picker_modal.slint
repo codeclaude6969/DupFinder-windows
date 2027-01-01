@@ -230,7 +230,7 @@ export component ModernFilePicker inherits Rectangle {
                                         vertical-alignment: center;
                                         single-line: true;
                                         horizontal-stretch: 1;
-                                        edited(t) => { root.set-search(t); }
+                                        edited => { root.set-search(self.text); }
                                     }
 
                                     if root.search-query != "" : VerticalLayout {
